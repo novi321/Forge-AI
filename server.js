@@ -1,193 +1,139 @@
-import express from "express";
-import cors from "cors";
-import path from "path";
-import { fileURLToPath } from "url";
+const express = require('express');
+const path = require('path');
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-const PORT = process.env.PORT || 10000;
+app.use(express.json({ limit: '10mb' }));
 
-app.use(cors());
-app.use(express.json({ limit: "12mb" }));
-app.use(express.static(path.join(__dirname, "public")));
+// Health checks first (so static middleware and catch-alls never shadow them)
+app.get(['/health', '/healthz'], (req, res) => {
+  res.status(200).send('ok');
+});
 
-const GEMINI_KEYS = (process.env.GEMINI_KEYS || "")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
+// Serve static assets (public/, public/Astral/)
+app.use(express.static(path.join(__dirname, 'public')));
 
-const GROQ_API_KEY = (process.env.GROQ_API_KEY || "").trim();
-const PIXABAY_API_KEY = (process.env.PIXABAY_API_KEY || "").trim();
-
-let keyCursor = 0;
-function nextGeminiKey() {
-  if (!GEMINI_KEYS.length) return null;
-  const k = GEMINI_KEYS[keyCursor % GEMINI_KEYS.length];
-  keyCursor = (keyCursor + 1) % GEMINI_KEYS.length;
-  return k;
+function parseGeminiKeys() {
+  return (process.env.GEMINI_KEYS || '')
+    .split(',')
+    .map((k) => k.trim())
+    .filter(Boolean);
 }
 
-function toGeminiContents(history = [], prompt = "", images = []) {
-  const contents = [];
-  for (const m of history.slice(-8)) {
-    contents.push({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: String(m.text || "") }]
-    });
+async function callGeminiWithRotation(prompt, model = 'gemini-3.5-flash-lite') {
+  const keys = parseGeminiKeys();
+  if (!keys.length) {
+    throw new Error('No GEMINI_KEYS configured');
   }
-  const parts = [{ text: String(prompt || "") }];
-  for (const img of images || []) {
-    if (img?.data && img?.mimeType) {
-      parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
+
+  let lastError = null;
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key,
+      },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      }),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      const text =
+        data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+      return { provider: 'gemini', keyIndex: i, text };
+    }
+
+    const errBody = await res.text().catch(() => '');
+    lastError = new Error(`Gemini key #${i + 1} failed (${res.status}): ${errBody}`);
+
+    if (![401, 403, 429, 500, 503].includes(res.status)) {
+      throw lastError;
     }
   }
-  contents.push({ role: "user", parts });
-  return contents;
+
+  throw lastError || new Error('All Gemini keys failed');
 }
 
-async function callGeminiStream(apiKey, contents, signal) {
-  const model = "gemini-2.5-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents }),
-    signal
-  });
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    const err = new Error(`Gemini ${res.status}: ${errText.slice(0, 200)}`);
-    err.status = res.status;
-    throw err;
+async function callGroqFallback(prompt) {
+  const apiKey = (process.env.GROQ_API_KEY || '').trim();
+  if (!apiKey) {
+    throw new Error('No GROQ_API_KEY configured');
   }
-  return res;
-}
 
-async function callGroqFallback(history = [], prompt = "", signal) {
-  if (!GROQ_API_KEY) throw new Error("Groq key not configured");
-  const messages = [
-    ...history.slice(-8).map((m) => ({
-      role: m.role === "assistant" ? "assistant" : "user",
-      content: String(m.text || "")
-    })),
-    { role: "user", content: String(prompt || "") }
-  ];
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
     headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${GROQ_API_KEY}`
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
-      messages,
-      stream: true
+      model: 'llama-3.3-70b-versatile',
+      messages: [{ role: 'user', content: prompt }],
     }),
-    signal
   });
+
   if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`Groq ${res.status}: ${errText.slice(0, 200)}`);
+    const errBody = await res.text().catch(() => '');
+    throw new Error(`Groq fallback failed (${res.status}): ${errBody}`);
   }
-  return res;
+
+  const data = await res.json();
+  const text = data?.choices?.[0]?.message?.content || '';
+  return { provider: 'groq', text };
 }
 
-app.post("/api/chat/stream", async (req, res) => {
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache, no-transform");
-  res.setHeader("Connection", "keep-alive");
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 45000);
-  req.on("close", () => controller.abort());
-
-  const { prompt = "", history = [], images = [], preferGroq = false } = req.body || {};
-  const contents = toGeminiContents(history, prompt, images);
-
-  const sendChunk = (delta) => res.write(`data: ${JSON.stringify({ delta })}\n\n`);
-
+app.post('/api/chat', async (req, res) => {
   try {
-    let usedFallback = false;
+    const prompt = (req.body?.prompt || req.body?.message || '').trim();
+    const model = (req.body?.model || 'gemini-3.5-flash-lite').trim();
 
-    if (!preferGroq && GEMINI_KEYS.length) {
-      const attempts = Math.min(GEMINI_KEYS.length, 7);
-      for (let i = 0; i < attempts; i++) {
-        const key = nextGeminiKey();
-        try {
-          const gRes = await callGeminiStream(key, contents, controller.signal);
-          const reader = gRes.body.getReader();
-          const decoder = new TextDecoder();
-          let buf = "";
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            buf += decoder.decode(value, { stream: true });
-            const lines = buf.split("\n");
-            buf = lines.pop() || "";
-            for (const line of lines) {
-              if (!line.startsWith("data: ")) continue;
-              const raw = line.slice(6).trim();
-              if (!raw || raw === "[DONE]") continue;
-              try {
-                const json = JSON.parse(raw);
-                const text = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-                if (text) sendChunk(text);
-              } catch {}
-            }
-          }
-          usedFallback = false;
-          break;
-        } catch (err) {
-          if (i === attempts - 1) usedFallback = true;
-        }
-      }
-    } else {
-      usedFallback = true;
+    if (!prompt) {
+      return res.status(400).json({ error: 'Prompt is required' });
     }
 
-    if (usedFallback) {
-      const qRes = await callGroqFallback(history, prompt, controller.signal);
-      const reader = qRes.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() || "";
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          const raw = line.slice(6).trim();
-          if (raw === "[DONE]") continue;
-          try {
-            const json = JSON.parse(raw);
-            const delta = json?.choices?.[0]?.delta?.content || "";
-            if (delta) sendChunk(delta);
-          } catch {}
-        }
-      }
+    try {
+      const result = await callGeminiWithRotation(prompt, model);
+      return res.json(result);
+    } catch (geminiErr) {
+      console.warn('Gemini pool exhausted, trying Groq fallback:', geminiErr.message);
+      const fallback = await callGroqFallback(prompt);
+      return res.json(fallback);
     }
-
-    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-    res.end();
   } catch (err) {
-    res.write(`data: ${JSON.stringify({ error: err.message || "Upstream error" })}\n\n`);
-    res.end();
-  } finally {
-    clearTimeout(timeout);
+    console.error('Chat error:', err);
+    return res.status(502).json({ error: err.message || 'Upstream AI error' });
   }
 });
 
-app.get("/api/media", async (req, res) => {
-  if (!PIXABAY_API_KEY) return res.status(400).json({ error: "PIXABAY_API_KEY missing" });
-  const q = String(req.query.q || "study").slice(0, 80);
-  const url = `https://pixabay.com/api/?key=${encodeURIComponent(PIXABAY_API_KEY)}&q=${encodeURIComponent(q)}&image_type=photo&per_page=8&safesearch=true`;
-  const r = await fetch(url);
-  const data = await r.json();
-  res.json(data);
+app.get('/api/media', async (req, res) => {
+  const key = (process.env.PIXABAY_API_KEY || '').trim();
+  const q = (req.query.q || 'science').toString().trim();
+
+  if (!key) {
+    return res.status(500).json({ error: 'PIXABAY_API_KEY not configured' });
+  }
+
+  try {
+    const url = `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&per_page=10`;
+    const r = await fetch(url);
+    const data = await r.json();
+    return res.status(r.status).json(data);
+  } catch (err) {
+    return res.status(502).json({ error: err.message || 'Media fetch failed' });
+  }
 });
 
-app.get("/healthz", (_, res) => res.status(200).send("ok"));
+// SPA fallback last (Express 5 compatible)
+app.get('/{*splat}', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
 
-app.listen(PORT, () => console.log(`Forge server listening on :${PORT}`));
+const PORT = Number(process.env.PORT) || 10000;
+app.listen(PORT, () => {
+  console.log(`Forge server listening on port ${PORT}`);
+});
