@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: forge-astral
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: GEMINI_KEYS
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: PIXABAY_API_KEY
+        sync: false
