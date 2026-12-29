@@ -1,470 +1,151 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Forge — Astral Technologies</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Serif+4:wght@500;600;700&display=swap" rel="stylesheet">
-<script>window.MathJax={tex:{inlineMath:[['\\(','\\)'],['$','$']],displayMath:[['\\[','\\]'],['$$','$$']]},svg:{fontCache:'global'}};</script>
-<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
-<style>
-:root{--b0:#101012;--b1:#17171b;--b2:#202026;--f1:#f4f4f6;--f2:#b4b4bd;--f3:#7c7c88;--ln:rgba(255,255,255,.09);--ac:#60a5fa;--ok:#34d399;--er:#fca5a5}
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100dvh;width:100%;background:var(--b0);color:var(--f1);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow:hidden;display:flex;flex-direction:column}
-button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
-.hidden{display:none!important}
-.ic{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.row{display:flex;align-items:center;gap:7px}
-#sc{flex:1;width:100%;overflow-y:auto;padding:14px;display:flex;flex-direction:column;align-items:center;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-behavior:smooth}
-.wrap{width:100%;max-width:820px;display:flex;flex-direction:column;gap:12px}
-#hero{margin:auto 0;width:100%;max-width:680px;text-align:center;display:flex;flex-direction:column;gap:11px;align-items:center;padding:16px 0}
-body:not(.empty) #hero{display:none}
-#hero h1{font:400 clamp(26px,5vw,38px) Georgia,serif}
-.tw{font:500 13.5px ui-monospace,monospace;color:var(--ac);min-height:20px}
-.tw .cur{display:inline-block;animation:bl .8s steps(1) infinite}
-@keyframes bl{50%{opacity:0}}
-.ag{width:100%;max-width:620px;background:var(--b1);border:1px solid var(--ln);border-radius:14px;padding:10px;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.at{display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 6px;border-radius:10px;font-size:12.5px;color:var(--f2);transition:transform .12s,background .14s,color .14s}
-.at:hover{background:var(--b2);color:var(--f1)}.at:active{transform:scale(.95)}.at .ic{width:24px;height:24px}
-.at.hub{color:#fbbf24;border:1px solid rgba(251,191,36,.22);background:rgba(251,191,36,.06)}.at.hub:hover{background:rgba(251,191,36,.14);color:#fde68a}
-@media(max-width:520px){.ag{grid-template-columns:repeat(3,1fr)}}
-.turn{display:flex;flex-direction:column;gap:8px;contain:layout style}
-.ub{align-self:flex-end;max-width:86%;background:var(--b2);border:1px solid var(--ln);padding:10px 14px;border-radius:15px 15px 4px 15px;position:relative;user-select:none;-webkit-user-select:none;white-space:pre-wrap;word-break:break-word;cursor:pointer}
-.rp{align-self:flex-start;width:100%;max-width:96%;background:var(--b1);border:1px solid var(--ln);border-radius:14px;padding:13px 15px;color:#ececef;line-height:1.6;overflow-wrap:anywhere}
-.rp a{color:var(--ac)}.rp code{font:12.5px ui-monospace,monospace;background:rgba(255,255,255,.07);padding:1px 4px;border-radius:4px}
-.cb{margin:8px 0;border:1px solid var(--ln);border-radius:10px;overflow:hidden;background:#0b0b0f}
-.ch{display:flex;justify-content:space-between;padding:5px 9px;background:#14141a;font:11px ui-monospace,monospace;color:var(--f2)}
-.cb pre{margin:0;padding:10px;overflow-x:auto;font:12.5px/1.45 ui-monospace,monospace;color:#e2e8f0}
-.pl{width:34px;height:34px;position:relative;display:grid;place-items:center;contain:layout style;transform:translateZ(0)}
-.pr{position:absolute;inset:0;border-radius:50%;padding:2.5px;background:conic-gradient(#60a5fa,#a78bfa,#34d399,#fbbf24,#f472b6,#60a5fa);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;will-change:transform;animation:sp .85s linear infinite}
-@keyframes sp{to{transform:rotate(360deg)}}
-.pl.hero-pg{width:64px;height:64px;margin-bottom:4px}.pl.hero-pg svg{width:34px;height:34px}.pl.hero-pg .pr{padding:3px}
-.pl.pop-load{width:40px;height:40px;animation:popIn .22s cubic-bezier(.2,.9,.3,1.2) both}.pl.pop-load svg{width:22px;height:22px}
-@keyframes popIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
-.acts{display:flex;gap:4px}.ab{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--f3)}.ab:hover{background:var(--b2);color:var(--f1)}
-.pop{position:absolute;top:-40px;right:4px;display:inline-flex;gap:3px;padding:3px 5px;border-radius:99px;background:#23232a;border:1px solid rgba(255,255,255,.16);z-index:50}
-.pop button{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:99px;font-size:12px}.pop button:hover{background:rgba(255,255,255,.1)}
-.dock{flex-shrink:0;width:100%;padding:8px 12px 6px;display:flex;flex-direction:column;align-items:center;position:relative}
-.cbox{width:100%;max-width:820px;background:linear-gradient(180deg,#1b1b22 0%,#141419 100%);border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:12px 14px 10px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 32px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)}
-.cbox:focus-within{border-color:rgba(96,165,250,.45);box-shadow:0 0 0 1px rgba(96,165,250,.22),0 14px 36px rgba(0,0,0,.55)}
-#in{width:100%;min-height:26px;max-height:140px;resize:none;background:0;border:0;outline:0;color:var(--f1);font:inherit;line-height:1.5;padding:2px 2px 0}#in::placeholder{color:#868694}
-.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(96,165,250,.15);color:#bfdbfe}
-.pill{padding:4px 10px;border-radius:99px;background:var(--b2);border:1px solid var(--ln);font-size:12px}.pill:active{transform:scale(.95)}.pill.er{color:var(--er);border-color:rgba(252,165,165,.35)}
-.mpill{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.11);font-size:12.5px;font-weight:500;color:#e4e4ea}
-.mpill svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.2;transition:transform .18s}.mpill.open svg{transform:rotate(180deg)}
-.menu{position:absolute;bottom:86px;left:max(14px,calc(50% - 390px));width:210px;background:#1a1a22;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:6px;z-index:50;box-shadow:0 16px 40px rgba(0,0,0,.6)}
-.menu button{width:100%;text-align:left;padding:9px 11px;border-radius:9px;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:500}.menu button:hover{background:rgba(255,255,255,.08)}
-.send{width:36px;height:36px;border-radius:50%;background:linear-gradient(180deg,#fff 0%,#e5e7eb 100%);color:#0f1014;display:grid;place-items:center;transition:transform .12s}.send:active{transform:scale(.95)}.send.stop{background:linear-gradient(180deg,#f87171,#dc2626);color:#fff}.send .ic{width:20px;height:20px}
-#fnav{height:60px;width:100%;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--ln);flex-shrink:0;background:var(--b0);padding:0 10px env(safe-area-inset-bottom)}
-#fnav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 8px;min-width:56px;border-radius:12px;font-size:11.5px;color:var(--f3)}
-#fnav button.on{background:var(--b2);color:var(--f1)}#fnav button .ic{width:22px;height:22px;stroke-width:2}
-#fnav button.mid-new{color:#0f1014;background:linear-gradient(180deg,#60a5fa,#3b82f6);border-radius:14px;padding:7px 14px}#fnav button.mid-new .ic{stroke:#0f1014;stroke-width:2.2}
-.crow{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--b1);border:1px solid var(--ln);border-radius:12px;gap:10px;user-select:none;-webkit-user-select:none;cursor:pointer}
-.crow.sel{border-color:var(--ac);background:rgba(96,165,250,.1)}
-.chk{width:18px;height:18px;border-radius:50%;border:1.8px solid var(--f3);display:grid;place-items:center;flex-shrink:0;font-size:11px}
-.crow.sel .chk{background:var(--ac);border-color:var(--ac);color:#0b1220;font-weight:700}
-.cpop{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#1a1a22;border:1px solid rgba(255,255,255,.14);border-radius:12px}
-.gmenu{position:fixed;bottom:68px;right:14px;width:185px;background:#1a1a20;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:6px;z-index:60}
-.gmenu button{width:100%;display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:8px;font-size:13.5px}.gmenu button:hover{background:var(--b2)}
-.cam{position:fixed;inset:0;z-index:200;background:#000;display:flex;flex-direction:column}.cam video{flex:1;width:100%;object-fit:cover;background:#000}
-.cam-bar{display:flex;justify-content:space-around;align-items:center;padding:16px 24px calc(16px + env(safe-area-inset-bottom));background:#0a0a0d}
-.shutter{width:64px;height:64px;border-radius:50%;background:#fff;border:4px solid #60a5fa}
-.toast{position:fixed;top:56px;left:50%;transform:translateX(-50%);background:#24242b;color:#fff;padding:7px 14px;border-radius:99px;font-size:12.5px;opacity:0;pointer-events:none;transition:.16s;z-index:300}.toast.show{opacity:1}
-
-#examHub{--ex-bg:#FAF6EE;--ex-bg2:#F1EADF;--ex-card:#FFF;--ex-soft:#FCF9F3;--ex-bdr:#E6DCCB;--ex-bdr2:#D4C5AE;--ex-txt:#2C241B;--ex-mut:#6F6253;--ex-acc:#C87D28;--ex-acc2:#A36116;--ex-accs:#FCF1E2;--ex-accb:#EBCDA6;--ex-chip:#F3ECE0;--ex-gbg:#E6F4EC;--ex-grn:#1C6D46;--ex-rbg:#FCEAE8;--ex-red:#A93226;--ex-ibg:#ECEAFE;--ex-ind:#4638A8;--ex-bbg:#E8F1FC;--ex-blu:#215DA4;--ex-sh:0 4px 16px rgba(44,36,27,.06);--ex-sh2:0 12px 32px rgba(44,36,27,.13);--ex-r:15px;--ex-hdr:56px;--ex-nav:64px;position:fixed;inset:0;z-index:120;font:14px/1.55 "DM Sans",system-ui,sans-serif;background:var(--ex-bg);color:var(--ex-txt);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:var(--ex-hdr) 0 calc(var(--ex-nav) + 22px + env(safe-area-inset-bottom))}
-#examHub[data-exam-theme="dark"]{--ex-bg:#151412;--ex-bg2:#1E1C19;--ex-card:#23201C;--ex-soft:#2B2722;--ex-bdr:#3A342D;--ex-bdr2:#4C443B;--ex-txt:#F3ECE1;--ex-mut:#B2A594;--ex-acc:#DF9136;--ex-acc2:#F0A349;--ex-accs:#352718;--ex-accb:#614222;--ex-chip:#2E2923;--ex-gbg:#193428;--ex-grn:#76D1A2;--ex-rbg:#3D2020;--ex-red:#F0968C;--ex-ibg:#272447;--ex-ind:#AFA6F5;--ex-bbg:#1D2E46;--ex-blu:#8BB9F0;--ex-sh:0 6px 22px rgba(0,0,0,.38)}
-#examHub[hidden],#examHub [hidden]{display:none!important}
-#examHub h1,#examHub h2,#examHub h3,#examHub h4{font-family:"Source Serif 4",Georgia,serif;line-height:1.25}
-#examHub .ui{font-family:"Plus Jakarta Sans",sans-serif;letter-spacing:-.02em}
-#examHub input,#examHub select,#examHub textarea{width:100%;padding:10px 12px;border-radius:11px;border:1px solid var(--ex-bdr);background:var(--ex-card);color:var(--ex-txt);outline:none;font:inherit}
-#examHub input:focus,#examHub select:focus,#examHub textarea:focus{border-color:var(--ex-acc);box-shadow:0 0 0 3px var(--ex-accs)}
-#examHub textarea{resize:vertical;min-height:76px}
-#examHub .mut{color:var(--ex-mut)}#examHub .sm{font-size:12.5px}#examHub .xs{font-size:11px}
-#examHub .hdr{position:fixed;inset:0 0 auto;height:var(--ex-hdr);z-index:130;background:color-mix(in srgb,var(--ex-card) 94%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--ex-bdr);display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px}
-#examHub .brand{display:flex;align-items:center;gap:8px;text-align:left}
-#examHub .mark{width:34px;height:34px;border-radius:10px;background:var(--ex-accs);border:1px solid var(--ex-accb);color:var(--ex-acc);display:grid;place-items:center;flex:none}
-#examHub .bname{font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:14.5px;line-height:1.1}#examHub .bname span{color:var(--ex-acc)}
-#examHub .bsub{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ex-mut)}
-#examHub .ibtn{width:33px;height:33px;border-radius:50%;background:var(--ex-soft);border:1px solid var(--ex-bdr);display:grid;place-items:center;flex:none;color:var(--ex-txt)}
-#examHub .av{width:33px;height:33px;border-radius:50%;background:#2C241B;color:#fff;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:11px;display:grid;place-items:center;flex:none}
-#examHub[data-exam-theme="dark"] .av{background:var(--ex-acc)}
-#examHub .back-forge{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:99px;background:var(--ex-soft);border:1px solid var(--ex-bdr);color:var(--ex-txt);font-family:"Plus Jakarta Sans",sans-serif;font-size:11.5px;font-weight:700}
-#examHub .bnav{position:fixed;inset:auto 0 0;z-index:130;height:calc(var(--ex-nav) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:color-mix(in srgb,var(--ex-card) 96%,transparent);backdrop-filter:blur(14px);border-top:1px solid var(--ex-bdr);display:grid;grid-template-columns:repeat(6,1fr)}
-#examHub .bnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-family:"Plus Jakarta Sans",sans-serif;font-size:10px;font-weight:600;color:var(--ex-mut)}
-#examHub .bnav button.on{color:var(--ex-acc);font-weight:700}
-#examHub .bnav svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-#examHub .ex-main{max-width:860px;margin:0 auto;padding:14px}@media(min-width:680px){#examHub .ex-main{padding:20px}}
-#examHub .card{background:var(--ex-card);border:1px solid var(--ex-bdr);border-radius:var(--ex-r);padding:15px;margin-bottom:12px;box-shadow:var(--ex-sh)}
-#examHub .hero{background:linear-gradient(135deg,#2C241B 0%,#6B4116 62%,#C87D28 100%);color:#fff;border-radius:18px;padding:18px;margin-bottom:12px;box-shadow:var(--ex-sh2)}
-#examHub .ey{font-family:"Plus Jakarta Sans",sans-serif;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ex-acc);margin-bottom:3px}#examHub .hero .ey{color:#F6D5A7}
-#examHub .btw{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-#examHub .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}#examHub .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-#examHub .kg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}@media(min-width:640px){#examHub .kg{grid-template-columns:repeat(4,1fr)}}@media(max-width:520px){#examHub .g2,#examHub .g3{grid-template-columns:1fr}}
-#examHub .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 14px;border-radius:11px;font-family:"Plus Jakarta Sans",sans-serif;font-weight:700;font-size:12.5px;border:1px solid var(--ex-bdr);background:var(--ex-soft);color:var(--ex-txt)}
-#examHub .btn.pri{background:var(--ex-acc);border-color:var(--ex-acc);color:#fff}#examHub .btn.dk{background:#2C241B;border-color:#2C241B;color:#fff}#examHub .btn.bs{padding:6px 10px;font-size:12px;border-radius:9px}#examHub .btn.full{width:100%}
-#examHub .bdg{display:inline-flex;align-items:center;font-family:"Plus Jakarta Sans",sans-serif;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--ex-bbg);color:var(--ex-blu);white-space:nowrap}
-#examHub .bdg.am{background:var(--ex-accs);color:var(--ex-acc2);border:1px solid var(--ex-accb)}#examHub .bdg.gr{background:var(--ex-gbg);color:var(--ex-grn)}#examHub .bdg.rt{background:var(--ex-ibg);color:var(--ex-ind)}#examHub .bdg.sd{background:var(--ex-chip);color:var(--ex-mut)}
-#examHub .track{height:6px;background:rgba(255,255,255,.22);border-radius:99px;overflow:hidden;margin-top:6px}#examHub .fill{height:100%;background:#F8CB77;border-radius:99px;transition:width .3s}
-#examHub .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-#examHub .ex-pill{padding:6px 11px;border-radius:99px;font-size:12px;font-weight:600;background:var(--ex-chip);border:1px solid var(--ex-bdr);color:var(--ex-txt)}
-#examHub .ex-pill.done{background:var(--ex-gbg);color:var(--ex-grn);border-color:transparent}
-#examHub .flts{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none;margin-bottom:10px}#examHub .flts::-webkit-scrollbar{display:none}
-#examHub .fp{flex:none;padding:6px 12px;border-radius:99px;font-size:12px;font-weight:700;background:var(--ex-card);border:1px solid var(--ex-bdr);color:var(--ex-mut)}#examHub .fp.on{background:var(--ex-acc);border-color:var(--ex-acc);color:#fff}
-#examHub .seg{display:inline-flex;background:var(--ex-bg2);border:1px solid var(--ex-bdr);border-radius:99px;padding:3px;gap:3px;margin-bottom:12px;flex-wrap:wrap}
-#examHub .seg button{padding:6px 13px;border-radius:99px;font-size:12px;font-weight:700;color:var(--ex-mut)}#examHub .seg button.on{background:var(--ex-card);color:var(--ex-txt);box-shadow:0 2px 6px rgba(0,0,0,.08)}
-#examHub .sw{position:relative}#examHub .si{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ex-mut);pointer-events:none;display:grid;place-items:center}#examHub .sin{padding-left:36px}
-#examHub .sug{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:138;background:var(--ex-card);border:1px solid var(--ex-bdr2);border-radius:13px;box-shadow:var(--ex-sh2);max-height:240px;overflow-y:auto;padding:5px}
-#examHub .si-btn{width:100%;text-align:left;padding:8px 10px;border-radius:9px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ex-txt)}#examHub .si-btn:hover{background:var(--ex-accs)}#examHub .si-btn mark{background:transparent;color:var(--ex-acc2);font-weight:800;text-decoration:underline}
-#examHub .exbar{position:sticky;top:calc(var(--ex-hdr) + 8px);z-index:128;background:#2C241B;color:#fff;border-radius:13px;padding:9px 12px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;box-shadow:var(--ex-sh2)}
-#examHub .tmr{font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;padding:3px 10px;border-radius:8px;background:rgba(255,255,255,.15);color:#FDE2A8}#examHub .tmr.urg{background:#A93226;color:#fff}
-#examHub .stack{display:flex;flex-direction:column;gap:20px;align-items:center}
-#examHub .sheet{position:relative;width:100%;max-width:740px;min-height:760px;background:#fff;color:#1D1A16;border:1px solid #D8CFC2;border-radius:4px;box-shadow:0 10px 28px rgba(44,36,27,.12);padding:24px 20px 58px;display:flex;flex-direction:column}@media(min-width:680px){#examHub .sheet{padding:34px 38px 62px}}
-#examHub .shdr{border:2px solid #2C241B;padding:12px;text-align:center;margin-bottom:16px}
-#examHub .smeta{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;text-align:left;border-top:1px solid #2C241B;border-bottom:1px solid #2C241B;padding:6px 4px;margin:8px 0 6px;font-size:11.5px}
-#examHub .srun{display:flex;justify-content:space-between;font-size:10px;font-weight:700;text-transform:uppercase;color:#625648;border-bottom:1px solid #D6CCC0;padding-bottom:6px;margin-bottom:14px}
-#examHub .qb{margin-bottom:18px}#examHub .qh{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}#examHub .qp{font-family:"Source Serif 4",Georgia,serif;font-size:13.5px;line-height:1.55;margin-bottom:8px}
-#examHub .qa{width:100%;min-height:130px;border:1px solid #C8BFB0;border-radius:5px;padding:8px 11px;background:repeating-linear-gradient(#fff,#fff 25px,#EFEAE2 26px);font-size:13.5px;line-height:26px;color:#181410}
-#examHub .qans,#examHub .qsol,#examHub .qfb{margin-top:6px;padding:8px 10px;border-radius:6px;font-size:12.5px;white-space:pre-wrap}
-#examHub .qans{background:#F9F8F6;border:1px dashed #CBC3B6}#examHub .qsol{background:#F1F8F4;border-left:3px solid #1C6D46;color:#183326}#examHub .qfb{background:#FAF6EE;border:1px solid #E6DCCB;font-size:12px}
-#examHub .sftr{position:absolute;left:20px;right:20px;bottom:14px;border-top:1px solid #D6CCC0;padding-top:7px;display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:#625648}
-#examHub .lobby-code{font-family:"Plus Jakarta Sans",sans-serif;font-size:28px;font-weight:800;letter-spacing:.14em;color:var(--ex-acc);text-align:center;padding:10px;background:var(--ex-accs);border:1.5px dashed var(--ex-accb);border-radius:12px;margin:8px 0}
-#examHub .lobby-tmr{font-family:"Plus Jakarta Sans",sans-serif;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;text-align:center;margin:6px 0}
-#examHub .fc{min-height:175px;border-radius:16px;padding:22px;border:1.5px solid var(--ex-accb);background:linear-gradient(145deg,var(--ex-card),var(--ex-soft));display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;box-shadow:var(--ex-sh)}
-#examHub .pomo{font-family:"Plus Jakarta Sans",sans-serif;font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;text-align:center;margin:6px 0}
-#ex-tutorScreen{position:fixed;inset:0;height:100dvh;z-index:160;display:flex;flex-direction:column;overflow:hidden;background:var(--ex-bg)}
-#examHub .thdr,#examHub .tcomp{flex-shrink:0}#examHub .thdr{height:54px;background:var(--ex-card);border-bottom:1px solid var(--ex-bdr);display:flex;align-items:center;justify-content:space-between;padding:0 12px}
-#examHub .tbody{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column}#ex-tMsgs{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 14px 22px;display:flex;flex-direction:column;gap:12px}
-#examHub .twrap{max-width:740px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:12px}
-#examHub .tm{display:flex;gap:8px;align-items:flex-start}#examHub .tm.u{justify-content:flex-end}#examHub .tb{max-width:86%;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.55}
-#examHub .tm.u .tb{background:var(--ex-acc);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}#examHub .tm.f .tb{background:var(--ex-card);border:1px solid var(--ex-bdr);border-bottom-left-radius:4px;box-shadow:var(--ex-sh)}
-#ex-latestBtn{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#2C241B;color:#fff;font-family:"Plus Jakarta Sans",sans-serif;font-size:12px;font-weight:700;padding:7px 14px;border-radius:99px;z-index:5}
-#examHub .tcomp{background:var(--ex-card);border-top:1px solid var(--ex-bdr);padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
-#examHub .ex-cbox{max-width:740px;margin:0 auto;display:flex;align-items:flex-end;gap:8px;background:var(--ex-soft);border:1.5px solid var(--ex-bdr2);border-radius:16px;padding:5px 7px 5px 10px}
-#examHub .ex-cbox textarea{flex:1;border:0;background:transparent;padding:6px 4px;min-height:24px;max-height:120px;resize:none;box-shadow:none!important}
-#examHub .sbtn{width:35px;height:35px;border-radius:10px;background:var(--ex-acc);color:#fff;display:grid;place-items:center;flex:none}
-#examHub .cam-btn{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:9px;background:var(--ex-accs);border:1px solid var(--ex-accb);color:var(--ex-acc2);font-family:"Plus Jakarta Sans",sans-serif;font-size:11.5px;font-weight:700;cursor:pointer;flex:none}
-#examHub .cam-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
-#examHub .cam-prev{margin-top:8px;position:relative;display:inline-block;border-radius:8px;overflow:hidden;border:1px solid var(--ex-bdr2);max-width:100%}
-#examHub .cam-prev img{display:block;max-height:180px;max-width:100%;object-fit:contain;background:#fff}
-#examHub .cam-prev button{position:absolute;top:5px;right:5px;width:24px;height:24px;border-radius:50%;background:rgba(44,36,27,.82);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
-#ex-mbg{position:fixed;inset:0;z-index:180;background:rgba(20,16,12,.55);backdrop-filter:blur(4px);display:grid;place-items:center;padding:14px}
-#ex-mdl{background:var(--ex-card);border:1px solid var(--ex-bdr);border-radius:18px;width:min(620px,100%);max-height:86dvh;overflow-y:auto;padding:18px;box-shadow:var(--ex-sh2)}
-#examHub .eq{background:var(--ex-soft);border:1px solid var(--ex-bdr);border-left:3px solid var(--ex-acc);padding:9px 12px;border-radius:7px;font-family:ui-monospace,monospace;font-size:12.5px;margin:8px 0}
-#examHub .ex-toast{position:fixed;left:50%;bottom:calc(var(--ex-nav) + 14px);transform:translateX(-50%);background:#2C241B;color:#fff;padding:8px 16px;border-radius:99px;font-size:12.5px;font-weight:600;z-index:220;white-space:nowrap}
-#examHub .spin{width:38px;height:38px;border-radius:50%;border:4px solid var(--ex-accs);border-top-color:var(--ex-acc);margin:0 auto 12px;animation:sp .8s linear infinite}
-#examHub .tbl{width:100%;border-collapse:collapse;font-size:12.5px}#examHub .tbl th,#examHub .tbl td{padding:7px 6px;border-bottom:1px solid var(--ex-bdr);text-align:left}#examHub .tbl th{font-size:10.5px;text-transform:uppercase;color:var(--ex-mut)}
-@media print{#examHub .hdr,#examHub .bnav,#examHub .exbar,#examHub .no-print,#examHub .ex-toast,#ex-mbg,#ex-tutorScreen,#ex-scratch{display:none!important}#examHub{position:static;padding:0;background:#fff}#examHub .ex-main{max-width:none;padding:0}#examHub .sheet{max-width:none;min-height:262mm;box-shadow:none;border:0;padding:10mm 8mm 18mm;page-break-after:always}#examHub .sheet:last-child{page-break-after:auto}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Forge — Astral Technologies</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Serif+4:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['\\(', '\\)'], ['$', '$']],
+        displayMath: [['\\[', '\\]'], ['$$', '$$']]
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <link rel="stylesheet" href="./forge.css">
 </head>
 <body class="empty">
-<main id="sc">
-  <section id="hero">
-    <div class="pl hero-pg"><span class="pr"></span><svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4v3M7 11l9-4 9 4M10 11v4h12v-4M6 19l10-4 10 4M9 19v8h14v-8M14 27v-4h4v4"/></svg></div>
-    <div class="tw"><span id="twt"></span><span class="cur">_</span></div>
-    <h1>What can I help with?</h1>
-    <span style="font-size:12px;color:var(--f3)">Forge · Astral Technologies</span>
-    <div class="ag">
-      <button class="at" onclick="sa('AI Sheets')"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>AI Sheets</button>
-      <button class="at" onclick="sa('Slides')"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Slides</button>
-      <button class="at" onclick="sa('Docs')"><svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Docs</button>
-      <button class="at" onclick="sa('Research')"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Research</button>
-      <button class="at hub" onclick="ForgeExam.open()"><svg class="ic" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>Forge Exam Hub</button>
-    </div>
-  </section>
-  <section class="wrap" id="feed"></section>
-  <section class="wrap hidden" id="chats">
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>Chats</b><span style="font-size:11.5px;color:var(--f3)">Hold a chat to delete</span></div>
-    <div class="cpop hidden" id="delBar">
-      <button class="pill er" onclick="delOne()" id="dOne">Delete</button>
-      <button class="pill" onclick="enterMulti()" id="dMulti">Select Multiple</button>
-      <button class="pill er hidden" onclick="delSel()" id="dSel">Delete Selected (0)</button>
-      <button class="pill" onclick="exitDel()">Cancel</button>
-    </div>
-    <div id="cl" style="display:flex;flex-direction:column;gap:8px"></div>
-  </section>
-</main>
-<div class="dock" id="dock">
-  <div class="menu hidden" id="mn">
-    <button onclick="sm('Auto')">Auto<span id="cA" style="color:var(--ok)">✓</span></button>
-    <button onclick="sm('Fast')">Fast<span id="cF" class="hidden" style="color:var(--ok)">✓</span></button>
-    <button onclick="sm('Standard')">Standard<span id="cS" class="hidden" style="color:var(--ok)">✓</span></button>
-    <button onclick="sm('Enhanced')">Enhanced<span id="cE" class="hidden" style="color:var(--ok)">✓</span></button>
-  </div>
-  <div class="cbox">
-    <div class="row hidden" id="tr" style="flex-wrap:wrap"></div>
-    <textarea id="in" rows="1" placeholder="Message Forge..." oninput="resizeIn(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();go()}"></textarea>
-    <div class="row" style="justify-content:space-between">
-      <button class="mpill" id="mp" onclick="toggleMenu(event)"><span id="ml">Auto</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-      <button class="send" id="sb" onclick="busy&&ab?ab.abort():go()" aria-label="Send"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-    </div>
-  </div>
-</div>
-<input type="file" id="fp" multiple class="hidden" onchange="tab('home');pf(this.files);this.value=''">
-<input type="file" id="gp" accept="image/*" multiple class="hidden" onchange="tab('home');pf(this.files);this.value=''">
-<input type="file" id="cp" accept="image/*" capture="environment" class="hidden" onchange="tab('home');pf(this.files);this.value=''">
-<div class="gmenu hidden" id="gm">
-  <button onclick="$('gm').classList.add('hidden');openCam()"><svg class="ic" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Camera</button>
-  <button onclick="$('gm').classList.add('hidden');$('gp').click()"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Album</button>
-</div>
-<nav id="fnav">
-  <button class="on" data-t="home" onclick="tab('home')"><svg class="ic" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>Home</button>
-  <button data-t="chats" onclick="tab('chats')"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chats</button>
-  <button class="mid-new" onclick="fresh()" title="New Chat"><svg class="ic" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
-  <button onclick="$('fp').click()"><svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Files</button>
-  <button onclick="toggleGallery(event)"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Gallery</button>
-</nav>
-<div class="cam hidden" id="camOv">
-  <video id="camVid" autoplay playsinline muted></video>
-  <div class="cam-bar"><button class="pill" onclick="closeCam()">Close</button><button class="shutter" onclick="snapCam()" aria-label="Capture"></button><button class="pill" onclick="flipCam()">Flip</button></div>
-</div>
-<div class="toast" id="tt"></div>
+  <main id="sc">
+    <section id="hero">
+      <div class="pl hero-pg">
+        <span class="pr"></span>
+        <svg viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 4v3M7 11l9-4 9 4M10 11v4h12v-4M6 19l10-4 10 4M9 19v8h14v-8M14 27v-4h4v4"/>
+        </svg>
+      </div>
+      <div class="tw"><span id="twt"></span><span class="cur">_</span></div>
+      <h1>What can I help with?</h1>
+      <span style="font-size:12px;color:var(--f3)">Forge · Astral Technologies</span>
+      <div class="ag">
+        <button class="at" onclick="sa('AI Sheets')">
+          <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          AI Sheets
+        </button>
+        <button class="at" onclick="sa('Slides')">
+          <svg class="ic" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+          Slides
+        </button>
+        <button class="at" onclick="sa('Docs')">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          Docs
+        </button>
+        <button class="at" onclick="sa('Research')">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          Research
+        </button>
+        <button class="at hub" onclick="openExamHub()">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+          Forge Exam Hub
+        </button>
+      </div>
+    </section>
 
-<div id="examHub" data-exam-theme="parchment" hidden>
-  <header class="hdr" id="ex-appHdr">
-    <div class="row">
-      <button class="back-forge" onclick="ForgeExam.close()">← Forge</button>
-      <button class="brand" onclick="ForgeExam.tab('home')">
-        <span class="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L4 7v2h16V7l-8-5zM6 9v10M10 9v10M14 9v10M18 9v10M3 19h18v2H3z"/></svg></span>
-        <span><div class="bname">FORGE <span>EXAM</span> Hub</div><div class="bsub" id="ex-hUni">University of Astral</div></span>
-      </button>
-    </div>
-    <div class="row">
-      <button class="ibtn" onclick="ForgeExam.toggleTheme()" aria-label="Theme"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2"/></svg></button>
-      <button class="av" id="ex-hAv" onclick="ForgeExam.tab('tools');ForgeExam.tv('prof')">ST</button>
-    </div>
-  </header>
-  <main class="ex-main">
-    <section id="ex-v-home">
-      <div class="hero">
-        <div class="btw">
-          <div><div class="ey">UNIVERSITY OF ASTRAL</div><h1 style="font-size:21px" id="ex-homeHi">Student</h1><div class="xs" style="opacity:.86" id="ex-homeMeta">Set profile in Tools</div></div>
-          <div class="row"><button class="btn bs" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.28)" onclick="ForgeExam.openTutor()">Forge Tutor</button><button class="btn bs pri" onclick="ForgeExam.tab('hall');ForgeExam.hv('new')">Start Exam</button></div>
-        </div>
-        <div style="margin-top:12px"><div class="btw xs"><span>Syllabus Mastery</span><span id="ex-hPct">0%</span></div><div class="track"><div class="fill" id="ex-hBar" style="width:0%"></div></div></div>
+    <section class="wrap" id="feed"></section>
+
+    <section class="wrap hidden" id="chats">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap">
+        <b>Chats</b>
+        <span style="font-size:11.5px;color:var(--f3)">Hold a chat to delete</span>
       </div>
-      <div class="kg">
-        <div class="card" style="margin:0;padding:12px"><div class="xs mut">Exams Taken</div><div class="ui" style="font-size:20px;font-weight:800;color:var(--ex-acc)" id="ex-kCnt">0</div></div>
-        <div class="card" style="margin:0;padding:12px"><div class="xs mut">Average</div><div class="ui" style="font-size:20px;font-weight:800;color:var(--ex-grn)" id="ex-kAvg">—</div></div>
-        <div class="card" style="margin:0;padding:12px"><div class="xs mut">Scheduled</div><div class="ui" style="font-size:20px;font-weight:800" id="ex-kMu">0</div></div>
-        <div class="card" style="margin:0;padding:12px"><div class="xs mut">Latest Retake</div><div class="ui" style="font-size:20px;font-weight:800;color:var(--ex-ind)" id="ex-kRet">—</div></div>
+      <div class="cpop hidden" id="delBar">
+        <button class="pill er" onclick="delOne()" id="dOne">Delete</button>
+        <button class="pill" onclick="enterMulti()" id="dMulti">Select Multiple</button>
+        <button class="pill er hidden" onclick="delSel()" id="dSel">Delete Selected (0)</button>
+        <button class="pill" onclick="exitDel()">Cancel</button>
       </div>
-      <div class="card"><div class="sw"><span class="si"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg></span><input class="sin" id="ex-homeQ" placeholder="Search any University of Astral topic..." autocomplete="off"><div class="sug" id="ex-homeSug" hidden></div></div></div>
-      <div class="g2">
-        <div class="card" style="margin:0"><div class="btw" style="margin-bottom:6px"><h3>Quick Flashcard</h3><button class="btn bs" onclick="ForgeExam.tab('tools');ForgeExam.tv('fc')">Studio</button></div><div class="fc" style="min-height:110px;padding:14px" id="ex-homeFc" onclick="ForgeExam.flipHomeFc()"></div></div>
-        <div class="card" style="margin:0"><div class="btw"><h3>Pomodoro</h3><span class="bdg sd" id="ex-pLbl">25 min</span></div><div class="pomo" id="ex-pTime">25:00</div><div class="row" style="justify-content:center"><button class="btn bs pri" id="ex-pBtn" onclick="ForgeExam.pToggle()">Start</button><button class="btn bs" onclick="ForgeExam.pSet(25)">25</button><button class="btn bs" onclick="ForgeExam.pSet(5)">5</button><button class="btn bs" onclick="ForgeExam.pSet(15)">15</button></div></div>
-      </div>
-      <div class="card" style="margin-top:12px"><div class="btw" style="margin-bottom:6px"><h3>Recent Results</h3><button class="btn bs" onclick="ForgeExam.tab('hall');ForgeExam.hv('res')">All Results</button></div><div id="ex-homeRes"></div></div>
-    </section>
-    <section id="ex-v-hall" hidden>
-      <div class="btw" style="margin-bottom:10px"><h1 style="font-size:23px">Exam Hall</h1><span class="bdg am">Written University Format</span></div>
-      <div class="seg"><button id="ex-hs-new" class="on" onclick="ForgeExam.hv('new')">New Exam</button><button id="ex-hs-paper" onclick="ForgeExam.hv('paper')">Exam Paper</button><button id="ex-hs-res" onclick="ForgeExam.hv('res')">Results</button></div>
-      <div id="ex-hp-new"><div class="card"><label class="xs mut" style="font-weight:700;display:block;margin-bottom:6px">SELECT OR TYPE TOPIC</label><div class="sw" style="margin-bottom:12px"><span class="si"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg></span><input class="sin" id="ex-exTopic" placeholder="Type any university topic..." autocomplete="off"><div class="sug" id="ex-exSug" hidden></div></div><button class="btn pri full" onclick="ForgeExam.launchExam()">Start Exam</button></div></div>
-      <div id="ex-hp-paper" hidden></div>
-      <div id="ex-hp-res" hidden></div>
-    </section>
-    <section id="ex-v-multi" hidden>
-      <h1 style="font-size:23px;margin-bottom:10px">Multi-User Exam Lobby</h1>
-      <div class="seg"><button id="ex-ms-pub" class="on" onclick="ForgeExam.mv('pub')">Publish &amp; Join</button><button id="ex-ms-lob" onclick="ForgeExam.mv('lob')">Waiting Lobby</button></div>
-      <div id="ex-mp-pub">
-        <div class="card"><div class="ey">Publish Scheduled Exam</div><div style="display:flex;flex-direction:column;gap:9px;margin-top:6px"><input id="ex-muName" placeholder="Student Name (Host)"><div class="sw"><span class="si"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg></span><input class="sin" id="ex-muTopic" placeholder="Topic" autocomplete="off"><div class="sug" id="ex-muSug" hidden></div></div><div class="g2"><input type="date" id="ex-muDate"><input type="time" id="ex-muTime" value="10:00"></div><button class="btn pri full" onclick="ForgeExam.publishMulti()">Publish Exam</button></div></div>
-        <div class="card"><div class="ey">Join With Code</div><div class="row" style="margin-top:6px"><input id="ex-joinCode" placeholder="6-char code" style="flex:1;text-transform:uppercase"><input id="ex-joinName" placeholder="Your name" style="flex:1"><button class="btn dk" onclick="ForgeExam.joinByCode()">Join Lobby</button></div></div>
-        <div id="ex-pubList"></div>
-      </div>
-      <div id="ex-mp-lob" hidden></div>
-    </section>
-    <section id="ex-v-packs" hidden>
-      <div class="btw" style="margin-bottom:10px"><h1 style="font-size:23px">Study Packs</h1><span class="bdg gr" id="ex-pkBdg">0 Mastered</span></div>
-      <div class="sw" style="margin-bottom:10px"><span class="si"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg></span><input class="sin" id="ex-pkQ" placeholder="Search syllabus topics across 7 faculties..." autocomplete="off"><div class="sug" id="ex-pkSug" hidden></div></div>
-      <div class="flts" id="ex-pkFlts"></div>
-      <div id="ex-pkList"></div>
-      <div class="card"><div class="btw" style="margin-bottom:6px"><h3>Saved Notes &amp; Bookmarks</h3><button class="btn bs pri" onclick="ForgeExam.addBookmark()">+ Add</button></div><div id="ex-bmList"></div></div>
-    </section>
-    <section id="ex-v-tools" hidden>
-      <h1 style="font-size:23px;margin-bottom:10px">Student Tools</h1>
-      <div class="seg" id="ex-tSeg"><button data-tv="fc" class="on" onclick="ForgeExam.tv('fc')">Flashcards</button><button data-tv="gpa" onclick="ForgeExam.tv('gpa')">GPA</button><button data-tv="plan" onclick="ForgeExam.tv('plan')">Planner</button><button data-tv="prof" onclick="ForgeExam.tv('prof')">Profile</button></div>
-      <div id="ex-tp-fc">
-        <div class="card"><div class="btw" style="margin-bottom:8px"><h3>Active Recall Flashcards</h3><span class="bdg sd" id="ex-fcCnt">0 / 0</span></div><div class="fc" id="ex-fcBox" onclick="ForgeExam.flipFc()"></div><div class="g3" style="margin-top:10px"><button class="btn" style="background:var(--ex-rbg);color:var(--ex-red);border:0" onclick="ForgeExam.rateFc('Again')">Again</button><button class="btn" style="background:var(--ex-accs);color:var(--ex-acc2);border:0" onclick="ForgeExam.rateFc('Good')">Good</button><button class="btn" style="background:var(--ex-gbg);color:var(--ex-grn);border:0" onclick="ForgeExam.rateFc('Easy')">Easy</button></div></div>
-        <div class="card"><div class="g2" style="margin-bottom:8px"><input id="ex-fcQ" placeholder="Question / Front"><input id="ex-fcA" placeholder="Answer / Back"></div><button class="btn pri full" onclick="ForgeExam.addFc()">Add Flashcard</button></div>
-      </div>
-      <div id="ex-tp-gpa" hidden>
-        <div class="card"><div class="btw" style="margin-bottom:8px"><h3>University of Astral CGPA</h3><span class="bdg gr" id="ex-gpaVal">CGPA: —</span></div><div class="g3" style="margin-bottom:8px"><input id="ex-gC" placeholder="Unit code"><input id="ex-gCr" type="number" min="1" max="6" value="3"><select id="ex-gG"><option value="4.0">A (70+)</option><option value="3.5">B+ (65-69)</option><option value="3.0">B (60-64)</option><option value="2.5">C+ (55-59)</option><option value="2.0">C (50-54)</option><option value="1.0">D (40-49)</option><option value="0.0">F (&lt;40)</option></select></div><button class="btn pri full" onclick="ForgeExam.addGpa()">Add Course</button><div style="overflow-x:auto;margin-top:10px"><table class="tbl" id="ex-gpaTbl"></table></div></div>
-      </div>
-      <div id="ex-tp-plan" hidden>
-        <div class="card"><h3 style="margin-bottom:8px">Weekly Study Planner</h3><div class="g3" style="margin-bottom:8px"><select id="ex-plD"><option>Mon</option><option>Tue</option><option>Wed</option><option>Thu</option><option>Fri</option><option>Sat</option><option>Sun</option></select><select id="ex-plP"><option>High</option><option selected>Normal</option><option>Low</option></select><input id="ex-plT" placeholder="Study task..."></div><button class="btn pri full" onclick="ForgeExam.addPlan()">Add Task</button><div id="ex-plList" style="margin-top:10px"></div></div>
-      </div>
-      <div id="ex-tp-prof" hidden>
-        <div class="card"><h3 style="margin-bottom:8px">Student Profile</h3><div class="g2" style="margin-bottom:8px"><input id="ex-pN" placeholder="Full Name"><input id="ex-pI" maxlength="3" placeholder="Initials"></div><div class="g2" style="margin-bottom:8px"><input id="ex-pR" placeholder="Reg No"><input id="ex-pPr" placeholder="Program"></div><input id="ex-pU" placeholder="University" style="margin-bottom:10px"><button class="btn pri full" onclick="ForgeExam.saveProf()">Save Profile</button></div>
-        <div class="card btw"><button class="btn bs" onclick="window.print()">Print Summary</button><button class="btn bs" onclick="ForgeExam.exportBackup()">Export JSON</button><button class="btn bs" style="color:var(--ex-red)" onclick="ForgeExam.resetAll()">Reset Exam Data</button></div>
-      </div>
+      <div id="cl" style="display:flex;flex-direction:column;gap:8px"></div>
     </section>
   </main>
-  <nav class="bnav" id="ex-bnav">
-    <button data-t="home" class="on" onclick="ForgeExam.tab('home')"><svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
-    <button data-t="hall" onclick="ForgeExam.tab('hall')"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>Hall</span></button>
-    <button data-t="tutor" onclick="ForgeExam.openTutor()"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg><span>Tutor</span></button>
-    <button data-t="multi" onclick="ForgeExam.tab('multi')"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg><span>Multi</span></button>
-    <button data-t="packs" onclick="ForgeExam.tab('packs')"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>Packs</span></button>
-    <button data-t="tools" onclick="ForgeExam.tab('tools')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg><span>Tools</span></button>
-  </nav>
-  <div id="ex-tutorScreen" hidden>
-    <header class="thdr"><div class="row"><button class="ibtn" onclick="ForgeExam.closeTutor()" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div><div class="ui" style="font-weight:800;font-size:14px;line-height:1.1">Mr Forge</div><div class="xs mut">Forge Tutor</div></div></div><div class="row"><button class="btn bs" onclick="ForgeExam.expTutor()">Export</button><button class="btn bs" onclick="ForgeExam.clrTutor()">Clear</button></div></header>
-    <div class="tbody"><div id="ex-tMsgs"><div class="twrap" id="ex-tWrap"></div></div><button id="ex-latestBtn" hidden onclick="ForgeExam.scrollLatest(true)">↓ Latest</button></div>
-    <div class="tcomp"><div class="ex-cbox"><label class="cam-btn" style="padding:7px;border-radius:10px"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><input type="file" accept="image/*" capture="environment" hidden onchange="ForgeExam.snapTutorPhoto(this)"></label><textarea id="ex-tIn" rows="1" placeholder="Ask Mr Forge anything..."></textarea><button class="sbtn" onclick="ForgeExam.sendTutor()" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button></div></div>
+
+  <div class="dock" id="dock">
+    <div class="menu hidden" id="mn">
+      <button onclick="sm('Auto')">Auto<span id="cA" style="color:var(--ok)">✓</span></button>
+      <button onclick="sm('Fast')">Fast<span id="cF" class="hidden" style="color:var(--ok)">✓</span></button>
+      <button onclick="sm('Standard')">Standard<span id="cS" class="hidden" style="color:var(--ok)">✓</span></button>
+      <button onclick="sm('Enhanced')">Enhanced<span id="cE" class="hidden" style="color:var(--ok)">✓</span></button>
+    </div>
+    <div class="cbox">
+      <div class="row hidden" id="tr" style="flex-wrap:wrap"></div>
+      <textarea id="in" rows="1" placeholder="Message Forge..." oninput="resizeIn(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();go()}"></textarea>
+      <div class="row" style="justify-content:space-between">
+        <button class="mpill" id="mp" onclick="toggleMenu(event)">
+          <span id="ml">Auto</span>
+          <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <button class="send" id="sb" onclick="busy&&ab?ab.abort():go()" aria-label="Send">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </div>
+    </div>
   </div>
-  <div id="ex-mbg" hidden onclick="if(event.target===this)this.hidden=true"><div id="ex-mdl"></div></div>
-  <div class="ex-toast" id="ex-toast" hidden></div>
-</div>
 
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getDatabase, ref, set, get } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-const firebaseConfig={apiKey:"AIzaSyB5dDxKU5yogpbrradvLJhqg7KRg8eBK_w",authDomain:"astral-technologies.firebaseapp.com",databaseURL:"https://astral-technologies-default-rtdb.firebaseio.com/",projectId:"astral-technologies",storageBucket:"astral-technologies.firebasestorage.app",messagingSenderId:"830947170418",appId:"1:830947170418:web:397bf5ad82cc799972caeb",measurementId:"G-NZ00292F1D"};
-const CLOUDINARY={cloudName:"iiu9xncx",uploadPreset:"novi_uploads"};
-const db=getDatabase(initializeApp(firebaseConfig));
-window.ForgeCloud={
-  async uploadMedia(file){const fd=new FormData();fd.append("file",file);fd.append("upload_preset",CLOUDINARY.uploadPreset);const r=await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY.cloudName}/auto/upload`,{method:"POST",body:fd});if(!r.ok)throw new Error("Cloudinary upload failed");return r.json()},
-  async saveExamResult(uid,res){await set(ref(db,`forge/results/${uid}/${res.id}`),res)},
-  async loadExamResults(uid){const s=await get(ref(db,`forge/results/${uid}`));return s.exists()?Object.values(s.val()):[]}
-};
-</script>
+  <input type="file" id="fp" multiple class="hidden" onchange="tab('home');pf(this.files);this.value=''">
+  <input type="file" id="gp" accept="image/*" multiple class="hidden" onchange="tab('home');pf(this.files);this.value=''">
+  <input type="file" id="cp" accept="image/*" capture="environment" class="hidden" onchange="tab('home');pf(this.files);this.value=''">
 
-<script>
-const LK='fm_c',QK='fm_q',MK='fm_m';
-const PG='<svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4v3M7 11l9-4 9 4M10 11v4h12v-4M6 19l10-4 10 4M9 19v8h14v-8M14 27v-4h4v4"/></svg>';
-let _sr=0;
-const scB=()=>{if(_sr)return;_sr=requestAnimationFrame(()=>{const m=$('sc');if(m)m.scrollTop=m.scrollHeight;_sr=0})};
-const $=id=>document.getElementById(id);
-const rd=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}};
-const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const tt=m=>{const t=$('tt');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1800)};
-const resizeIn=el=>{el.style.height='auto';el.style.height=Math.min(el.scrollHeight,140)+'px'};
+  <div class="gmenu hidden" id="gm">
+    <button onclick="$('gm').classList.add('hidden');openCam()">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Camera
+    </button>
+    <button onclick="$('gm').classList.add('hidden');$('gp').click()">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+      Album
+    </button>
+  </div>
 
-let cs=rd(LK,[]),ac=null,md=rd(MK,'Auto'),ag='',fs=[],ab=null,busy=0,sq=0,pop=null,A={},Q={},holdId=null,multi=0,sel=new Set();
-const sm=m=>{md=['Auto','Fast','Standard','Enhanced'].includes(m)?m:'Auto';wr(MK,md);$('ml').textContent=md;['A','F','S','E'].forEach(k=>$('c'+k).classList.toggle('hidden',md[0]!==k));$('mn').classList.add('hidden');$('mp')?.classList.remove('open')};
-sm(md);
-const toggleMenu=e=>{e.stopPropagation();const o=!$('mn').classList.toggle('hidden');$('mp')?.classList.toggle('open',o)};
-const toggleGallery=e=>{e.stopPropagation();$('gm').classList.toggle('hidden')};
-const sa=a=>{ag=a;rt();$('in').focus()};
-const rt=()=>{const t=$('tr'),p=[];if(ag)p.push(`<span class="chip">${esc(ag)} <button type="button" onclick="ag='';rt()">×</button></span>`);fs.forEach((f,i)=>p.push(`<span class="chip">${esc(f.n)} <button type="button" onclick="fs.splice(${i},1);rt()">×</button></span>`));t.innerHTML=p.join('');t.classList.toggle('hidden',!p.length)};
-async function pf(ls){for(const f of ls||[]){if(/^image\//i.test(f.type)){const d=await new Promise(r=>{const x=new FileReader();x.onload=()=>r(String(x.result||'').split(',')[1]||'');x.onerror=()=>r('');x.readAsDataURL(f)});if(d)fs.push({n:f.name,mt:f.type,img:d})}else if(f.size<2e6)fs.push({n:f.name,tx:(await f.text().catch(()=>'')).slice(0,16000)})}rt()}
-const gc=()=>{let c=cs.find(x=>x.id===ac);if(!c){c={id:'c'+Date.now().toString(36),t:'New chat',m:[]};cs.unshift(c);ac=c.id;wr(LK,cs)}return c};
-const tab=t=>{document.querySelectorAll('#fnav button[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('chats').classList.toggle('hidden',t!=='chats');$('feed').classList.toggle('hidden',t!=='home');$('dock').classList.toggle('hidden',t!=='home');$('hero').classList.toggle('hidden',t!=='home'||!document.body.classList.contains('empty'));if(t==='chats'){exitDel();rc()}};
-const fresh=()=>{ac=null;$('feed').innerHTML='';document.body.classList.add('empty');tab('home')};
-const oc=id=>{if(multi){togSel(id);return}const c=cs.find(x=>x.id===id);if(!c)return;ac=id;$('feed').innerHTML='';document.body.classList.remove('empty');tab('home');let u='';c.m.forEach((x,i)=>{const d=document.createElement('div');d.className='turn';if(x.r==='u'){u=x.x;d.innerHTML=`<div class="ub">${esc(x.x)}</div>`}else{const k='h_'+id+'_'+i;A[k]=x.x;Q[k]=u;d.innerHTML=`<div class="rp">${fmt(x.x)}</div><div class="acts">${actsHtml(k)}</div>`}$('feed').appendChild(d)});ts($('feed'));scB()};
-const openDel=id=>{holdId=id;sel=new Set([id]);$('delBar').classList.remove('hidden');$('dOne').classList.remove('hidden');$('dMulti').classList.remove('hidden');$('dSel').classList.add('hidden');rc()};
-const enterMulti=()=>{multi=1;$('dOne').classList.add('hidden');$('dMulti').classList.add('hidden');$('dSel').classList.remove('hidden');updSel();rc()};
-const togSel=id=>{sel.has(id)?sel.delete(id):sel.add(id);updSel();rc()};
-const updSel=()=>{$('dSel').textContent=`Delete Selected (${sel.size})`};
-const delOne=()=>{if(!holdId)return;cs=cs.filter(x=>x.id!==holdId);if(ac===holdId)ac=null;wr(LK,cs);tt('Deleted');exitDel();rc()};
-const delSel=()=>{if(!sel.size)return;cs=cs.filter(x=>!sel.has(x.id));if(ac&&sel.has(ac))ac=null;wr(LK,cs);tt(`Deleted ${sel.size}`);exitDel();rc()};
-const exitDel=()=>{holdId=null;multi=0;sel.clear();$('delBar').classList.add('hidden');rc()};
-const rc=()=>{$('cl').innerHTML=cs.map(c=>`<div class="crow ${sel.has(c.id)?'sel':''}" data-cid="${esc(c.id)}"><div class="row" style="min-width:0;flex:1">${multi?`<span class="chk">${sel.has(c.id)?'✓':''}</span>`:''}<div style="min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.t)}</div><div style="font-size:11.5px;color:var(--f3)">${c.m.length} msgs</div></div></div></div>`).join('')||'<span style="color:var(--f3)">No chats yet.</span>'};
-function fmt(s){const C=[],M=[];let t=String(s||'').replace(/```([\w+-]*)\n?([\s\S]*?)```/g,(_,l,c)=>`@@C${C.push([l||'code',c.trim()])-1}@@`).replace(/\$\$([\s\S]+?)\$\$/g,(_,e)=>`@@M${M.push([1,e])-1}@@`).replace(/\\\[([\s\S]+?)\\\]/g,(_,e)=>`@@M${M.push([1,e])-1}@@`);t=esc(t).replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/^###?\s+(.+)$/gm,'<b>$1</b>').replace(/\n/g,'<br>');return t.replace(/@@C(\d+)@@/g,(_,i)=>{const id='k'+Math.random().toString(36).slice(2,7);return`<div class="cb"><div class="ch"><span>${esc(C[i][0])}</span><button type="button" onclick="navigator.clipboard?.writeText($('${id}').textContent).then(()=>tt('Copied'))">Copy</button></div><pre id="${id}">${esc(C[i][1])}</pre></div>`}).replace(/@@M(\d+)@@/g,(_,i)=>M[i][0]?`\\[${M[i][1]}\\]`:`\\(${M[i][1]}\\)`)}
-const actsHtml=id=>`<button type="button" class="ab" onclick="navigator.clipboard?.writeText(A['${id}']||'').then(()=>tt('Copied'))"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button type="button" class="ab" onclick="go(Q['${id}'])"><svg class="ic" viewBox="0 0 24 24"><path d="M23 4v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg></button><button type="button" class="ab" onclick="navigator.share?navigator.share({text:A['${id}']||''}).catch(()=>{}):navigator.clipboard?.writeText(A['${id}']||'').then(()=>tt('Copied'))"><svg class="ic" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>`;
-const ts=e=>{if(window.MathJax?.typesetPromise)MathJax.typesetPromise([e]).catch(()=>{})};
-const net=e=>!navigator.onLine||/failed to fetch|networkerror|load failed/i.test(String(e?.message||e||''));
-const sB=o=>{busy=o;const b=$('sb');b.classList.toggle('stop',!!o);b.innerHTML=o?'<svg class="ic" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>':'<svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>'};
-async function ask(p,cb,sig){
-  const res=await fetch('/api/chat/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p.prompt,history:p.history,images:p.images,preferGroq:p.mode==='fast'}),signal:sig});
-  if(!res.ok||!res.body)throw new Error(`HTTP ${res.status}`);
-  const reader=res.body.getReader(),dec=new TextDecoder();let buf='',full='';
-  while(true){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});const lines=buf.split('\n');buf=lines.pop()||'';for(const l of lines){if(!l.startsWith('data: '))continue;const e=JSON.parse(l.slice(6));if(e.error)throw new Error(e.error);if(e.delta){full+=e.delta;cb?.(full)}}}
-  return full;
-}
-async function go(ov){
-  if(busy)return;const i=$('in'),tx=(ov??i.value).trim();if(!tx&&!fs.length)return;
-  if(ov===undefined){i.value='';i.style.height='auto'}document.body.classList.remove('empty');$('hero').classList.add('hidden');
-  const c=gc(),ca=ag,pf2=fs.slice(),u=tx||'Analyze attached files',history=c.m.slice(-8).map(x=>({role:x.r==='u'?'user':'assistant',text:x.x}));
-  const pr=(ca?`[Agent: ${ca}] `:'')+u+pf2.filter(f=>f.tx).map(f=>`\n[${f.n}]\n${f.tx}`).join(''),im=pf2.filter(f=>f.img).map(f=>({mimeType:f.mt,data:f.img}));
-  ag='';fs=[];rt();c.m.push({r:'u',x:u});if(c.t==='New chat')c.t=u.slice(0,36);wr(LK,cs);
-  const id='t'+(++sq),d=document.createElement('div');d.className='turn';
-  d.innerHTML=`<div class="ub">${esc(u)}</div><div class="pl pop-load" id="l${id}"><span class="pr"></span>${PG}</div><div class="rp hidden" id="r${id}"></div><div class="acts hidden" id="a${id}"></div>`;
-  $('feed').appendChild(d);scB();ab=new AbortController();sB(1);
-  try{
-    const an=await ask({message:pr,prompt:pr,history,images:im,mode:md.toLowerCase(),enableSearch:md!=='Fast'},s=>{const r=$('r'+id);r.classList.remove('hidden');r.innerHTML=fmt(s);scB()},ab.signal);
-    $('l'+id)?.remove();const r=$('r'+id);r.classList.remove('hidden');r.innerHTML=fmt(an);ts(r);A[id]=an;Q[id]=u;
-    const a=$('a'+id);a.classList.remove('hidden');a.innerHTML=actsHtml(id);c.m.push({r:'a',x:an.slice(0,4000)});wr(LK,cs);
-  }catch(e){$('l'+id)?.remove();const r=$('r'+id);r.classList.remove('hidden');if(e?.name==='AbortError')r.textContent='Stopped.';else if(net(e)){const q=rd(QK,[]);q.push(u);wr(QK,q.slice(-10));r.innerHTML='<span style="color:#fcd34d">Waiting for internet…</span>'}else r.innerHTML='<span style="color:var(--er)">Failed, try again.</span>'}
-  finally{ab=null;sB(0);scB()}
-}
-function dp(){if(pop){pop.remove();pop=null}}
-function sp(b){dp();const k=b.cloneNode(true);k.querySelectorAll('.pop').forEach(x=>x.remove());const tx=(k.innerText||k.textContent||'').trim();if(!tx)return;const p=document.createElement('div');p.className='pop';p.innerHTML='<button type="button" data-a="e">Edit</button><button type="button" data-a="c">Copy</button>';p.onclick=e=>{e.stopPropagation();const a=e.target.closest('button')?.dataset.a;if(a==='c')navigator.clipboard?.writeText(tx).then(()=>tt('Copied'));if(a==='e'){const i=$('in');i.value=tx;resizeIn(i);i.focus()}dp()};b.appendChild(p);pop=p}
-let pt=null,ct=null,longFired=0,sx=0,sy=0;
-document.addEventListener('touchstart',e=>{if(!$('examHub').hidden)return;longFired=0;const b=e.target.closest?.('.ub'),cr=e.target.closest?.('.crow');if((!b&&!cr)||e.target.closest('.pop'))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;clearTimeout(pt);clearTimeout(ct);if(b)pt=setTimeout(()=>{longFired=1;sp(b)},450);if(cr)ct=setTimeout(()=>{longFired=1;openDel(cr.dataset.cid)},450)},{passive:true});
-document.addEventListener('touchmove',e=>{if(Math.hypot(e.touches[0].clientX-sx,e.touches[0].clientY-sy)>12){clearTimeout(pt);clearTimeout(ct)}},{passive:true});
-document.addEventListener('touchend',()=>{clearTimeout(pt);clearTimeout(ct)});
-document.addEventListener('contextmenu',e=>{if(!$('examHub').hidden)return;const b=e.target.closest?.('.ub'),cr=e.target.closest?.('.crow');if(b){e.preventDefault();sp(b)}else if(cr){e.preventDefault();openDel(cr.dataset.cid)}});
-document.addEventListener('click',e=>{if(!$('examHub').hidden)return;const cr=e.target.closest?.('.crow');if(cr&&!longFired)oc(cr.dataset.cid);longFired=0;if(!e.target.closest?.('#mn')&&!e.target.closest?.('#mp')){$('mn').classList.add('hidden');$('mp')?.classList.remove('open')}if(!e.target.closest?.('#gm')&&!e.target.closest?.('#fnav button:last-child'))$('gm').classList.add('hidden');if(pop&&!e.target.closest?.('.pop'))dp()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('examHub').hidden){if(!$('ex-tutorScreen').hidden)ForgeExam.closeTutor();else if(!$('ex-mbg').hidden)$('ex-mbg').hidden=true;else ForgeExam.close()}});
-(function(){const s='I am Forge AI built by Novin',el=$('twt');let i=0,d=0;const tk=()=>{if(!el)return;el.textContent=s.slice(0,i);if(!d&&i<s.length){i++;setTimeout(tk,75)}else if(!d){d=1;setTimeout(tk,1800)}else if(i>0){i--;setTimeout(tk,38)}else{d=0;setTimeout(tk,500)}};tk()})();
-let _cs=null,_cf='environment';
-async function openCam(){if(!navigator.mediaDevices?.getUserMedia){$('cp').click();return}try{if(_cs)_cs.getTracks().forEach(t=>t.stop());_cs=await navigator.mediaDevices.getUserMedia({video:{facingMode:_cf},audio:false});$('camVid').srcObject=_cs;$('camOv').classList.remove('hidden')}catch{$('cp').click()}}
-function closeCam(){if(_cs){_cs.getTracks().forEach(t=>t.stop());_cs=null}$('camVid').srcObject=null;$('camOv').classList.add('hidden')}
-function flipCam(){_cf=_cf==='environment'?'user':'environment';openCam()}
-function snapCam(){const v=$('camVid');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);tab('home');fs.push({n:'photo-'+Date.now().toString(36)+'.jpg',mt:'image/jpeg',img:c.toDataURL('image/jpeg',.85).split(',')[1]});rt();closeCam();tt('Photo captured')}
+  <nav id="fnav">
+    <button class="on" data-t="home" onclick="tab('home')">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+      Home
+    </button>
+    <button data-t="chats" onclick="tab('chats')">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Chats
+    </button>
+    <button class="mid-new" onclick="fresh()" title="New Chat">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    </button>
+    <button onclick="$('fp').click()">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+      Files
+    </button>
+    <button onclick="toggleGallery(event)">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+      Gallery
+    </button>
+  </nav>
 
-window.ForgeExam=(()=>{
-  const E$=id=>document.getElementById('ex-'+id),hub=document.getElementById('examHub');
-  const LS={g(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},s(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-  const FACS=['All','Medicine & Health','Engineering','Computing & CS','Law','Economics & Finance','Education','Pure Sciences'];
-  const PACKS=[
-    {id:'med',f:'Medicine & Health',c:'ANA 112',t:'Human Anatomy & Physiology',topics:['Anatomical Terminology','Histology & Tissues','Skeletal & Muscular Systems','Cardiac Output & Circulation','Nervous System & Synapses']},
-    {id:'eng',f:'Engineering',c:'ENG 210',t:'Calculus, ODEs & Mechanics',topics:['Integration Techniques','Second-Order Linear ODEs','Eigenvalues & Matrices','Thermodynamics & Carnot Cycle','Fluid Statics & Bernoulli']},
-    {id:'cs',f:'Computing & CS',c:'CSC 214',t:'Algorithms & Systems',topics:['Data Structures & Trees','Dynamic Programming','Graph Shortest Paths','Operating Systems Scheduling','Database Normalization']},
-    {id:'law',f:'Law',c:'LAW 202',t:'Constitutional Law & Jurisprudence',topics:['Separation of Powers','Judicial Review','Bill of Rights','Statutory Interpretation','Natural Law vs Positivism']},
-    {id:'ecn',f:'Economics & Finance',c:'ECF 220',t:'Corporate Finance & Econometrics',topics:['Capital Structure & WACC','Net Present Value (NPV)','IS-LM Monetary Policy','Elasticity & Market Equilibrium','Regression Analysis']},
-    {id:'edu',f:'Education',c:'EDF 104',t:'Foundations of Education',topics:['Foundations of Education','Indigenous Education & CBC','Curriculum Design','Educational Psychology','Assessment & Evaluation']},
-    {id:'sci',f:'Pure Sciences',c:'PHY 208',t:'Physics, Chemistry & Statistics',topics:['Carnot Efficiency & Entropy','Sample Variance & SD','Organic Reaction Mechanisms','Electromagnetism & Maxwell','Probability Distributions']}
-  ];
-  const NOTES={'Integration Techniques':{eq:'∫(3x² − 4x + 5) dx = x³ − 2x² + 5x + C',ex:'Differentiate to verify.'},'Second-Order Linear ODEs':{eq:'y″ − 5y′ + 6y = 0 ⇒ y = C₁e²ˣ + C₂e³ˣ',ex:'Roots r = 2, 3.'},'Eigenvalues & Matrices':{eq:'det(A − λI) = 0, Av = λv',ex:'Eigenvectors scale under A.'},'Cardiac Output & Circulation':{eq:'CO = HR × SV',ex:'72 bpm × 70 mL = 5.04 L/min.'},'Capital Structure & WACC':{eq:'WACC = (E/V)Re + (D/V)Rd(1 − T)',ex:'Weight equity and debt.'},'Carnot Efficiency & Entropy':{eq:'η = 1 − (T_C / T_H) [Kelvin]',ex:'Use Kelvin.'},'Sample Variance & SD':{eq:'s² = Σ(xᵢ − x̄)² / (n − 1)',ex:'Divide by n − 1.'}};
-  const autoConfig=topic=>{const heavy=/calc|ode|eigen|integral|math|wacc|npv|thermo|carnot|entropy|physics|algorithm|dynamic|variance|stat|mech|fluid/.test((topic||'').toLowerCase());return{qCount:heavy?4:3,mins:heavy?120:75}};
-  function buildQs(topic,n){const pool=[{t:`Foundations of ${topic}`,m:20,p:`Define ${topic} and explain three core principles.`,kw:['define','principle','context','example'],s:'Formal definition and principles.'},{t:'Critical Evaluation',m:25,p:`Evaluate strengths and limitations of ${topic}.`,kw:['strength','limitation','evidence','however'],s:'Balanced evaluation.'},{t:'Applied Design',m:20,p:`Design a framework applying ${topic} to a problem.`,kw:['objective','step','method','evaluat'],s:'Structured framework.'},{t:'Synthesis',m:15,p:`Summarize key takeaways for ${topic}.`,kw:['summary','conclusion','key'],s:'Concise synthesis.'}];return pool.slice(0,n).map((q,i)=>({...q,id:`Q${i+1}`,ans:''}))}
-  const K={p:'fg3_p',th:'fg3_th',rv:'fg3_rv',bm:'fg3_bm',rs:'fg3_rs',mu:'fg3_mu',ch:'fg3_ch',fc:'fg3_fc',gp:'fg3_gp',pl:'fg3_pl'};
-  let S={prof:LS.g(K.p,{name:'Student',init:'ST',reg:'',prog:'',uni:'UNIVERSITY OF ASTRAL'}),theme:LS.g(K.th,'parchment'),rev:LS.g(K.rv,[]),bm:LS.g(K.bm,[]),res:LS.g(K.rs,[]),multi:LS.g(K.mu,[]),chat:LS.g(K.ch,[]),cards:LS.g(K.fc,[]),gpa:LS.g(K.gp,[]),plan:LS.g(K.pl,[]),fac:'All',rFlt:'all',act:null,actLob:null,exInt:null,lobInt:null,fcI:0,fcFlip:false,hFlip:false,scratch:''};
-  const save=()=>Object.entries(K).forEach(([k,v])=>LS.s(v,S[k]));
-  let tId;const toast=m=>{const e=E$('toast');e.textContent=m;e.hidden=false;clearTimeout(tId);tId=setTimeout(()=>e.hidden=true,2400)};
-  const toggleTheme=()=>{S.theme=S.theme==='dark'?'parchment':'dark';hub.dataset.examTheme=S.theme;save()};
-  const open=()=>{hub.hidden=false;hub.dataset.examTheme=S.theme;renderHome();renderPacks()};
-  const close=()=>{hub.hidden=true;closeTutor()};
-  function tab(t){['home','hall','multi','packs','tools'].forEach(k=>E$('v-'+k).hidden=k!==t);document.querySelectorAll('#ex-bnav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='home')renderHome();if(t==='multi')renderMulti();if(t==='packs')renderPacks();if(t==='tools')tv('fc');hub.scrollTo({top:0,behavior:'smooth'})}
-  const hv=v=>{['new','paper','res'].forEach(k=>{E$('hp-'+k).hidden=k!==v;E$('hs-'+k).classList.toggle('on',k===v)});if(v==='res')renderRes(E$('hp-res'))};
-  const mv=v=>{['pub','lob'].forEach(k=>{E$('mp-'+k).hidden=k!==v;E$('ms-'+k).classList.toggle('on',k===v)});if(v==='lob')renderLobby()};
-  function tv(v){['fc','gpa','plan','prof'].forEach(k=>E$('tp-'+k).hidden=k!==v);document.querySelectorAll('#ex-tSeg button').forEach(b=>b.classList.toggle('on',b.dataset.tv===v));({fc:renderFc,gpa:renderGpa,plan:renderPlan,prof:renderProf})[v]?.()}
-  const catalog=()=>{const o=[];PACKS.forEach(p=>p.topics.forEach(t=>o.push({t,p:p.t,f:p.f,c:p.c})));return o};
-  function bindSug(inId,boxId,cb){const inp=E$(inId),box=E$(boxId);if(!inp||!box)return;const run=()=>{const q=inp.value.trim().toLowerCase();if(!q){box.hidden=true;return}const h=catalog().filter(x=>(x.t+x.p+x.f+x.c).toLowerCase().includes(q)).slice(0,7);if(!h.length){box.hidden=true;return}box.innerHTML=h.map((x,i)=>`<button type="button" class="si-btn" data-i="${i}"><span><div style="font-weight:700;font-size:13px">${esc(x.t)}</div><div class="xs mut">${esc(x.f)} · ${esc(x.c)}</div></span></button>`).join('');box.hidden=false;box.querySelectorAll('.si-btn').forEach((b,i)=>b.onclick=()=>{inp.value=h[i].t;box.hidden=true;cb(h[i])})};inp.addEventListener('input',run);inp.addEventListener('focus',run);document.addEventListener('click',e=>{if(!inp.contains(e.target)&&!box.contains(e.target))box.hidden=true})}
-  function renderHome(){E$('hUni').textContent=S.prof.uni;E$('hAv').textContent=S.prof.init;E$('homeHi').textContent=S.prof.name;E$('homeMeta').textContent=[S.prof.reg,S.prof.prog].filter(Boolean).join(' · ')||'Set profile in Tools';const tot=PACKS.reduce((a,p)=>a+p.topics.length,0),pct=tot?Math.round(S.rev.length/tot*100):0;E$('hPct').textContent=pct+'%';E$('hBar').style.width=pct+'%';E$('kCnt').textContent=S.res.length;E$('kAvg').textContent=S.res.length?Math.round(S.res.reduce((a,r)=>a+r.pct,0)/S.res.length)+'%':'—';E$('kMu').textContent=S.multi.length;const rt=S.res.find(r=>r.isRet);E$('kRet').textContent=rt?rt.pct+'%':'—';const c=S.cards[0];E$('homeFc').innerHTML=c?`<div class="ey">${S.hFlip?'Answer':'Question · Tap to flip'}</div><div style="font-weight:700;margin-top:4px">${esc(S.hFlip?c.a:c.q)}</div>`:'<span class="xs mut">No flashcards yet.</span>';E$('homeRes').innerHTML=S.res.slice(0,3).map(r=>`<div class="btw" style="padding:7px 0;border-bottom:1px solid var(--ex-bdr)"><div><div class="row" style="gap:5px"><strong class="sm">${esc(r.title)}</strong>${r.isRet?`<span class="bdg rt">Retake #${r.rn||1}</span>`:''}</div><div class="xs mut">${esc(r.code)} · Grade ${r.gr}</div></div><button class="btn bs" onclick="ForgeExam.viewScript('${r.id}')">${r.pct}%</button></div>`).join('')||'<p class="xs mut">No exam results yet.</p>'}
-  let pSec=1500,pInt=null;
-  const pDraw=()=>{E$('pTime').textContent=`${String(Math.floor(pSec/60)).padStart(2,'0')}:${String(pSec%60).padStart(2,'0')}`};
-  const pSet=m=>{clearInterval(pInt);pInt=null;E$('pBtn').textContent='Start';pSec=m*60;E$('pLbl').textContent=m+' min';pDraw()};
-  const pToggle=()=>{if(pInt){clearInterval(pInt);pInt=null;E$('pBtn').textContent='Start';return}E$('pBtn').textContent='Pause';pInt=setInterval(()=>{pSec=Math.max(0,pSec-1);pDraw();if(!pSec){clearInterval(pInt);pInt=null;E$('pBtn').textContent='Start';toast('Focus block complete!')}},1000)};
-  function launchExam(opts={}){const topic=(opts.topic||E$('exTopic').value||'').trim();if(!topic)return toast('Enter a topic.');const cfg=autoConfig(topic),prev=S.res.filter(r=>r.title.toLowerCase()===topic.toLowerCase());S.act={topic,code:opts.code||'AST 201',dur:cfg.mins,rem:cfg.mins*60,isRet:!!opts.isRet,rn:opts.isRet?prev.length:0,qs:buildQs(topic,cfg.qCount),done:false};clearInterval(S.exInt);S.exInt=setInterval(()=>{if(!S.act||S.act.done)return;S.act.rem=Math.max(0,S.act.rem-1);const e=document.getElementById('ex-tPill');if(e){e.textContent=`${String(Math.floor(S.act.rem/60)).padStart(2,'0')}:${String(S.act.rem%60).padStart(2,'0')}`;e.classList.toggle('urg',S.act.rem<=300)}if(!S.act.rem){clearInterval(S.exInt);submitExam()}},1000);tab('hall');hv('paper');renderPaper()}
-  function renderPaper(){const ex=S.act;if(!ex){E$('hp-paper').innerHTML=`<div class="card" style="text-align:center;padding:28px"><p class="mut sm">No active exam.</p><button class="btn pri bs" style="margin-top:8px" onclick="ForgeExam.hv('new')">New Exam</button></div>`;return}const pgs=[[ex.qs[0]]];for(let i=1;i<ex.qs.length;i+=2)pgs.push(ex.qs.slice(i,i+2));const tot=pgs.length,mx=ex.qs.reduce((a,q)=>a+q.m,0),mm=String(Math.floor(ex.rem/60)).padStart(2,'0'),ss=String(ex.rem%60).padStart(2,'0');E$('hp-paper').innerHTML=`<div class="exbar"><div class="row"><span class="tmr" id="ex-tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div><div class="row"><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff;border:0" onclick="document.getElementById('ex-scratch').hidden=!document.getElementById('ex-scratch').hidden">Scratchpad</button><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff;border:0" onclick="window.print()">Print</button><button class="btn bs pri" onclick="ForgeExam.submitExam()">Submit</button></div></div><div id="ex-scratch" class="card" hidden><div class="xs mut" style="font-weight:700;margin-bottom:4px">ROUGH WORK</div><textarea oninput="ForgeExam.setScratch(this.value)">${esc(S.scratch)}</textarea></div><div class="stack">${pgs.map((qs,pi)=>{const pn=pi+1;return`<article class="sheet">${pn===1?`<div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800;margin-top:4px">${esc(ex.code)} — ${esc(ex.topic)}${ex.isRet?' [RETAKE]':''}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg||'—')}</div><div><strong>Time:</strong> ${ex.dur} min</div><div><strong>Marks:</strong> ${mx}</div></div></div>`:`<div class="srun"><span>${esc(S.prof.uni)} · ${esc(ex.code)}</span><span>${esc(ex.topic)}</span></div>`}${qs.map(q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>[${q.m} marks]</strong></span></div><p class="qp">${esc(q.p)}</p><textarea class="qa" oninput="ForgeExam.setAns('${q.id}',this.value)">${esc(q.ans)}</textarea><div class="row" style="margin-top:7px"><label class="cam-btn"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Snap Answer</span><input type="file" accept="image/*" capture="environment" hidden onchange="ForgeExam.snapAns('${q.id}',this)"></label></div>${q.img?`<div class="cam-prev"><img src="${q.img}" alt="Answer"><button type="button" onclick="ForgeExam.clrAnsImg('${q.id}')">×</button></div>`:''}</div>`).join('')}<footer class="sftr"><span>${pn===tot?'— END —':'P.T.O.'}</span><span>Page ${pn} of ${tot}</span></footer></article>`}).join('')}</div>`}
-  function submitExam(){const ex=S.act;if(!ex||ex.done)return;ex.done=true;clearInterval(S.exInt);E$('hp-paper').innerHTML=`<div class="card" style="text-align:center;padding:36px"><div class="spin"></div><h3>Verifying script…</h3></div>`;setTimeout(()=>{let sc=0,mx=0;const qs=ex.qs.map(q=>{mx+=q.m;const t=(q.ans||'').toLowerCase(),wc=t.trim()?t.trim().split(/\s+/).length:0,hits=q.kw.filter(k=>t.includes(k)).length,aw=wc?Math.max(1,Math.round(q.m*Math.min(1,(q.kw.length?hits/q.kw.length:.4)*.8+Math.min(.25,wc/80*.25)))):0;sc+=aw;return{...q,aw,fb:wc?`${hits}/${q.kw.length} concepts matched.`:'No response.'}});const pct=mx?Math.round(sc/mx*100):0,gr=pct>=70?'A':pct>=60?'B':pct>=50?'C':pct>=40?'D':'F';const r={id:'r'+Date.now(),title:ex.topic,code:ex.code,date:new Date().toISOString(),dur:ex.dur,isRet:ex.isRet,rn:ex.rn,score:sc,max:mx,pct,gr,qs};S.res.unshift(r);S.act=null;save();window.ForgeCloud?.saveExamResult(S.prof.reg||'guest',r).catch(()=>{});toast(`Graded: ${pct}%`);viewScript(r.id)},600)}
-  function viewScript(id){const r=S.res.find(x=>x.id===id);if(!r)return;tab('hall');hv('paper');const pgs=[[r.qs[0]]];for(let i=1;i<r.qs.length;i+=2)pgs.push(r.qs.slice(i,i+2));const tot=pgs.length;E$('hp-paper').innerHTML=`<div class="card btw"><div class="row"><button class="btn bs" onclick="ForgeExam.hv('res')">← Results</button><span class="bdg gr">${r.pct}% · ${r.gr}</span></div><div class="row"><button class="btn bs" onclick="window.print()">Print</button><button class="btn bs pri" onclick="ForgeExam.retake('${r.id}')">Retake</button></div></div><div class="stack">${pgs.map((qs,pi)=>{const pn=pi+1;return`<article class="sheet">${pn===1?`<div class="shdr"><h2>${esc(S.prof.uni)}</h2><div>${esc(r.title)}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Score:</strong> ${r.score}/${r.max}</div></div></div>`:''}${qs.map(q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>${q.aw}/${q.m}</strong></span></div><p class="qp">${esc(q.p)}</p><div class="qans">${esc(q.ans||'—')}</div><div class="qfb">${esc(q.fb)}</div><div class="qsol">${esc(q.s)}</div></div>`).join('')}<footer class="sftr"><span>${pn===tot?'— END —':'P.T.O.'}</span><span>Page ${pn} of ${tot}</span></footer></article>`}).join('')}</div>`}
-  function renderRes(el){const list=S.res.filter(r=>S.rFlt==='all'||r.isRet);el.innerHTML=`<div class="flts"><button class="fp ${S.rFlt==='all'?'on':''}" onclick="ForgeExam.setRFlt('all')">All (${S.res.length})</button><button class="fp ${S.rFlt==='ret'?'on':''}" onclick="ForgeExam.setRFlt('ret')">Retakes (${S.res.filter(r=>r.isRet).length})</button></div>`+(list.map(r=>`<div class="card"><div class="btw"><div><strong class="sm">${esc(r.title)}</strong><div class="xs mut">${new Date(r.date).toLocaleDateString()} · ${r.score}/${r.max} · ${r.gr}</div></div><button class="btn bs dk" onclick="ForgeExam.viewScript('${r.id}')">View</button></div></div>`).join('')||'<p class="xs mut">No results yet.</p>')}
-  function publishMulti(){const host=E$('muName').value.trim()||S.prof.name,topic=E$('muTopic').value.trim(),d=E$('muDate').value,tm=E$('muTime').value;if(!topic||!d||!tm)return toast('Enter topic, date and time.');const code=Math.random().toString(36).slice(2,8).toUpperCase();S.multi.unshift({code,host,topic,dt:`${d}T${tm}`,peers:[host]});S.actLob=code;save();renderMulti();mv('lob');toast(`Code: ${code}`)}
-  function joinByCode(){const code=E$('joinCode').value.trim().toUpperCase(),name=E$('joinName').value.trim()||S.prof.name;const m=S.multi.find(x=>x.code===code);if(!m)return toast('Code not found.');if(!m.peers.includes(name))m.peers.push(name);S.actLob=code;save();mv('lob')}
-  function renderMulti(){if(!E$('muName').value)E$('muName').value=S.prof.name;if(!E$('muDate').value)E$('muDate').value=new Date().toISOString().slice(0,10);E$('pubList').innerHTML=S.multi.map(m=>`<div class="card"><div class="btw"><div><span class="bdg am">${esc(m.code)}</span> <strong>${esc(m.topic)}</strong><div class="xs mut">${esc(m.host)} · ${esc(m.dt.replace('T',' '))}</div></div><button class="btn bs pri" onclick="ForgeExam.openLob('${m.code}')">Lobby</button></div></div>`).join('')||'<p class="xs mut">No scheduled exams.</p>'}
-  function renderLobby(){clearInterval(S.lobInt);const m=S.multi.find(x=>x.code===S.actLob)||S.multi[0];if(!m){E$('mp-lob').innerHTML=`<div class="card"><p class="xs mut">No lobby selected.</p></div>`;return}const tick=()=>{const diff=new Date(m.dt).getTime()-Date.now(),ready=diff<=0;const tEl=E$('lobTmr'),b=E$('lobGo');if(tEl)tEl.textContent=ready?'READY':`${Math.max(0,Math.floor(diff/3600000))}h ${Math.max(0,Math.floor(diff%3600000/60000))}m ${Math.max(0,Math.floor(diff%60000/1000))}s`;if(b){b.disabled=!ready;b.style.opacity=ready?'1':'.5'}};E$('mp-lob').innerHTML=`<div class="card"><h2>${esc(m.topic)}</h2><div class="lobby-code">${esc(m.code)}</div><div class="lobby-tmr" id="ex-lobTmr">--</div><div class="chips">${m.peers.map(p=>`<span class="ex-pill">${esc(p)}</span>`).join('')}</div><button class="btn pri full" style="margin-top:12px" id="ex-lobGo" disabled onclick='ForgeExam.launchExam({topic:${JSON.stringify(m.topic)},code:${JSON.stringify(m.code)}})'>Enter Exam Hall</button></div>`;tick();S.lobInt=setInterval(tick,1000)}
-  function renderPacks(){E$('pkBdg').textContent=`${S.rev.length} Mastered`;E$('pkFlts').innerHTML=FACS.map(f=>`<button class="fp ${S.fac===f?'on':''}" onclick="ForgeExam.setFac('${f}')">${esc(f)}</button>`).join('');E$('pkList').innerHTML=PACKS.filter(p=>S.fac==='All'||p.f===S.fac).map(p=>`<div class="card"><h3>${esc(p.t)}</h3><div class="xs mut">${esc(p.f)} · ${esc(p.c)}</div><div class="chips">${p.topics.map(t=>{const d=S.rev.includes(t);return`<button class="ex-pill ${d?'done':''}" onclick='ForgeExam.openNotes(${JSON.stringify(t)},${JSON.stringify(p.t)},${JSON.stringify(p.c)})'>${d?'✓ ':''}${esc(t)}</button>`}).join('')}</div></div>`).join('');E$('bmList').innerHTML=S.bm.map(n=>`<div class="btw" style="padding:7px 0;border-bottom:1px solid var(--ex-bdr)"><div><strong class="sm">${esc(n.t)}</strong><div class="xs mut">${esc(n.b)}</div></div><button class="btn bs" style="color:var(--ex-red)" onclick="ForgeExam.delBm('${n.id}')">×</button></div>`).join('')||'<p class="xs mut">No bookmarks yet.</p>'}
-  function openNotes(t,p,c){const n=NOTES[t],d=S.rev.includes(t);E$('mdl').innerHTML=`<div class="btw"><div><div class="ey">${esc(c)} · ${esc(p)}</div><h2>${esc(t)}</h2></div><button class="ibtn" onclick="document.getElementById('ex-mbg').hidden=true">✕</button></div>${n?`<div class="eq">${esc(n.eq)}</div><p class="sm">${esc(n.ex)}</p>`:''}<div class="row" style="margin-top:12px"><button class="btn bs ${d?'':'pri'}" onclick='ForgeExam.togRev(${JSON.stringify(t)},${JSON.stringify(p)},${JSON.stringify(c)})'>${d?'✓ Mastered':'Mark Mastered'}</button><button class="btn bs" onclick='document.getElementById("ex-mbg").hidden=true;ForgeExam.launchExam({topic:${JSON.stringify(t)},code:${JSON.stringify(c)}})'>Start Exam</button></div>`;E$('mbg').hidden=false}
-  const tEl=E$('tMsgs');
-  const scrollLatest=(sm=false)=>requestAnimationFrame(()=>{tEl.scrollTo({top:tEl.scrollHeight,behavior:sm?'smooth':'auto'});E$('latestBtn').hidden=true});
-  tEl.addEventListener('scroll',()=>{E$('latestBtn').hidden=(tEl.scrollHeight-tEl.scrollTop-tEl.clientHeight)<120});
-  function openTutor(pre){E$('tutorScreen').hidden=false;E$('appHdr').hidden=true;E$('bnav').hidden=true;renderTutor();scrollLatest(false);if(pre){E$('tIn').value=pre;sendTutor()}}
-  function closeTutor(){E$('tutorScreen').hidden=true;E$('appHdr').hidden=false;E$('bnav').hidden=false}
-  function renderTutor(){E$('tWrap').innerHTML=S.chat.length?S.chat.map(m=>`<div class="tm ${m.r}"><div class="tb">${m.r==='u'?esc(m.t):m.h}</div></div>`).join(''):'<p class="xs mut" style="text-align:center;padding:24px">Ask Mr Forge a question or snap handwritten work.</p>'}
-  async function sendTutor(){const ta=E$('tIn'),t=ta.value.trim();if(!t)return;S.chat.push({r:'u',t});ta.value='';ta.style.height='auto';renderTutor();scrollLatest(true);try{const reply=await ask({prompt:`You are Mr Forge, a concise university tutor. Help with: ${t}`,history:S.chat.slice(-6).map(m=>({role:m.r==='u'?'user':'assistant',text:m.t||''})),images:[],mode:'standard'},()=>{});S.chat.push({r:'f',h:`<h4>Mr Forge</h4><p>${fmt(reply)}</p>`})}catch{S.chat.push({r:'f',h:`<h4>Mr Forge</h4><p>Reviewed: <strong>${esc(t)}</strong>.</p>`})}save();renderTutor();scrollLatest(true)}
-  function renderFc(){const n=S.cards.length;E$('fcCnt').textContent=n?`${(S.fcI%n)+1} / ${n}`:'0 / 0';if(!n){E$('fcBox').innerHTML='<span class="xs mut">No flashcards yet.</span>';return}const c=S.cards[S.fcI%n];E$('fcBox').innerHTML=`<div class="ey">${S.fcFlip?'Answer':'Question'}</div><h3 style="margin-top:8px">${esc(S.fcFlip?c.a:c.q)}</h3>`}
-  function renderGpa(){let p=0,c=0;S.gpa.forEach(x=>{p+=x.g*x.cr;c+=x.cr});E$('gpaVal').textContent=`CGPA: ${c?(p/c).toFixed(2):'—'}`;E$('gpaTbl').innerHTML=`<tr><th>Course</th><th>Cr</th><th>Pts</th><th></th></tr>`+S.gpa.map((x,i)=>`<tr><td>${esc(x.c)}</td><td>${x.cr}</td><td>${x.g.toFixed(1)}</td><td><button class="btn bs" style="color:var(--ex-red)" onclick="ForgeExam.delGpa(${i})">×</button></td></tr>`).join('')}
-  function renderPlan(){E$('plList').innerHTML=S.plan.map(p=>`<div class="btw" style="padding:7px 0;border-bottom:1px solid var(--ex-bdr)"><span class="sm"><strong>${esc(p.d)}</strong> · ${esc(p.t)}</span><button class="btn bs" style="color:var(--ex-red)" onclick="ForgeExam.delPlan('${p.id}')">×</button></div>`).join('')||'<p class="xs mut">No tasks yet.</p>'}
-  function renderProf(){E$('pN').value=S.prof.name;E$('pI').value=S.prof.init;E$('pR').value=S.prof.reg;E$('pPr').value=S.prof.prog;E$('pU').value=S.prof.uni}
-  ['homeQ','pkQ','exTopic','muTopic'].forEach(id=>bindSug(id,id.replace('ex-','')+'Sug',x=>{if(id==='homeQ'||id==='pkQ')openNotes(x.t,x.p,x.c)}));
-  return{open,close,tab,hv,mv,tv,toggleTheme,flipHomeFc(){S.hFlip=!S.hFlip;renderHome()},pSet,pToggle,launchExam,setScratch(v){S.scratch=v},setAns(id,v){const q=S.act?.qs.find(x=>x.id===id);if(q)q.ans=v},snapAns(id,inp){const f=inp.files?.[0];if(!f)return;const q=S.act?.qs.find(x=>x.id===id);if(!q)return;window.ForgeCloud?.uploadMedia(f).then(u=>{if(u?.secure_url)q.img=u.secure_url;renderPaper()}).catch(()=>{});const r=new FileReader();r.onload=e=>{q.img=e.target.result;renderPaper()};r.readAsDataURL(f)},clrAnsImg(id){const q=S.act?.qs.find(x=>x.id===id);if(q){q.img='';renderPaper()}},submitExam,viewScript,retake(id){const r=S.res.find(x=>x.id===id);if(r)launchExam({topic:r.title,code:r.code,isRet:true})},setRFlt(f){S.rFlt=f;renderRes(E$('hp-res'))},publishMulti,joinByCode,openLob(c){S.actLob=c;mv('lob')},setFac(f){S.fac=f;renderPacks()},delBm(id){S.bm=S.bm.filter(x=>x.id!==id);save();renderPacks()},addBookmark(){const t=prompt('Title:');if(!t)return;S.bm.unshift({id:'b'+Date.now(),t,b:prompt('Notes:')||''});save();renderPacks()},openNotes,togRev(t,p,c){const i=S.rev.indexOf(t);i>=0?S.rev.splice(i,1):S.rev.push(t);save();renderPacks();renderHome();openNotes(t,p,c)},openTutor,closeTutor,clrTutor(){S.chat=[];save();renderTutor()},expTutor(){const b=new Blob([S.chat.map(m=>`${m.r}: ${m.t||m.h.replace(/<[^>]+>/g,'')}`).join('\n\n')]);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='tutor.txt';a.click()},sendTutor,snapTutorPhoto(inp){const f=inp.files?.[0];if(!f)return;S.chat.push({r:'u',t:`[Photo: ${f.name}]`},{r:'f',h:`<h4>Mr Forge</h4><p>Photo attached: <strong>${esc(f.name)}</strong>.</p>`});save();renderTutor();scrollLatest(true);inp.value=''},scrollLatest,flipFc(){S.fcFlip=!S.fcFlip;renderFc()},rateFc(l){if(!S.cards.length)return;S.fcI=(S.fcI+1)%S.cards.length;S.fcFlip=false;renderFc();toast(l)},addFc(){const q=E$('fcQ').value.trim(),a=E$('fcA').value.trim();if(!q||!a)return;S.cards.push({q,a});E$('fcQ').value='';E$('fcA').value='';save();renderFc()},delGpa(i){S.gpa.splice(i,1);save();renderGpa()},addGpa(){const c=E$('gC').value.trim();if(!c)return;S.gpa.push({c,cr:+E$('gCr').value||3,g:+E$('gG').value});E$('gC').value='';save();renderGpa()},delPlan(id){S.plan=S.plan.filter(x=>x.id!==id);save();renderPlan()},addPlan(){const t=E$('plT').value.trim();if(!t)return;S.plan.push({id:'p'+Date.now(),d:E$('plD').value,p:E$('plP').value,t});E$('plT').value='';save();renderPlan()},saveProf(){S.prof={name:E$('pN').value.trim()||'Student',init:(E$('pI').value.trim()||'ST').toUpperCase(),reg:E$('pR').value.trim(),prog:E$('pPr').value.trim(),uni:E$('pU').value.trim()||'UNIVERSITY OF ASTRAL'};save();renderHome();toast('Saved')},exportBackup(){const b=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='forge-exam-backup.json';a.click()},resetAll(){if(confirm('Reset all Exam Hub data?')){Object.values(K).forEach(k=>localStorage.removeItem(k));location.reload()}}};
-})();
-</script>
+  <div class="cam hidden" id="camOv">
+    <video id="camVid" autoplay playsinline muted></video>
+    <div class="cam-bar">
+      <button class="pill" onclick="closeCam()">Close</button>
+      <button class="shutter" onclick="snapCam()" aria-label="Capture"></button>
+      <button class="pill" onclick="flipCam()">Flip</button>
+    </div>
+  </div>
+
+  <div class="toast" id="tt"></div>
+
+  <!-- Exam Hub mounts here lazily from ./Astral/ -->
+  <div id="examHubMount"></div>
+
+  <script src="./math-render.js" defer></script>
+  <script src="./forge.js" defer></script>
 </body>
 </html>
