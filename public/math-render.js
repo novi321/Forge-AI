@@ -1,12 +1,12 @@
 (() => {
-  const DELIM_RE = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(?<!\\)\$(?!\$)(?:\\.|[^$\n])+?(?<!\\)\$)/g;
+  const DELIM_RE =
+    /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(?<!\\)\$(?!\$)(?:\\.|[^$\n])+?(?<!\\)\$)/g;
   const LATEX_HINT_RE = /(\\[a-zA-Z]+|\^\{[^}]+\}|_\{[^}]+\}|\$\$|\\\[|\\\()/;
 
   let queue = Promise.resolve();
   const timers = new WeakMap();
 
-  // Normalizes common TeX shorthand into clean display/inline delimiters before typesetting
-  export function normalizeLatex(raw = "") {
+  function normalizeLatex(raw = "") {
     return String(raw ?? "")
       .replace(/\r\n?/g, "\n")
       .replace(/\\\[/g, "$$")
@@ -15,8 +15,7 @@
       .replace(/\\\)/g, "$");
   }
 
-  // Protects math spans during Markdown/HTML formatting so escaping never mangles TeX
-  export function extractMath(text, store) {
+  function extractMath(text, store) {
     return normalizeLatex(text).replace(DELIM_RE, (match) => {
       const isBlock = match.startsWith("$$");
       const expr = isBlock ? match.slice(2, -2).trim() : match.slice(1, -1).trim();
@@ -27,7 +26,13 @@
     });
   }
 
-  export function restoreMath(html, store, escapeHtml) {
+  function escapeAttr(s) {
+    return String(s ?? "").replace(/[&<>"]/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])
+    );
+  }
+
+  function restoreMath(html, store, escapeHtml = escapeAttr) {
     return String(html ?? "").replace(/@@MATH_(\d+)@@/g, (_, idx) => {
       const item = store[Number(idx)];
       if (!item) return "";
@@ -38,7 +43,6 @@
     });
   }
 
-  // Light readable fallback if MathJax hasn't finished or fails offline on mobile
   function applyFallback(root) {
     if (!root) return;
     root.querySelectorAll(".math-inline, .math-block").forEach((el) => {
@@ -59,7 +63,7 @@
     });
   }
 
-  export function typesetMath(root, { immediate = false } = {}) {
+  function typesetMath(root, { immediate = false } = {}) {
     if (!root) return;
     const run = () => {
       if (window.MathJax?.startup?.promise && window.MathJax?.typesetPromise) {
@@ -80,14 +84,16 @@
       }
     };
 
-    if (immediate) return run();
+    if (immediate) {
+      run();
+      return;
+    }
     clearTimeout(timers.get(root));
     const t = setTimeout(run, 120);
     timers.set(root, t);
   }
 
-  // Guard for plain-text previews (cards, summaries, titles) so raw $ or \ never leaks
-  export function stripRawLatex(text = "") {
+  function stripRawLatex(text = "") {
     return normalizeLatex(text)
       .replace(/\$\$([\s\S]+?)\$\$/g, "$1")
       .replace(/\$([^$\n]+)\$/g, "$1")
@@ -96,7 +102,7 @@
       .trim();
   }
 
-  export const hasLatex = (text = "") => LATEX_HINT_RE.test(String(text));
+  const hasLatex = (text = "") => LATEX_HINT_RE.test(String(text));
 
   window.ForgeMath = {
     normalizeLatex,
