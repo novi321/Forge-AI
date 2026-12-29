@@ -14,19 +14,8 @@ const scB = () => {
 };
 
 const $ = (id) => document.getElementById(id);
-const rd = (k, d) => {
-  try {
-    const v = JSON.parse(localStorage.getItem(k));
-    return v ?? d;
-  } catch {
-    return d;
-  }
-};
-const wr = (k, v) => {
-  try {
-    localStorage.setItem(k, JSON.stringify(v));
-  } catch {}
-};
+const rd = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
+const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const tt = (m) => {
   const t = $('tt');
@@ -74,11 +63,7 @@ const toggleGallery = (e) => {
   e.stopPropagation();
   $('gm').classList.toggle('hidden');
 };
-const sa = (a) => {
-  ag = a;
-  rt();
-  $('in').focus();
-};
+const sa = (a) => { ag = a; rt(); $('in').focus(); };
 
 function rt() {
   const t = $('tr');
@@ -123,10 +108,7 @@ function tab(t) {
   $('feed').classList.toggle('hidden', t !== 'home');
   $('dock').classList.toggle('hidden', t !== 'home');
   $('hero').classList.toggle('hidden', t !== 'home' || !document.body.classList.contains('empty'));
-  if (t === 'chats') {
-    exitDel();
-    rc();
-  }
+  if (t === 'chats') { exitDel(); rc(); }
 }
 
 const fresh = () => {
@@ -137,10 +119,7 @@ const fresh = () => {
 };
 
 function oc(id) {
-  if (multi) {
-    togSel(id);
-    return;
-  }
+  if (multi) { togSel(id); return; }
   const c = cs.find((x) => x.id === id);
   if (!c) return;
   ac = id;
@@ -183,14 +162,8 @@ const enterMulti = () => {
   updSel();
   rc();
 };
-const togSel = (id) => {
-  sel.has(id) ? sel.delete(id) : sel.add(id);
-  updSel();
-  rc();
-};
-const updSel = () => {
-  $('dSel').textContent = `Delete Selected (${sel.size})`;
-};
+const togSel = (id) => { sel.has(id) ? sel.delete(id) : sel.add(id); updSel(); rc(); };
+const updSel = () => { $('dSel').textContent = `Delete Selected (${sel.size})`; };
 const delOne = () => {
   if (!holdId) return;
   cs = cs.filter((x) => x.id !== holdId);
@@ -210,37 +183,38 @@ const delSel = () => {
   rc();
 };
 const exitDel = () => {
-  holdId = null;
-  multi = 0;
-  sel.clear();
+  holdId = null; multi = 0; sel.clear();
   $('delBar').classList.add('hidden');
   rc();
 };
 
 const rc = () => {
-  $('cl').innerHTML =
-    cs
-      .map(
-        (c) => `<div class="crow ${sel.has(c.id) ? 'sel' : ''}" data-cid="${esc(c.id)}">
-          <div class="row" style="min-width:0;flex:1">
-            ${multi ? `<span class="chk">${sel.has(c.id) ? '✓' : ''}</span>` : ''}
-            <div style="min-width:0">
-              <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.t)}</div>
-              <div style="font-size:11.5px;color:var(--f3)">${c.m.length} msgs</div>
-            </div>
-          </div>
-        </div>`
-      )
-      .join('') || '<span style="color:var(--f3)">No chats yet.</span>';
+  $('cl').innerHTML = cs.map((c) => `<div class="crow ${sel.has(c.id) ? 'sel' : ''}" data-cid="${esc(c.id)}">
+      <div class="row" style="min-width:0;flex:1">
+        ${multi ? `<span class="chk">${sel.has(c.id) ? '✓' : ''}</span>` : ''}
+        <div style="min-width:0">
+          <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.t)}</div>
+          <div style="font-size:11.5px;color:var(--f3)">${c.m.length} msgs</div>
+        </div>
+      </div>
+    </div>`).join('') || '<span style="color:var(--f3)">No chats yet.</span>';
 };
 
+// ---------- fmt() with math fallback (FIX #3) ----------
 function fmt(s) {
   const C = [];
   const M = [];
   let t = String(s || '').replace(/```([\w+-]*)\n?([\s\S]*?)```/g, (_, l, c) => `@@C${C.push([l || 'code', c.trim()]) - 1}@@`);
-  if (window.ForgeMath) {
-    t = ForgeMath.extractMath(t, M);
+
+  if (window.ForgeMath?.extractMath) {
+    t = window.ForgeMath.extractMath(t, M);
+  } else {
+    t = t
+      .replace(/\$\$([\s\S]+?)\$\$/g, (_, e) => `@@M${M.push([1, e]) - 1}@@`)
+      .replace(/\\\[([\s\S]+?)\\\]/g, (_, e) => `@@M${M.push([1, e]) - 1}@@`)
+      .replace(/\$([^$\n]+?)\$/g, (_, e) => `@@M${M.push([0, e]) - 1}@@`);
   }
+
   t = esc(t)
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
@@ -253,11 +227,20 @@ function fmt(s) {
     return `<div class="cb"><div class="ch"><span>${esc(C[i][0])}</span><button type="button" onclick="navigator.clipboard?.writeText($('${id}').textContent).then(()=>tt('Copied'))">Copy</button></div><pre id="${id}">${esc(C[i][1])}</pre></div>`;
   });
 
-  if (window.ForgeMath) {
-    t = ForgeMath.restoreMath(t, M, esc);
+  if (window.ForgeMath?.restoreMath) {
+    t = window.ForgeMath.restoreMath(t, M, esc);
+  } else {
+    t = t.replace(/@@M(\d+)@@/g, (_, i) => M[i][0] ? `\\[${esc(M[i][1])}\\]` : `\\(${esc(M[i][1])}\\)`);
   }
   return t;
 }
+
+// ---------- Share/clipboard safe (FIX #24) ----------
+window.doShare = (id) => {
+  const text = A[id] || '';
+  if (navigator.share) return navigator.share({ text }).catch(() => {});
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => tt('Copied')).catch(() => {});
+};
 
 const actsHtml = (id) => `
   <button type="button" class="ab" onclick="navigator.clipboard?.writeText(A['${id}']||'').then(()=>tt('Copied'))">
@@ -266,13 +249,19 @@ const actsHtml = (id) => `
   <button type="button" class="ab" onclick="go(Q['${id}'])">
     <svg class="ic" viewBox="0 0 24 24"><path d="M23 4v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg>
   </button>
-  <button type="button" class="ab" onclick="navigator.share?navigator.share({text:A['${id}']||''}).catch(()=>{}):navigator.clipboard?.writeText(A['${id}']||'').then(()=>tt('Copied'))">
+  <button type="button" class="ab" onclick="doShare('${id}')">
     <svg class="ic" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
   </button>`;
 
+// ---------- ts() with MathJax wait (FIX #31) ----------
+function waitForMathJax(cb, tries = 30) {
+  if (window.MathJax?.typesetPromise) return cb();
+  if (tries <= 0) return;
+  setTimeout(() => waitForMathJax(cb, tries - 1), 100);
+}
 const ts = (el, immediate = false) => {
-  if (window.ForgeMath) ForgeMath.typesetMath(el, { immediate });
-  else if (window.MathJax?.typesetPromise) MathJax.typesetPromise([el]).catch(() => {});
+  if (window.ForgeMath?.typesetMath) return window.ForgeMath.typesetMath(el, { immediate });
+  waitForMathJax(() => window.MathJax?.typesetPromise?.([el]).catch(() => {}));
 };
 
 const net = (e) => !navigator.onLine || /failed to fetch|networkerror|load failed/i.test(String(e?.message || e || ''));
@@ -286,42 +275,73 @@ const sB = (o) => {
     : '<svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
 };
 
+// ---------- ask() fixed: model mapping, robust SSE, timeout, Safari fallback ----------
+const MODEL_MAP = {
+  auto: 'gemini-3.5-flash-lite',
+  fast: 'gemini-3.5-flash-lite',
+  standard: 'gemini-3.5-flash',
+  enhanced: 'gemini-3.5-flash',
+};
+
 async function ask(p, cb, sig) {
-  const res = await fetch('/api/chat/stream', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      prompt: p.prompt,
-      history: p.history,
-      images: p.images,
-      preferGroq: p.mode === 'fast'
-    }),
-    signal: sig
-  });
-  if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+  const body = {
+    prompt: p.prompt,
+    history: p.history || [],
+    images: p.images || [],
+    model: MODEL_MAP[p.mode] || MODEL_MAP.auto,
+    preferGroq: p.mode === 'fast',
+  };
 
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = '';
-  let full = '';
+  // Timeout via AbortSignal.any when available
+  let timeoutId;
+  let combinedSig = sig;
+  if (typeof AbortSignal.any === 'function') {
+    combinedSig = AbortSignal.any([sig, AbortSignal.timeout(90000)]);
+  } else {
+    timeoutId = setTimeout(() => { try { sig?.abort?.(); } catch {} }, 90000);
+  }
 
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const lines = buf.split('\n');
-    buf = lines.pop() || '';
-    for (const l of lines) {
-      if (!l.startsWith('data: ')) continue;
-      const e = JSON.parse(l.slice(6));
-      if (e.error) throw new Error(e.error);
-      if (e.delta) {
-        full += e.delta;
-        cb?.(full);
+  try {
+    const res = await fetch('/api/chat/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: combinedSig,
+    });
+    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+
+    // Safari < 14.1 fallback (no getReader)
+    if (!res.body.getReader) {
+      const txt = await res.text();
+      cb?.(txt);
+      return txt;
+    }
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    let full = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop() || '';
+      for (const l of lines) {
+        if (!l.startsWith('data: ')) continue;
+        const raw = l.slice(6).trim();
+        if (!raw || raw === '[DONE]') continue;
+        let e;
+        try { e = JSON.parse(raw); } catch { continue; }
+        if (e.error) throw new Error(e.error);
+        if (e.delta) { full += e.delta; cb?.(full); }
       }
     }
+    return full;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
-  return full;
 }
 
 async function go(ov) {
@@ -330,10 +350,7 @@ async function go(ov) {
   const tx = (ov ?? i.value).trim();
   if (!tx && !fs.length) return;
 
-  if (ov === undefined) {
-    i.value = '';
-    i.style.height = 'auto';
-  }
+  if (ov === undefined) { i.value = ''; i.style.height = 'auto'; }
   document.body.classList.remove('empty');
   $('hero').classList.add('hidden');
 
@@ -345,14 +362,16 @@ async function go(ov) {
   const pr = (ca ? `[Agent: ${ca}] ` : '') + u + pf2.filter((f) => f.tx).map((f) => `\n[${f.n}]\n${f.tx}`).join('');
   const im = pf2.filter((f) => f.img).map((f) => ({ mimeType: f.mt, data: f.img }));
 
-  ag = '';
-  fs = [];
-  rt();
+  ag = ''; fs = []; rt();
   c.m.push({ r: 'u', x: u });
   if (c.t === 'New chat') c.t = u.slice(0, 36);
   wr(LK, cs);
 
   const id = 't' + ++sq;
+  // FIX #21: set Q[id] BEFORE try so retry works on errors
+  Q[id] = u;
+  A[id] = '';
+
   const d = document.createElement('div');
   d.className = 'turn';
   d.innerHTML = `<div class="ub">${esc(u)}</div><div class="pl pop-load" id="l${id}"><span class="pr"></span>${PG}</div><div class="rp hidden" id="r${id}"></div><div class="acts hidden" id="a${id}"></div>`;
@@ -363,7 +382,7 @@ async function go(ov) {
   sB(1);
   try {
     const an = await ask(
-      { message: pr, prompt: pr, history, images: im, mode: md.toLowerCase(), enableSearch: md !== 'Fast' },
+      { message: pr, prompt: pr, history, images: im, mode: md.toLowerCase() },
       (s) => {
         const r = $('r' + id);
         r.classList.remove('hidden');
@@ -379,7 +398,6 @@ async function go(ov) {
     r.innerHTML = fmt(an);
     ts(r, true);
     A[id] = an;
-    Q[id] = u;
     const a = $('a' + id);
     a.classList.remove('hidden');
     a.innerHTML = actsHtml(id);
@@ -396,47 +414,79 @@ async function go(ov) {
       wr(QK, q.slice(-10));
       r.innerHTML = '<span style="color:#fcd34d">Waiting for internet…</span>';
     } else {
-      r.innerHTML = '<span style="color:var(--er)">Failed, try again.</span>';
+      console.error('ask error:', e);
+      r.innerHTML = `<span style="color:var(--er)">Failed: ${esc(e?.message || 'try again')}</span>`;
     }
   } finally {
-    ab = null;
-    sB(0);
-    scB();
+    ab = null; sB(0); scB();
   }
 }
 
-/* Lazy-load Exam Hub from ./Astral/ */
+// ---------- Lazy-load Exam Hub with guards (FIX #6, #7, #8, #9) ----------
 let _astralLoaded = false;
-async function openExamHub() {
-  if (!_astralLoaded) {
-    tt('Loading Exam Hub...');
-    const css = document.createElement('link');
-    css.rel = 'stylesheet';
-    css.href = './Astral/astral.css';
-    document.head.appendChild(css);
+let _astralLoading = null;
 
-    const html = await fetch('./Astral/hub.html').then((r) => r.text());
+async function _loadAstral() {
+  if (_astralLoaded) return;
+  if (_astralLoading) return _astralLoading;
+
+  _astralLoading = (async () => {
+    // CSS
+    if (!document.querySelector('link[data-astral]')) {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = './Astral/astral.css';
+      css.dataset.astral = '1';
+      document.head.appendChild(css);
+    }
+
+    // HTML
+    const r = await fetch('./Astral/hub.html');
+    if (!r.ok) throw new Error(`hub.html ${r.status}`);
+    const html = await r.text();
+    if (/<!doctype|<html/i.test(html.slice(0, 200))) {
+      throw new Error('hub.html returned HTML doc (check server static /Astral mount)');
+    }
     $('examHubMount').innerHTML = html;
 
+    // Script (module)
     await new Promise((resolve, reject) => {
       const sc = document.createElement('script');
       sc.type = 'module';
       sc.src = './Astral/astral.js';
       sc.onload = resolve;
-      sc.onerror = reject;
+      sc.onerror = () => reject(new Error('astral.js failed to load'));
       document.body.appendChild(sc);
     });
+
+    // Wait for ForgeExam to appear (max 2s)
+    for (let i = 0; i < 20 && !window.ForgeExam; i++) {
+      await new Promise(r => setTimeout(r, 100));
+    }
+    if (!window.ForgeExam) throw new Error('ForgeExam global missing');
+
     _astralLoaded = true;
+  })();
+
+  try {
+    await _astralLoading;
+  } finally {
+    _astralLoading = null;
   }
-  window.ForgeExam?.open();
 }
 
-function dp() {
-  if (pop) {
-    pop.remove();
-    pop = null;
+async function openExamHub() {
+  try {
+    if (!_astralLoaded) tt('Loading Exam Hub...');
+    await _loadAstral();
+    window.ForgeExam?.open?.();
+  } catch (e) {
+    console.error('Exam Hub load failed:', e);
+    tt('Exam Hub failed to load');
   }
 }
+
+function dp() { if (pop) { pop.remove(); pop = null; } }
 function sp(b) {
   dp();
   const k = b.cloneNode(true);
@@ -449,24 +499,15 @@ function sp(b) {
   p.onclick = (e) => {
     e.stopPropagation();
     const a = e.target.closest('button')?.dataset.a;
-    if (a === 'c') navigator.clipboard?.writeText(tx).then(() => tt('Copied'));
-    if (a === 'e') {
-      const i = $('in');
-      i.value = tx;
-      resizeIn(i);
-      i.focus();
-    }
+    if (a === 'c') navigator.clipboard?.writeText(tx).then(() => tt('Copied')).catch(() => {});
+    if (a === 'e') { const i = $('in'); i.value = tx; resizeIn(i); i.focus(); }
     dp();
   };
   b.appendChild(p);
   pop = p;
 }
 
-let pt = null;
-let ct = null;
-let longFired = 0;
-let sx = 0;
-let sy = 0;
+let pt = null, ct = null, longFired = 0, sx = 0, sy = 0;
 
 document.addEventListener('touchstart', (e) => {
   const hub = document.getElementById('examHub');
@@ -475,25 +516,19 @@ document.addEventListener('touchstart', (e) => {
   const b = e.target.closest?.('.ub');
   const cr = e.target.closest?.('.crow');
   if ((!b && !cr) || e.target.closest('.pop')) return;
-  sx = e.touches[0].clientX;
-  sy = e.touches[0].clientY;
-  clearTimeout(pt);
-  clearTimeout(ct);
+  sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  clearTimeout(pt); clearTimeout(ct);
   if (b) pt = setTimeout(() => { longFired = 1; sp(b); }, 450);
   if (cr) ct = setTimeout(() => { longFired = 1; openDel(cr.dataset.cid); }, 450);
 }, { passive: true });
 
 document.addEventListener('touchmove', (e) => {
   if (Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 12) {
-    clearTimeout(pt);
-    clearTimeout(ct);
+    clearTimeout(pt); clearTimeout(ct);
   }
 }, { passive: true });
 
-document.addEventListener('touchend', () => {
-  clearTimeout(pt);
-  clearTimeout(ct);
-});
+document.addEventListener('touchend', () => { clearTimeout(pt); clearTimeout(ct); });
 
 document.addEventListener('contextmenu', (e) => {
   const hub = document.getElementById('examHub');
@@ -523,17 +558,16 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   const hub = document.getElementById('examHub');
   if (e.key === 'Escape' && hub && !hub.hidden) {
-    if (!document.getElementById('ex-tutorScreen')?.hidden) window.ForgeExam?.closeTutor();
+    if (!document.getElementById('ex-tutorScreen')?.hidden) window.ForgeExam?.closeTutor?.();
     else if (!document.getElementById('ex-mbg')?.hidden) document.getElementById('ex-mbg').hidden = true;
-    else window.ForgeExam?.close();
+    else window.ForgeExam?.close?.();
   }
 });
 
 (function () {
   const s = 'I am Forge AI built by Novin';
   const el = $('twt');
-  let i = 0;
-  let d = 0;
+  let i = 0, d = 0;
   const tk = () => {
     if (!el) return;
     el.textContent = s.slice(0, i);
@@ -545,8 +579,8 @@ document.addEventListener('keydown', (e) => {
   tk();
 })();
 
-let _cs = null;
-let _cf = 'environment';
+// ---------- Camera (FIX #15, #16 — no tab('home') on fallback) ----------
+let _cs = null, _cf = 'environment';
 async function openCam() {
   if (!navigator.mediaDevices?.getUserMedia) { $('cp').click(); return; }
   try {
@@ -554,27 +588,25 @@ async function openCam() {
     _cs = await navigator.mediaDevices.getUserMedia({ video: { facingMode: _cf }, audio: false });
     $('camVid').srcObject = _cs;
     $('camOv').classList.remove('hidden');
-  } catch {
-    $('cp').click();
-  }
+  } catch { $('cp').click(); }
 }
 function closeCam() {
   if (_cs) { _cs.getTracks().forEach((t) => t.stop()); _cs = null; }
   $('camVid').srcObject = null;
   $('camOv').classList.add('hidden');
 }
-function flipCam() {
-  _cf = _cf === 'environment' ? 'user' : 'environment';
-  openCam();
-}
+function flipCam() { _cf = _cf === 'environment' ? 'user' : 'environment'; openCam(); }
 function snapCam() {
   const v = $('camVid');
   if (!v.videoWidth) return;
   const c = document.createElement('canvas');
-  c.width = v.videoWidth;
-  c.height = v.videoHeight;
-  c.getContext('2d').drawImage(v, 0, 0);
-  tab('home');
+  // FIX #29: downscale to max 1600px
+  const maxDim = 1600;
+  let w = v.videoWidth, h = v.videoHeight;
+  if (w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(v, 0, 0, w, h);
+  // FIX #16: don't call tab('home') — stay in current context
   fs.push({ n: 'photo-' + Date.now().toString(36) + '.jpg', mt: 'image/jpeg', img: c.toDataURL('image/jpeg', 0.85).split(',')[1] });
   rt();
   closeCam();
