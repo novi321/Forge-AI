@@ -5,33 +5,20 @@
     "presence": {
       "$uid": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.uid === $uid",
-        ".validate": "newData.hasChildren(['online','at'])"
+        ".write": "auth != null && auth.uid === $uid"
       }
     },
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
-        "examProfile": {
-          ".validate": "newData.exists()"
-        },
-        "lastChat": {
-          ".validate": "newData.hasChildren(['title','at'])"
-        }
+        ".write": "auth != null && auth.uid === $uid"
       }
     },
     "lobbies": {
       ".read": "auth != null",
+      ".write": "auth != null",
       "$code": {
-        ".write": "auth != null",
-        ".validate": "newData.hasChildren(['code','host','topic','dt','peers'])",
-        "peers": {
-          ".validate": "newData.isString() || newData.hasChildren()"
-        },
-        "started": {
-          ".validate": "newData.isBoolean()"
-        }
+        ".validate": "newData.hasChildren(['code','host','topic','dt','peers'])"
       }
     }
   }
