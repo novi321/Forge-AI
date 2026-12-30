@@ -4,17 +4,19 @@
   z-index: 9999;
   display: flex;
   flex-direction: column;
-  background: var(--ex-bg, #f6f1e7);
-  color: var(--ex-ink, #1c1917);
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  --ex-bg: #f6f1e7;
-  --ex-card: #fffdf9;
-  --ex-ink: #1c1917;
-  --ex-mut: #57534e;
-  --ex-line: rgba(28, 25, 23, 0.14);
-  --ex-acc: #b45309;
-  --ex-acc-ink: #ffffff;
-  --ex-red: #dc2626;
+  overflow: hidden;
+  font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  --ex-bg: #f5f2eb;
+  --ex-surface: #ffffff;
+  --ex-surface-2: #ede8dc;
+  --ex-ink: #171717;
+  --ex-muted: #5c5a55;
+  --ex-line: rgba(23, 23, 23, 0.12);
+  --ex-accent: #1d4ed8;
+  --ex-accent-ink: #ffffff;
+  --ex-danger: #dc2626;
+  background: var(--ex-bg);
+  color: var(--ex-ink);
 }
 
 #examHub[hidden] {
@@ -22,135 +24,273 @@
 }
 
 #examHub[data-exam-theme="slate"] {
-  --ex-bg: #0f172a;
-  --ex-card: #1e293b;
+  --ex-bg: #0b1120;
+  --ex-surface: #111827;
+  --ex-surface-2: #1e293b;
   --ex-ink: #f8fafc;
-  --ex-mut: #94a3b8;
-  --ex-line: rgba(148, 163, 184, 0.24);
-  --ex-acc: #38bdf8;
-  --ex-acc-ink: #0f172a;
+  --ex-muted: #94a3b8;
+  --ex-line: rgba(148, 163, 184, 0.22);
+  --ex-accent: #38bdf8;
+  --ex-accent-ink: #0f172a;
 }
 
-#examHub .ex-hdr {
+#examHub .ex-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 16px;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--ex-surface);
   border-bottom: 1px solid var(--ex-line);
-  background: var(--ex-card);
 }
 
-#examHub .ex-av {
-  width: 38px;
-  height: 38px;
-  border-radius: 999px;
-  background: var(--ex-acc);
-  color: var(--ex-acc-ink);
+#examHub .ex-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+#examHub .ex-brand-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 13px;
-  overflow: hidden;
+  font-size: 14px;
+  background: var(--ex-accent);
+  color: var(--ex-accent-ink);
   flex: 0 0 auto;
 }
 
-#examHub .ex-uni {
-  font-weight: 700;
-  font-size: 14px;
+#examHub .ex-brand-title {
+  font-weight: 800;
+  font-size: 15px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-#examHub .ex-prog {
-  height: 4px;
-  background: var(--ex-line);
+#examHub .ex-brand-sub {
+  font-size: 12px;
+  color: var(--ex-muted);
 }
 
-#examHub .ex-prog-bar {
+#examHub .ex-top-actions,
+#examHub .ex-row-gap,
+#examHub .ex-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#examHub .ex-mastery-track {
+  height: 3px;
+  background: var(--ex-surface-2);
+}
+
+#examHub .ex-mastery-fill {
   height: 100%;
   width: 0%;
-  background: var(--ex-acc);
+  background: var(--ex-accent);
   transition: width 0.25s ease;
 }
 
-#examHub .ex-main {
-  flex: 1;
-  overflow-y: auto;
-  padding: 14px 16px 84px;
-  max-width: 860px;
-  width: 100%;
-  margin: 0 auto;
-  box-sizing: border-box;
+#examHub .ex-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 20px;
+  overflow-x: auto;
+  background: var(--ex-surface);
+  border-bottom: 1px solid var(--ex-line);
 }
 
-#examHub .ex-view {
+#examHub .ex-tabs button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ex-muted);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#examHub .ex-tabs button.on {
+  background: var(--ex-accent);
+  color: var(--ex-accent-ink);
+}
+
+#examHub .ex-stage {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+#examHub .ex-panel {
+  max-width: 1020px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
+  gap: 16px;
+}
+
+#examHub .ex-hero-card {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px;
+  border-radius: 18px;
+  background: var(--ex-surface);
+  border: 1px solid var(--ex-line);
+}
+
+#examHub .ex-student-photo-wrap {
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+  background: var(--ex-surface-2);
+  border: 2px solid var(--ex-accent);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 22px;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+#examHub .ex-student-photo-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#examHub .ex-student-meta h2 {
+  margin: 4px 0;
+  font-size: 24px;
+}
+
+#examHub .ex-reg-line {
+  font-size: 13.5px;
+  color: var(--ex-muted);
+  margin-bottom: 12px;
+}
+
+#examHub .ex-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
-#examHub .card {
-  background: var(--ex-card);
+#examHub .ex-kpi-card {
+  background: var(--ex-surface);
   border: 1px solid var(--ex-line);
-  border-radius: 14px;
-  padding: 14px;
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-#examHub .ey {
-  font-size: 11px;
+#examHub .ex-kpi-card strong {
+  font-size: 28px;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ex-mut);
 }
 
-#examHub .mut {
-  color: var(--ex-mut);
-}
-
-#examHub .xs {
+#examHub .ex-kpi-card small {
+  color: var(--ex-muted);
   font-size: 12px;
 }
 
-#examHub .row {
-  display: flex;
-  align-items: center;
+#examHub .ex-card {
+  background: var(--ex-surface);
+  border: 1px solid var(--ex-line);
+  border-radius: 16px;
+  padding: 18px;
 }
 
-#examHub .btw {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+#examHub .ex-card h3 {
+  margin: 4px 0 12px;
+  font-size: 18px;
 }
 
-#examHub .g2 {
+#examHub .ex-stack,
+#examHub .ex-form-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#examHub .ex-row-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-#examHub .g3 {
+#examHub .ex-row-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
-#examHub .ex-kpi {
-  font-size: 24px;
-  font-weight: 800;
-  margin-top: 4px;
+#examHub .ex-row-2-resp {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 
-#examHub .ex-kpi-sm {
-  font-size: 15px;
+#examHub .ex-subnav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+#examHub .ex-subnav button {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--ex-line);
+  background: var(--ex-surface);
+  color: var(--ex-muted);
   font-weight: 700;
-  margin-top: 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#examHub .ex-subnav button.on {
+  background: var(--ex-accent);
+  color: var(--ex-accent-ink);
+  border-color: transparent;
+}
+
+#examHub .ex-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ex-muted);
+}
+
+#examHub .ex-muted {
+  color: var(--ex-muted);
+  font-size: 13px;
+}
+
+#examHub .ex-btw {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#examHub .ex-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ex-surface-2);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 #examHub input,
@@ -158,98 +298,68 @@
 #examHub textarea {
   width: 100%;
   box-sizing: border-box;
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 11px 13px;
+  border-radius: 11px;
   border: 1px solid var(--ex-line);
   background: var(--ex-bg);
   color: var(--ex-ink);
   font: inherit;
 }
 
-#examHub .btn {
+#examHub .ex-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   padding: 9px 14px;
-  border-radius: 10px;
+  border-radius: 11px;
   border: 1px solid var(--ex-line);
-  background: var(--ex-card);
-  color: var(--ex-ink);
-  font-weight: 600;
+  font-weight: 700;
   font-size: 13px;
   cursor: pointer;
+  text-decoration: none;
 }
 
-#examHub .btn.pri {
-  background: var(--ex-acc);
-  color: var(--ex-acc-ink);
+#examHub .ex-btn-accent {
+  background: var(--ex-accent);
+  color: var(--ex-accent-ink);
   border-color: transparent;
 }
 
-#examHub .btn.bs {
+#examHub .ex-btn-solid {
+  background: var(--ex-ink);
+  color: var(--ex-bg);
+  border-color: transparent;
+}
+
+#examHub .ex-btn-ghost {
+  background: var(--ex-surface-2);
+  color: var(--ex-ink);
+}
+
+#examHub .ex-btn-sm {
   padding: 6px 10px;
   font-size: 12px;
 }
 
-#examHub .btn.full {
+#examHub .ex-full {
   width: 100%;
 }
 
-#examHub .ex-seg {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  background: var(--ex-card);
-  border: 1px solid var(--ex-line);
-  padding: 4px;
-  border-radius: 12px;
-}
-
-#examHub #ex-v-multi .ex-seg {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-#examHub #ex-tSeg {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-#examHub .ex-seg button {
-  padding: 8px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--ex-mut);
-  font-weight: 700;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-#examHub .ex-seg button.on {
-  background: var(--ex-acc);
-  color: var(--ex-acc-ink);
-}
-
 #examHub .ex-dropzone {
-  margin-top: 8px;
-  border: 1.5px dashed var(--ex-line);
-  border-radius: 12px;
-  padding: 16px;
+  margin-top: 10px;
+  border: 1.5px dashed var(--ex-accent);
+  border-radius: 14px;
+  padding: 20px;
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-#examHub .ex-dropzone.is-over,
-#examHub .ex-dropzone:focus-visible {
-  border-color: var(--ex-acc);
-  background: rgba(180, 83, 9, 0.08);
-  outline: none;
-}
-
-#examHub .ex-dz-title {
-  font-weight: 700;
-  font-size: 14px;
+#examHub .ex-dropzone.is-over {
+  background: rgba(29, 78, 216, 0.08);
 }
 
 #examHub .ex-ring-slot {
@@ -279,18 +389,17 @@
 }
 
 #examHub .ex-ring .fill {
-  stroke: var(--ex-acc);
+  stroke: var(--ex-accent);
   stroke-linecap: round;
   transform: rotate(-90deg);
   transform-origin: 50% 50%;
-  transition: stroke-dashoffset 0.2s ease;
 }
 
 #examHub .ex-file-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 #examHub .ex-file-row {
@@ -298,15 +407,99 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--ex-line);
+  padding: 12px;
   border-radius: 12px;
+  background: var(--ex-bg);
+  border: 1px solid var(--ex-line);
+}
+
+#examHub .ex-tutor-panel {
+  height: calc(100vh - 140px);
+  gap: 0;
+  padding: 0;
+  background: var(--ex-surface);
+  border: 1px solid var(--ex-line);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+#examHub .ex-tutor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ex-line);
+}
+
+#examHub .ex-tutor-feed {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+#examHub .ex-tutor-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#examHub .tmsg {
+  max-width: 82%;
+  padding: 12px 15px;
+  border-radius: 15px;
+  line-height: 1.6;
+  border: 1px solid var(--ex-line);
   background: var(--ex-bg);
 }
 
+#examHub .tmsg.user {
+  align-self: flex-end;
+  background: var(--ex-accent);
+  color: var(--ex-accent-ink);
+  border-color: transparent;
+}
+
+#examHub .ex-tutor-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--ex-line);
+  background: var(--ex-surface);
+}
+
+#examHub .ex-cam-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  border: 1px solid var(--ex-line);
+  background: var(--ex-bg);
+  color: var(--ex-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+#examHub .ex-sug-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#examHub .sug-item {
+  border: 1px solid var(--ex-line);
+  background: var(--ex-surface-2);
+  color: var(--ex-ink);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
 #examHub .ex-fc-box {
-  margin-top: 8px;
-  padding: 18px;
+  padding: 20px;
   border-radius: 12px;
   border: 1px solid var(--ex-line);
   background: var(--ex-bg);
@@ -316,9 +509,8 @@
 }
 
 #examHub .ex-pomo {
-  font-size: 32px;
+  font-size: 34px;
   font-weight: 800;
-  margin: 8px 0;
 }
 
 #examHub .ex-tbl {
@@ -329,134 +521,9 @@
 
 #examHub .ex-tbl th,
 #examHub .ex-tbl td {
-  padding: 6px;
+  padding: 7px;
   border-bottom: 1px solid var(--ex-line);
   text-align: left;
-}
-
-#examHub .bdg {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  background: var(--ex-bg);
-  border: 1px solid var(--ex-line);
-}
-
-#examHub .sug-box {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-#examHub .sug-item {
-  border: 1px solid var(--ex-line);
-  background: var(--ex-bg);
-  color: var(--ex-ink);
-  border-radius: 999px;
-  padding: 5px 10px;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-#examHub .ex-bnav {
-  position: sticky;
-  bottom: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  background: var(--ex-card);
-  border-top: 1px solid var(--ex-line);
-  padding: 6px 8px;
-  gap: 4px;
-}
-
-#examHub .ex-bnav button {
-  padding: 8px 4px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--ex-mut);
-  font-weight: 700;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-#examHub .ex-bnav button.on {
-  background: var(--ex-acc);
-  color: var(--ex-acc-ink);
-}
-
-#examHub .ex-tutor {
-  position: fixed;
-  inset: 0;
-  z-index: 10010;
-  display: flex;
-  flex-direction: column;
-  background: var(--ex-bg);
-}
-
-#examHub .ex-tutor[hidden] {
-  display: none;
-}
-
-#examHub .tbody {
-  flex: 1;
-  overflow-y: auto;
-  padding: 14px 16px;
-}
-
-#examHub .twrap {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-width: 780px;
-  margin: 0 auto;
-}
-
-#examHub .tmsg {
-  padding: 10px 14px;
-  border-radius: 14px;
-  max-width: 85%;
-  line-height: 1.5;
-  border: 1px solid var(--ex-line);
-  background: var(--ex-card);
-}
-
-#examHub .tmsg.user {
-  align-self: flex-end;
-  background: var(--ex-acc);
-  color: var(--ex-acc-ink);
-  border-color: transparent;
-}
-
-#examHub .ex-tcomp {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-top: 1px solid var(--ex-line);
-  background: var(--ex-card);
-}
-
-#examHub .ex-cam-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  border: 1px solid var(--ex-line);
-  background: var(--ex-bg);
-  color: var(--ex-ink);
-  cursor: pointer;
-  flex: 0 0 auto;
-}
-
-#examHub .ex-cam-btn svg {
-  width: 18px;
-  height: 18px;
-  display: block;
 }
 
 #examHub .ex-mbg {
@@ -466,7 +533,7 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.58);
 }
 
 #examHub .ex-mbg[hidden] {
@@ -481,17 +548,28 @@
 #examHub .ex-toast {
   position: fixed;
   left: 50%;
-  bottom: 76px;
+  bottom: 24px;
   transform: translateX(-50%);
   z-index: 10030;
-  padding: 8px 14px;
+  padding: 9px 16px;
   border-radius: 999px;
-  background: #1c1917;
-  color: #fff;
-  font-size: 12.5px;
-  font-weight: 600;
+  background: var(--ex-ink);
+  color: var(--ex-bg);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 #examHub .ex-toast[hidden] {
   display: none;
+}
+
+@media (max-width: 780px) {
+  #examHub .ex-kpi-grid,
+  #examHub .ex-row-2-resp {
+    grid-template-columns: 1fr 1fr;
+  }
+  #examHub .ex-hero-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
