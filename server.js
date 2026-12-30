@@ -10,7 +10,6 @@ const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '10mb' }));
 
-// ---------- Rate limit (protect your 7 Gemini keys) ----------
 app.use('/api/', rateLimit({
   windowMs: 60_000,
   max: 30,
@@ -19,13 +18,10 @@ app.use('/api/', rateLimit({
   message: { error: 'Too many requests, slow down.' }
 }));
 
-// ---------- Health checks FIRST ----------
 app.get(['/health', '/healthz'], (req, res) => res.status(200).send('ok'));
 
-// ---------- Static assets ----------
 app.use(express.static(path.join(__dirname, 'public')));
 
-// ---------- Gemini key pool (TRUE round-robin) ----------
 let geminiIndex = 0;
 
 function parseGeminiKeys() {
@@ -36,19 +32,18 @@ function parseGeminiKeys() {
 }
 
 const ALLOWED_MODELS = new Set([
-  'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-3.0-flash',
-  'gemini-2.5-flash',
   'gemini-2.0-flash-lite',
+  'gemini-2.0-flash',
+  'gemini-2.5-flash',
+  'gemini-2.5-pro',
 ]);
 
 function pickModel(requested) {
   const r = (requested || '').trim();
-  return ALLOWED_MODELS.has(r) ? r : 'gemini-3.5-flash-lite';
+  if (ALLOWED_MODELS.has(r)) return r;
+  return 'gemini-2.0-flash-lite';
 }
 
-// Build Gemini contents array (history + images + current prompt)
 function buildGeminiContents(prompt, history = [], images = []) {
   const contents = [];
   for (const h of history) {
@@ -65,7 +60,6 @@ function buildGeminiContents(prompt, history = [], images = []) {
   return contents;
 }
 
-// ---------- Non-streaming Gemini call with rotation ----------
 async function callGeminiWithRotation(prompt, model, history, images) {
   const keys = parseGeminiKeys();
   if (!keys.length) throw new Error('No GEMINI_KEYS configured');
@@ -110,7 +104,6 @@ async function callGeminiWithRotation(prompt, model, history, images) {
   throw lastError || new Error('All Gemini keys failed');
 }
 
-// ---------- Streaming Gemini call with rotation (SSE) ----------
 async function streamGeminiWithRotation(prompt, model, history, images, onDelta) {
   const keys = parseGeminiKeys();
   if (!keys.length) throw new Error('No GEMINI_KEYS configured');
@@ -146,7 +139,6 @@ async function streamGeminiWithRotation(prompt, model, history, images, onDelta)
       throw lastError;
     }
 
-    // Stream succeeded — start reading
     geminiIndex = (i + 1) % n;
     const reader = res.body.getReader();
     const dec = new TextDecoder();
@@ -174,7 +166,6 @@ async function streamGeminiWithRotation(prompt, model, history, images, onDelta)
   throw lastError || new Error('All Gemini keys failed');
 }
 
-// ---------- Groq fallback (non-streaming + streaming) ----------
 async function callGroq(prompt, history = [], images = [], onDelta = null) {
   const apiKey = (process.env.GROQ_API_KEY || '').trim();
   if (!apiKey) throw new Error('No GROQ_API_KEY configured');
@@ -208,6 +199,8 @@ async function callGroq(prompt, history = [], images = [], onDelta = null) {
     return { provider: 'groq', text };
   }
 
+  if (!res.body) throw new Error('Groq returned empty body');
+
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
@@ -231,7 +224,6 @@ async function callGroq(prompt, history = [], images = [], onDelta = null) {
   return { provider: 'groq', text: full };
 }
 
-// ---------- /api/chat (non-streaming) ----------
 app.post('/api/chat', async (req, res) => {
   try {
     const prompt = (req.body?.prompt || req.body?.message || '').trim();
@@ -241,9 +233,11 @@ app.post('/api/chat', async (req, res) => {
     const images = Array.isArray(req.body?.images) ? req.body.images : [];
     const preferGroq = !!req.body?.preferGroq;
 
+    let groqErr = null;
+
     if (preferGroq) {
       try { return res.json(await callGroq(prompt, history, images)); }
-      catch (gErr) { console.warn('Groq prefer failed:', gErr.message); }
+      catch (gErr) { groqErr = gErr; console.warn('Groq prefer failed:', gErr.message); }
     }
 
     try {
@@ -251,9 +245,10 @@ app.post('/api/chat', async (req, res) => {
     } catch (gemErr) {
       console.warn('Gemini pool exhausted:', gemErr.message);
       try { return res.json(await callGroq(prompt, history, images)); }
-      catch (groqErr) {
-        console.error('Groq fallback failed:', groqErr.message);
-        throw gemErr;
+      catch (gErr2) {
+        console.error('Groq fallback failed:', gErr2.message);
+        const chosen = groqErr || gemErr;
+        throw chosen;
       }
     }
   } catch (err) {
@@ -262,7 +257,6 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
-// ---------- /api/chat/stream (SSE) ----------
 app.post('/api/chat/stream', async (req, res) => {
   const prompt = (req.body?.prompt || req.body?.message || '').trim();
   if (!prompt) return res.status(400).json({ error: 'Prompt is required' });
@@ -284,12 +278,15 @@ app.post('/api/chat/stream', async (req, res) => {
   req.on('close', () => { clientClosed = true; });
 
   try {
+    let groqErr = null;
+
     if (preferGroq) {
       try {
         await callGroq(prompt, history, images, onDelta);
         res.write('data: [DONE]\n\n');
         return res.end();
       } catch (gErr) {
+        groqErr = gErr;
         console.warn('Groq prefer failed:', gErr.message);
       }
     }
@@ -305,9 +302,10 @@ app.post('/api/chat/stream', async (req, res) => {
         await callGroq(prompt, history, images, onDelta);
         res.write('data: [DONE]\n\n');
         return res.end();
-      } catch (groqErr) {
-        console.error('Groq stream fallback failed:', groqErr.message);
-        send({ error: gemErr.message || 'All providers failed' });
+      } catch (gErr2) {
+        console.error('Groq stream fallback failed:', gErr2.message);
+        const chosen = groqErr || gemErr;
+        send({ error: chosen.message || 'All providers failed' });
         return res.end();
       }
     }
@@ -317,7 +315,6 @@ app.post('/api/chat/stream', async (req, res) => {
   }
 });
 
-// ---------- /api/media (Pixabay with 1h cache) ----------
 const mediaCache = new Map();
 const MEDIA_TTL = 3600_000;
 
@@ -342,22 +339,18 @@ app.get('/api/media', async (req, res) => {
   }
 });
 
-// ---------- API 404 guard (before SPA fallback) ----------
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `No API route: ${req.method} ${req.originalUrl}` });
 });
 
-// ---------- Astral guard (before SPA fallback) ----------
 app.use('/Astral', (req, res) => {
   res.status(404).json({ error: `Astral asset not found: ${req.path}` });
 });
 
-// ---------- SPA fallback LAST ----------
 app.get('/{*splat}', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// ---------- Body-too-large handler ----------
 app.use((err, req, res, next) => {
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Body too large (max 10MB)' });
   next(err);
