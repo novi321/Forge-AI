@@ -59,8 +59,6 @@
 </header>
 
 <main id="appMain" hidden>
-
-  <!-- HOME: strictly up to Drop document or video -->
   <section id="v-home">
     <div class="hero">
       <div class="btw">
@@ -81,22 +79,10 @@
     </div>
 
     <div class="kg">
-      <div class="card" style="margin:0;padding:12px">
-        <div class="xs mut">Exams Taken</div>
-        <div class="ui" style="font-size:20px;font-weight:800;color:var(--acc)" id="kEx">0</div>
-      </div>
-      <div class="card" style="margin:0;padding:12px">
-        <div class="xs mut">Avg Score</div>
-        <div class="ui" style="font-size:20px;font-weight:800;color:var(--grn)" id="kAvg">—</div>
-      </div>
-      <div class="card" style="margin:0;padding:12px">
-        <div class="xs mut">Active Lobbies</div>
-        <div class="ui" style="font-size:20px;font-weight:800" id="kLob">0</div>
-      </div>
-      <div class="card" style="margin:0;padding:12px">
-        <div class="xs mut">Active Users</div>
-        <div class="ui" style="font-size:20px;font-weight:800;color:var(--ind)" id="kUsr">1</div>
-      </div>
+      <div class="card" style="margin:0;padding:12px"><div class="xs mut">Exams Taken</div><div class="ui" style="font-size:20px;font-weight:800;color:var(--acc)" id="kEx">0</div></div>
+      <div class="card" style="margin:0;padding:12px"><div class="xs mut">Avg Score</div><div class="ui" style="font-size:20px;font-weight:800;color:var(--grn)" id="kAvg">—</div></div>
+      <div class="card" style="margin:0;padding:12px"><div class="xs mut">Active Lobbies</div><div class="ui" style="font-size:20px;font-weight:800" id="kLob">0</div></div>
+      <div class="card" style="margin:0;padding:12px"><div class="xs mut">Active Users</div><div class="ui" style="font-size:20px;font-weight:800;color:var(--ind)" id="kUsr">1</div></div>
     </div>
 
     <div class="card" style="margin-bottom:0">
@@ -114,12 +100,8 @@
     </div>
   </section>
 
-  <!-- EXAM HALL -->
   <section id="v-hall" hidden>
-    <div class="btw" style="margin-bottom:10px">
-      <h1 style="font-size:23px">Exam Hall</h1>
-      <span class="bdg am">Written University Format</span>
-    </div>
+    <div class="btw" style="margin-bottom:10px"><h1 style="font-size:23px">Exam Hall</h1><span class="bdg am">Written University Format</span></div>
     <div class="seg">
       <button type="button" id="hs-new" class="on" onclick="hv('new')">New Exam</button>
       <button type="button" id="hs-paper" onclick="hv('paper')">Exam Paper</button>
@@ -130,18 +112,12 @@
     <div id="hp-res" hidden></div>
   </section>
 
-  <!-- TUTOR -->
   <section id="v-tutor" hidden>
     <div id="tutorScreen">
       <header class="thdr">
         <div class="row">
-          <button type="button" class="ibtn" onclick="closeTutor()" aria-label="Back">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-          </button>
-          <div>
-            <div class="ui" style="font-weight:800;font-size:14px;line-height:1.1">Mr Forge</div>
-            <div class="xs mut">Forge Tutor</div>
-          </div>
+          <button type="button" class="ibtn" onclick="closeTutor()" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
+          <div><div class="ui" style="font-weight:800;font-size:14px;line-height:1.1">Mr Forge</div><div class="xs mut">Forge Tutor</div></div>
         </div>
         <div class="row">
           <button type="button" class="btn bs" onclick="expTutor()">Export</button>
@@ -156,15 +132,12 @@
             <input type="file" accept="image/*" capture="environment" hidden onchange="snapTutorPhoto(this)">
           </label>
           <textarea id="tIn" rows="1" placeholder="Ask Mr Forge anything..." oninput="this.style.height='auto';this.style.height=Math.min(120,this.scrollHeight)+'px'"></textarea>
-          <button type="button" class="sbtn" onclick="sendTutor()">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-          </button>
+          <button type="button" class="sbtn" onclick="sendTutor()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- MAIN HALL (MULTI-USER) -->
   <section id="v-multi" hidden>
     <h1 style="font-size:23px;margin-bottom:10px">Main Hall — Multi-User Exams</h1>
     <div class="seg">
@@ -192,25 +165,17 @@
     <div id="mp-lob" hidden></div>
   </section>
 
-  <!-- STUDY PACKS -->
   <section id="v-packs" hidden>
-    <div class="btw" style="margin-bottom:10px">
-      <h1 style="font-size:23px">Study Packs</h1>
-      <span class="bdg gr" id="pkBdg">0 Mastered</span>
-    </div>
+    <div class="btw" style="margin-bottom:10px"><h1 style="font-size:23px">Study Packs</h1><span class="bdg gr" id="pkBdg">0 Mastered</span></div>
     <input id="pkQ" placeholder="Search syllabus topics..." style="margin-bottom:10px" oninput="renderPacks()">
     <div class="flts" id="pkFlts"></div>
     <div id="pkList"></div>
     <div class="card">
-      <div class="btw" style="margin-bottom:6px">
-        <h3>Saved Notes</h3>
-        <button type="button" class="btn bs pri" onclick="addBookmark()">+ Add</button>
-      </div>
+      <div class="btw" style="margin-bottom:6px"><h3>Saved Notes</h3><button type="button" class="btn bs pri" onclick="addBookmark()">+ Add</button></div>
       <div id="bmList"></div>
     </div>
   </section>
 
-  <!-- SETTINGS -->
   <section id="v-settings" hidden>
     <h1 style="font-size:23px;margin-bottom:10px">Settings</h1>
     <div class="seg" id="tSeg">
@@ -227,9 +192,7 @@
         <input id="pU" placeholder="University" style="margin-bottom:10px">
         <button type="button" class="btn pri full" onclick="saveProf()">Save Profile</button>
       </div>
-      <div class="card">
-        <button type="button" class="btn full" style="color:var(--red);border-color:var(--red)" onclick="logout()">Log Out</button>
-      </div>
+      <div class="card"><button type="button" class="btn full" style="color:var(--red);border-color:var(--red)" onclick="logout()">Log Out</button></div>
     </div>
     <div id="tp-acad" hidden>
       <div class="card">
@@ -238,26 +201,16 @@
           <input id="gC" placeholder="Unit (e.g. SMA 211)">
           <input id="gCr" type="number" min="1" max="6" value="3">
           <select id="gG">
-            <option value="4.0">A (70+)</option>
-            <option value="3.5">B+ (65-69)</option>
-            <option value="3.0">B (60-64)</option>
-            <option value="2.5">C+ (55-59)</option>
-            <option value="2.0">C (50-54)</option>
-            <option value="1.0">D (40-49)</option>
-            <option value="0.0">F (&lt;40)</option>
+            <option value="4.0">A (70+)</option><option value="3.5">B+ (65-69)</option><option value="3.0">B (60-64)</option>
+            <option value="2.5">C+ (55-59)</option><option value="2.0">C (50-54)</option><option value="1.0">D (40-49)</option><option value="0.0">F (&lt;40)</option>
           </select>
         </div>
         <button type="button" class="btn pri full" onclick="addGpa()">Add Course</button>
         <div style="overflow-x:auto;margin-top:10px"><table class="tbl" id="gpaTbl"></table></div>
       </div>
-      <div class="card">
-        <div class="btw"><h3>Results &amp; Certificates</h3><span class="bdg am" id="certCnt">0 Exams</span></div>
-        <div id="certList" style="margin-top:8px"></div>
-      </div>
+      <div class="card"><div class="btw"><h3>Results &amp; Certificates</h3><span class="bdg am" id="certCnt">0 Exams</span></div><div id="certList" style="margin-top:8px"></div></div>
     </div>
-    <div id="tp-theme" hidden>
-      <div class="card"><h3 style="margin-bottom:8px">Themes</h3><div class="chips" id="themeList"></div></div>
-    </div>
+    <div id="tp-theme" hidden><div class="card"><h3 style="margin-bottom:8px">Themes</h3><div class="chips" id="themeList"></div></div></div>
     <div id="tp-data" hidden>
       <div class="card btw">
         <button type="button" class="btn bs" onclick="window.print()">Print Summary</button>
@@ -266,34 +219,15 @@
       </div>
     </div>
   </section>
-
 </main>
 
 <nav class="bnav" id="bnav" hidden>
-  <button type="button" data-t="home" class="on" onclick="tab('home')">
-    <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
-    <span>Home</span>
-  </button>
-  <button type="button" data-t="hall" onclick="tab('hall')">
-    <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-    <span>Exam Hall</span>
-  </button>
-  <button type="button" data-t="tutor" onclick="tab('tutor')">
-    <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
-    <span>Tutor</span>
-  </button>
-  <button type="button" data-t="multi" onclick="tab('multi')">
-    <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
-    <span>Main Hall</span>
-  </button>
-  <button type="button" data-t="packs" onclick="tab('packs')">
-    <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-    <span>Packs</span>
-  </button>
-  <button type="button" data-t="settings" onclick="tab('settings')">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
-    <span>Settings</span>
-  </button>
+  <button type="button" data-t="home" class="on" onclick="tab('home')"><svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+  <button type="button" data-t="hall" onclick="tab('hall')"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>Exam Hall</span></button>
+  <button type="button" data-t="tutor" onclick="tab('tutor')"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg><span>Tutor</span></button>
+  <button type="button" data-t="multi" onclick="tab('multi')"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg><span>Main Hall</span></button>
+  <button type="button" data-t="packs" onclick="tab('packs')"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>Packs</span></button>
+  <button type="button" data-t="settings" onclick="tab('settings')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg><span>Settings</span></button>
 </nav>
 
 <div class="mbg" id="mbg" hidden onclick="if(event.target===this)this.hidden=true"><div class="mdl" id="mdl"></div></div>
