@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import {
-  getDatabase, ref, set, get, update, onValue, push, serverTimestamp
+  getDatabase, ref, set, get, update, onValue, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
 
 const DEFAULT_FIREBASE_CONFIG = {
@@ -92,11 +92,11 @@ function uploadFileWithProgress(file, folder, onProgress) {
           format: json.format || '',
         });
       } else {
-        reject(new Error(json?.error?.message || `Cloudinary upload failed (${xhr.status})`));
+        reject(new Error(json?.error?.message || `Upload failed (${xhr.status})`));
       }
     };
 
-    xhr.onerror = () => reject(new Error('Network error during Cloudinary upload'));
+    xhr.onerror = () => reject(new Error('Network error during upload'));
 
     const fd = new FormData();
     fd.append('file', file);
