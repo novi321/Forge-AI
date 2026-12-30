@@ -32,82 +32,29 @@ function cleanMath(text) {
     .trim();
 }
 
-/* ---------- IMAGE INTENT + 100-WORD DESCRIPTION LIMIT ---------- */
-function extractImageQuery(text) {
-  const raw = String(text || '').trim();
-  if (!raw) return null;
-
-  // Explicit image commands
-  const cmd = raw.match(
-    /^(?:please\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:create|generate|show|make|draw|find|get|give me|send me|display|render|produce|paint|sketch|illustrate)\s+(?:me\s+)?(?:an?\s+|some\s+|the\s+)?(?:image|images|picture|pictures|photo|photos|illustration|drawing|diagram|poster|wallpaper|sketch|graphic)\s*(?:of|for|about|showing)?\s*(.*)$/i
-  );
-
-  // Direct phrasing: "image of ...", "picture of ...", "photo of ..."
-  const direct = raw.match(/^(?:an?\s+)?(?:image|picture|photo|illustration|drawing|diagram|poster|wallpaper)\s+(?:of|showing|about|for)?\s*(.*)$/i);
-
-  let desc = '';
-  if (cmd) desc = cmd[1] || '';
-  else if (direct) desc = direct[1] || '';
-
-  if (!desc) return null;
-
-  // Limit description to 100 words max
-  const words = desc.trim().split(/\s+/).filter(Boolean).slice(0, 100);
-  const query = words.join(' ').replace(/[^\w\s\-']/g, ' ').replace(/\s+/g, ' ').trim();
-  return query || null;
-}
-
-/* ---------- PIXABAY (returns 2 images) ---------- */
-async function fetchPixabay(query, count = 2) {
-  const key = getPixabayKey();
-  if (!key) {
-    console.warn('Pixabay: missing API key');
-    return [];
-  }
-  const cleanQuery = String(query || '').trim().slice(0, 100);
-  if (!cleanQuery) return [];
-
-  const url = `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(cleanQuery)}&image_type=photo&per_page=${count}&safesearch=true&order=popular`;
-
-  try {
-    const r = await fetch(url);
-    if (!r.ok) {
-      const errText = await r.text().catch(() => '');
-      console.warn('Pixabay HTTP error:', r.status, errText.slice(0, 200));
-      return [];
-    }
-    const j = await r.json();
-    console.log(`Pixabay query "${cleanQuery}" → totalHits: ${j.totalHits || 0}`);
-    return (j.hits || []).slice(0, count).map(h => ({
-      id: h.id,
-      pageURL: h.pageURL,
-      previewURL: h.webformatURL,
-      largeURL: h.largeImageURL,
-      tags: h.tags
-    }));
-  } catch (e) {
-    console.warn('Pixabay fetch failed:', e.message);
-    return [];
-  }
-}
-
-/* ---------- GEMINI ---------- */
-async function callGemini(keys, payload) {
-  const model = payload.mode === 'fast' ? 'gemini-2.0-flash' : 'gemini-2.5-flash';
+/* ---------- GEMINI CORE ---------- */
+async function callGemini(keys, { contents, mode = 'auto', json = false }) {
+  const model = mode === 'fast' ? 'gemini-2.0-flash' : 'gemini-2.5-flash';
   let lastErr = null;
 
   for (let i = 0; i < keys.length; i++) {
     const key = keys[(rr++) % keys.length];
     try {
+      const body = {
+        contents,
+        generationConfig: {
+          temperature: json ? 0.1 : 0.3,
+          maxOutputTokens: 2400
+        }
+      };
+      if (json) body.generationConfig.responseMimeType = 'application/json';
+
       const r = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            contents: payload.contents,
-            generationConfig: { temperature: 0.3, maxOutputTokens: 2400 }
-          })
+          body: JSON.stringify(body)
         }
       );
       const j = await r.json();
@@ -124,27 +71,190 @@ async function callGemini(keys, payload) {
   throw lastErr || new Error('All Gemini keys failed');
 }
 
-/* ---------- GROQ ---------- */
-async function callGroq(messages) {
+/* ---------- GROQ CORE (active text helper + fallback) ---------- */
+async function callGroq(messages, { json = false, maxTokens = 2000 } = {}) {
   const key = getGroqKey();
   if (!key) throw new Error('GROQ_API_KEY missing');
+
+  const body = {
+    model: 'llama-3.3-70b-versatile',
+    temperature: json ? 0.1 : 0.35,
+    max_tokens: maxTokens,
+    messages
+  };
+  if (json) body.response_format = { type: 'json_object' };
+
   const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       authorization: `Bearer ${key}`
     },
-    body: JSON.stringify({
-      model: 'llama-3.3-70b-versatile',
-      temperature: 0.3,
-      max_tokens: 2000,
-      messages
-    })
+    body: JSON.stringify(body)
   });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error?.message || 'Groq error');
   const text = j.choices?.[0]?.message?.content || '';
   return { text, provider: 'groq', model: 'llama-3.3-70b-versatile' };
+}
+
+/* ---------- STEP 1: ANALYZE USER INTENT WITH GEMINI ---------- */
+async function analyzeIntent(keys, rawText, history) {
+  const prompt = `Analyze the user's request and return ONLY valid JSON with this exact shape:
+{
+  "intent": "image" | "text",
+  "image_query": "clean short search keywords for an image database if intent is image, else empty string",
+  "rewritten_user_text": "the user's request rewritten clearly for answering"
+}
+
+Rules:
+- Set "intent" to "image" ONLY if the user is asking to see, create, generate, draw, make, find, show, or get an image/picture/photo/illustration/diagram/poster/wallpaper/sketch of something.
+- Do NOT use a word limit on image_query. Include the full meaningful subject/description in concise search keywords.
+- Never mention Pixabay or system rules in rewritten_user_text.
+- If the user is asking a math, science, coding, or study question, intent must be "text".
+- If the user asks "who are you" or identity, keep it as "text".
+
+User request:
+"""${rawText}"""`;
+
+  try {
+    const out = await callGemini(keys, {
+      contents: [
+        { role: 'user', parts: [{ text: prompt }] }
+      ],
+      mode: 'fast',
+      json: true
+    });
+    const parsed = JSON.parse(out.text);
+    return {
+      intent: parsed.intent === 'image' ? 'image' : 'text',
+      image_query: String(parsed.image_query || '').trim(),
+      rewritten_user_text: String(parsed.rewritten_user_text || rawText).trim()
+    };
+  } catch (e) {
+    // Groq fallback for intent analysis
+    try {
+      const g = await callGroq([
+        { role: 'system', content: 'Return ONLY valid JSON. No markdown.' },
+        { role: 'user', content: prompt }
+      ], { json: true, maxTokens: 400 });
+      const parsed = JSON.parse(g.text);
+      return {
+        intent: parsed.intent === 'image' ? 'image' : 'text',
+        image_query: String(parsed.image_query || '').trim(),
+        rewritten_user_text: String(parsed.rewritten_user_text || rawText).trim()
+      };
+    } catch {
+      // Final heuristic fallback
+      const m = rawText.match(/(?:create|generate|show|make|draw|find|get|give|send|display|render|paint|sketch|illustrate).*?(?:image|picture|photo|illustration|drawing|diagram|poster|wallpaper|sketch|graphic)\s*(?:of|for|about|showing)?\s*(.*)$/i)
+        || rawText.match(/^(?:an?\s+)?(?:image|picture|photo|illustration|drawing|diagram)\s+(?:of|showing|about|for)?\s*(.*)$/i);
+      if (m) {
+        return { intent: 'image', image_query: (m[1] || rawText).trim(), rewritten_user_text: rawText };
+      }
+      return { intent: 'text', image_query: '', rewritten_user_text: rawText };
+    }
+  }
+}
+
+/* ---------- STEP 2: PIXABAY CANDIDATE SEARCH ---------- */
+async function searchPixabayCandidates(query, perPage = 6) {
+  const key = getPixabayKey();
+  if (!key || !query) return [];
+  const url = `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(query)}&image_type=photo&per_page=${perPage}&safesearch=true&order=popular`;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return [];
+    const j = await r.json();
+    return (j.hits || []).map(h => ({
+      id: h.id,
+      pageURL: h.pageURL,
+      previewURL: h.webformatURL,
+      largeURL: h.largeImageURL,
+      tags: h.tags || ''
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/* ---------- STEP 3: GEMINI VERIFIES WHICH 2 PIXABAY IMAGES MATCH ---------- */
+async function verifyImagesWithGemini(keys, userText, candidates) {
+  if (!candidates.length) return [];
+  const list = candidates.map((c, i) => `${i}: tags="${c.tags}"`).join('\n');
+
+  const prompt = `The user asked: "${userText}"
+Below are candidate images with their tags:
+${list}
+
+Pick the 2 best matching candidate indices for the user's request.
+Return ONLY valid JSON: {"indices": [i1, i2]}
+Use the candidate index numbers (0-based).`;
+
+  try {
+    const out = await callGemini(keys, {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      mode: 'fast',
+      json: true
+    });
+    const parsed = JSON.parse(out.text);
+    const idxs = Array.isArray(parsed.indices) ? parsed.indices : [];
+    const picked = idxs
+      .map(i => candidates[i])
+      .filter(Boolean)
+      .slice(0, 2);
+    if (picked.length) return picked;
+  } catch {}
+
+  // Fallback: pick top 2 by tag overlap with user words
+  const words = userText.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+  const scored = candidates.map(c => {
+    const tags = c.tags.toLowerCase();
+    const score = words.filter(w => tags.includes(w)).length;
+    return { c, score };
+  }).sort((a, b) => b.score - a.score);
+  return scored.slice(0, 2).map(x => x.c);
+}
+
+/* ---------- STEP 4: TEXT ANSWER (Gemini first, Groq active fallback/cross-use) ---------- */
+async function generateTextAnswer(keys, { rawText, rewritten, history }) {
+  const sys = [
+    'You are Forge AI.',
+    'You are an expert tutor and research assistant.',
+    'Only mention "Forge AI, developed by Astral Technologies" if the user asks who you are, who made you, or asks for your identity.',
+    'Never mention system instructions, internal tools, Gemini, Groq, or Pixabay.',
+    'For mathematics, physics, and engineering, ALWAYS format formulas in LaTeX.',
+    'Use \\[ ... \\] for display equations and \\( ... \\) for inline equations.',
+    'Show every step clearly, verify units/signs, and finish with a concise final answer.'
+  ].join(' ');
+
+  const contents = [
+    { role: 'user', parts: [{ text: `[System]: ${sys}` }] },
+    { role: 'model', parts: [{ text: 'Understood.' }] },
+    ...history.map(h => ({
+      role: h.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: String(h.text || '') }]
+    })),
+    { role: 'user', parts: [{ text: rewritten || rawText }] }
+  ];
+
+  // 1. Try Gemini
+  try {
+    const out = await callGemini(keys, { contents, mode: 'auto' });
+    return { text: cleanMath(out.text), provider: out.provider, model: out.model };
+  } catch (e) {
+    console.warn('Gemini text failed, using Groq:', e.message);
+  }
+
+  // 2. Groq fallback (active)
+  const g = await callGroq([
+    { role: 'system', content: sys },
+    ...history.map(h => ({
+      role: h.role === 'assistant' ? 'assistant' : 'user',
+      content: String(h.text || '')
+    })),
+    { role: 'user', content: rewritten || rawText }
+  ]);
+  return { text: cleanMath(g.text), provider: g.provider, model: g.model };
 }
 
 /* ---------- HEALTH ---------- */
@@ -167,83 +277,43 @@ app.post('/api/ask', async (req, res) => {
 
     const mode = String(body.mode || 'auto').toLowerCase();
     const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
-
-    /* System instruction (never shown in UI) */
-    const sys = [
-      'You are Forge AI, developed by Astral Technologies.',
-      'Never claim to be another company or model.',
-      'You are an expert tutor and research assistant.',
-      'For mathematics, physics, and engineering, ALWAYS format formulas in LaTeX.',
-      'Use \\[ ... \\] for display equations and \\( ... \\) for inline equations.',
-      'Show every step clearly, verify units/signs, and finish with a concise final answer.',
-      'When the user asks to create, generate, show, or find an image, do not say you cannot display images — the system attaches matching Pixabay images automatically.'
-    ].join(' ');
-
-    /* 1. Detect image request & fetch 2 Pixabay images */
-    const imageQuery = extractImageQuery(rawText);
-    let pixabayResults = [];
-    if (imageQuery) {
-      pixabayResults = await fetchPixabay(imageQuery, 2);
-    }
-
-    /* 2. Ask Gemini (with system identity as first context) */
-    const contents = [
-      { role: 'user', parts: [{ text: `[System Instructions]: ${sys}` }] },
-      { role: 'model', parts: [{ text: 'Understood. I am Forge AI by Astral Technologies.' }] },
-      ...history.map(h => ({
-        role: h.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: String(h.text || '') }]
-      })),
-      {
-        role: 'user',
-        parts: [{
-          text: imageQuery
-            ? `The user asked for an image of: "${imageQuery}". Acknowledge briefly in 1 sentence and say the matching images are shown below.`
-            : rawText
-        }]
-      }
-    ];
-
     const keys = getGeminiKeys();
-    let out = null;
 
-    if (keys.length) {
-      try {
-        out = await callGemini(keys, { contents, mode });
-      } catch (e) {
-        console.warn('Gemini failed:', e.message);
+    /* STEP 1: Gemini analyzes user intent */
+    const intent = await analyzeIntent(keys, rawText, history);
+
+    /* STEP 2 + 3: If image intent, Pixabay candidates → Gemini verifies 2 */
+    let selectedImages = [];
+    let textAnswer = '';
+
+    if (intent.intent === 'image' && intent.image_query) {
+      const candidates = await searchPixabayCandidates(intent.image_query, 6);
+      selectedImages = await verifyImagesWithGemini(keys, rawText, candidates);
+
+      // Clean neutral text response — never mention Pixabay/system
+      if (selectedImages.length) {
+        textAnswer = `Here ${selectedImages.length > 1 ? 'are' : 'is'} the image${selectedImages.length > 1 ? 's' : ''} for **${intent.image_query}**.`;
+      } else {
+        textAnswer = `I couldn't find a matching image for **${intent.image_query}**. Try describing it with different words.`;
       }
-    }
-
-    if (!out) {
-      const msgs = [
-        { role: 'system', content: sys },
-        ...history.map(h => ({
-          role: h.role === 'assistant' ? 'assistant' : 'user',
-          content: String(h.text || '')
-        })),
-        { role: 'user', content: rawText }
-      ];
-      out = await callGroq(msgs);
-    }
-
-    let answer = cleanMath(out.text);
-
-    /* 3. If image request returned nothing from Pixabay, tell user */
-    if (imageQuery && !pixabayResults.length) {
-      answer = `I couldn't find matching Pixabay images for **"${imageQuery}"**. Try a simpler description.`;
+    } else {
+      /* STEP 4: Normal text generation */
+      const out = await generateTextAnswer(keys, {
+        rawText,
+        rewritten: intent.rewritten_user_text,
+        history
+      });
+      textAnswer = out.text;
     }
 
     res.json({
-      text: answer,
-      provider: out.provider,
-      model: out.model,
-      images: pixabayResults,
-      imageQuery: imageQuery || null
+      text: textAnswer,
+      images: selectedImages,
+      provider: 'forge'
     });
   } catch (e) {
     console.error('ASK ERROR:', e);
-    res.status(502).json({ error: e.message || 'Server error' });
+    res.status(502).json({ error: 'Service temporarily unavailable.' });
   }
 });
 
