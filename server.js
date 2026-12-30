@@ -1,7 +1,9 @@
+import crypto from 'crypto';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import rateLimit from 'express-rate-limit';
+import { crawlAndMergeSources } from './server-sources.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -242,6 +244,37 @@ async function callGroq(prompt, history = [], images = [], onDelta = null) {
   return { provider: 'groq', text: full, reply: full };
 }
 
+async function uploadSnapshotToCloudinary(userId, payload) {
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  if (!cloud || !apiKey || !apiSecret) return null;
+
+  const timestamp = Math.floor(Date.now() / 1000);
+  const publicId = `user_${String(userId).replace(/[^a-zA-Z0-9_-]/g, '_')}_state`;
+  const folder = 'forge-astral';
+  const toSign = `folder=${folder}&invalidate=true&overwrite=true&public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
+  const signature = crypto.createHash('sha1').update(toSign).digest('hex');
+
+  const form = new FormData();
+  const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+  form.append('file', blob, `${publicId}.json`);
+  form.append('api_key', apiKey);
+  form.append('timestamp', String(timestamp));
+  form.append('folder', folder);
+  form.append('public_id', publicId);
+  form.append('overwrite', 'true');
+  form.append('invalidate', 'true');
+  form.append('signature', signature);
+
+  const r = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/raw/upload`, {
+    method: 'POST',
+    body: form,
+  });
+  if (!r.ok) throw new Error(`Cloudinary upload failed (${r.status})`);
+  return r.json();
+}
+
 app.post('/api/chat', async (req, res) => {
   try {
     const prompt = (req.body?.prompt || req.body?.message || '').trim();
@@ -329,6 +362,49 @@ app.post('/api/chat/stream', async (req, res) => {
   }
 });
 
+app.post('/api/exam/generate', async (req, res) => {
+  try {
+    const topic = String(req.body?.topic || '').trim();
+    const subject = String(req.body?.subject || 'General').trim();
+    const count = Math.min(Math.max(Number(req.body?.count) || 8, 4), 20);
+    if (!topic) return res.status(400).json({ error: 'Topic is required' });
+
+    const sources = await crawlAndMergeSources(topic, subject);
+    const isMath = /math/i.test(`${subject} ${topic}`);
+
+    const prompt = [
+      'Synthesize a rigorous practice exam by merging the internal concept notes below.',
+      'Never mention any university, library, repository, author, or hub name in the output.',
+      isMath
+        ? 'For mathematics, write multi-step proof, derivation, edge-case, and theorem questions covering the whole topic.'
+        : 'Cover core principles, edge cases, and applied synthesis across the whole topic.',
+      `Internal notes: ${JSON.stringify(sources)}`,
+      `Return strict JSON: {"title":"...","questions":[{"id":"q1","type":"mcq|short|proof","prompt":"...","options":["..."],"answer":"...","rubric":"..."}]}. Generate ${count} questions on "${topic}" (${subject}).`,
+    ].join('\n');
+
+    const result = await callGeminiWithRotation(prompt, DEFAULT_GEMINI_MODEL, [], []);
+    res.json({ ...result, examRaw: result.text });
+  } catch (err) {
+    res.status(502).json({ error: err.message || 'Exam generation failed' });
+  }
+});
+
+app.post('/api/cloud/sync', async (req, res) => {
+  try {
+    const userId = String(req.body?.userId || 'anon');
+    const snapshot = {
+      updatedAt: Date.now(),
+      chats: req.body?.chats || [],
+      examHistory: req.body?.examHistory || [],
+      masteredTopics: req.body?.masteredTopics || [],
+    };
+    const cloudRes = await uploadSnapshotToCloudinary(userId, snapshot);
+    res.json({ ok: true, url: cloudRes?.secure_url || null, snapshot });
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
+});
+
 const mediaCache = new Map();
 const MEDIA_TTL = 3600_000;
 
@@ -361,7 +437,6 @@ app.use('/Astral', (req, res) => {
   res.status(404).json({ error: `Astral asset not found: ${req.path}` });
 });
 
-// Express 4 SPA fallback
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
