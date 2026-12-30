@@ -258,6 +258,7 @@ const ts=e=>{if(window.MathJax?.typesetPromise)MathJax.typesetPromise([e]).catch
 const net=e=>!navigator.onLine||/failed to fetch|networkerror|load failed/i.test(String(e?.message||e||''));
 const sB=o=>{busy=o;const b=$('sb');b.classList.toggle('stop',!!o);b.innerHTML=o?'<svg class="ic" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>':'<svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>'};
 const stopOrGo=()=>{if(busy){ab?.abort();return}go()};
+
 async function uploadToCloudinary(file){
   const fd=new FormData();
   fd.append('file',file);
@@ -267,6 +268,7 @@ async function uploadToCloudinary(file){
   if(!r.ok)throw new Error('Cloudinary upload failed');
   return r.json();
 }
+
 async function pf(ls){
   for(const f of ls||[]){
     let url='';
@@ -285,6 +287,7 @@ async function pf(ls){
   }
   rt();
 }
+
 async function ask(payload,sig){
   const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:sig});
   if(!r.ok)throw new Error(await r.text());
@@ -338,7 +341,6 @@ async function go(ov){
     a.innerHTML=`<button class="ab" onclick="navigator.clipboard?.writeText(A['${id}']).then(()=>tt('Copied'))"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="ab" onclick="go(Q['${id}'])"><svg class="ic" viewBox="0 0 24 24"><path d="M23 4v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg></button><button class="ab" onclick="navigator.share?navigator.share({text:A['${id}']}):navigator.clipboard?.writeText(A['${id}']).then(()=>tt('Copied'))"><svg class="ic" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>`;
     c.m.push({r:'a',x:(res.text||'').slice(0,4000)});
     wr(LK,cs);
-    /* Mirror to Firebase */
     try{
       const f=window.ForgeFirebase;
       if(f?.uid) set(f.ref(f.db,'users/'+f.uid+'/lastChat'),{title:c.t,at:f.serverTimestamp(),preview:(res.text||'').slice(0,500)});
@@ -362,7 +364,7 @@ document.addEventListener('touchmove',e=>{if(Math.hypot(e.touches[0].clientX-sx,
 document.addEventListener('touchend',()=>{clearTimeout(pt);clearTimeout(ct)},{passive:1});
 document.addEventListener('contextmenu',e=>{const b=e.target.closest?.('.ub'),cr=e.target.closest?.('.crow');if(b){e.preventDefault();sp(b)}else if(cr){e.preventDefault();openDel(cr.dataset.cid)}});
 document.addEventListener('click',e=>{const cr=e.target.closest?.('.crow');if(cr&&!longFired)oc(cr.dataset.cid);longFired=0;if(!e.target.closest?.('#mn')&&!e.target.closest?.('#mp')){$('mn').classList.add('hidden');$('mp')?.classList.remove('open')}if(!e.target.closest?.('#gm'))$('gm').classList.add('hidden');if(pop&&!e.target.closest?.('.pop'))dp()});
-(function(){const s='I am Forge AI built by Novin',el=$('twt');let i=0,d=0;const tk=()=>{if(!el)return;el.textContent=s.slice(0,i);if(!d&&i<s.length){i++;setTimeout(tk,75)}else if(!d){d=1;setTimeout(tk,1800)}else if(i>0){i--;setTimeout(tk,38)}else{d=0;setTimeout(tk,500)}};tk()})();
+(function(){const s='I am Forge AI developed by Astral Technologies',el=$('twt');let i=0,d=0;const tk=()=>{if(!el)return;el.textContent=s.slice(0,i);if(!d&&i<s.length){i++;setTimeout(tk,75)}else if(!d){d=1;setTimeout(tk,1800)}else if(i>0){i--;setTimeout(tk,38)}else{d=0;setTimeout(tk,500)}};tk()})();
 $('ml').textContent=md;['Auto','Fast','Standard','Enhanced'].forEach(x=>$('c'+x[0]).classList.toggle('hidden',md!==x));
 let _cs=null,_cf='environment';
 async function openCam(){if(!navigator.mediaDevices?.getUserMedia){$('cp').click();return}try{if(_cs)_cs.getTracks().forEach(t=>t.stop());_cs=await navigator.mediaDevices.getUserMedia({video:{facingMode:_cf},audio:false});$('camVid').srcObject=_cs;$('camOv').classList.remove('hidden')}catch{$('cp').click()}}
