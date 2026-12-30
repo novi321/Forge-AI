@@ -31,8 +31,10 @@ const state = {
   lobbies: {},
   rtdbReady: false,
   activeLobby: null,
+  activeExam: null,
   tutorHistory: [],
   unsubscribeLobbies: null,
+  eventsBound: false,
 };
 
 function $(id) {
@@ -70,7 +72,9 @@ export function runExamCountdown(label, onTick) {
 }
 
 export function bindExamFoolscap(composerEl, toggleBtnEl) {
-  if (!composerEl) return;
+  if (!composerEl || composerEl.dataset.foolscapBound === '1') return;
+  composerEl.dataset.foolscapBound = '1';
+
   const enterFoolscap = () => composerEl.classList.add('foolscap-active');
   const toggleFullscreen = () => {
     if (document.fullscreenElement) {
@@ -85,6 +89,7 @@ export function bindExamFoolscap(composerEl, toggleBtnEl) {
       composerEl.classList.remove('foolscap-active');
     }
   };
+
   composerEl.addEventListener('focusin', enterFoolscap);
   toggleBtnEl?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -92,12 +97,26 @@ export function bindExamFoolscap(composerEl, toggleBtnEl) {
   });
 }
 
-async function waitForSync(timeoutMs = 3000) {
+async function waitForSync(timeoutMs = 3500) {
   const start = Date.now();
   while (!window.ForgeSync && Date.now() - start < timeoutMs) {
     await new Promise((r) => setTimeout(r, 100));
   }
   return window.ForgeSync || null;
+}
+
+function switchHubTab(tabName) {
+  const hub = $('examHub');
+  if (!hub || !tabName) return;
+  hub.querySelectorAll('[data-ex-tab], [data-tab]').forEach((btn) => {
+    const t = btn.dataset.exTab || btn.dataset.tab;
+    btn.classList.toggle('active', t === tabName);
+    btn.classList.toggle('on', t === tabName);
+  });
+  hub.querySelectorAll('[data-ex-panel], .ex-panel').forEach((panel) => {
+    const p = panel.dataset.exPanel || panel.id?.replace(/^ex-panel-/, '');
+    if (p) panel.hidden = p !== tabName;
+  });
 }
 
 function renderLobbies() {
@@ -207,6 +226,100 @@ async function joinExamLobby(overrideCode = '') {
   }
 }
 
+function parseExamJson(rawText) {
+  const cleaned = String(rawText || '').replace(/```json|```/gi, '').trim();
+  const match = cleaned.match(/\{[\s\S]*\}/);
+  if (!match) return null;
+  try {
+    return JSON.parse(match[0]);
+  } catch {
+    return null;
+  }
+}
+
+function renderExamQuestions(exam) {
+  const mount = $('ex-examQuestions');
+  if (!mount) return;
+  const qs = Array.isArray(exam?.questions) ? exam.questions : [];
+  if (!qs.length) {
+    mount.innerHTML = `<pre class="ex-raw">${String(exam?.raw || '')}</pre>`;
+    return;
+  }
+  mount.innerHTML = qs.map((q, idx) => `
+    <div class="ex-q-card" data-qid="${String(q.id || `q${idx + 1}`)}">
+      <div class="ex-q-title">Q${idx + 1} (${String(q.type || 'short').toUpperCase()})</div>
+      <div class="ex-q-prompt">${String(q.prompt || '')}</div>
+      <textarea class="ex-answer-input" data-ans="${idx}" rows="3" placeholder="Write your derivation or answer..."></textarea>
+    </div>
+  `).join('');
+}
+
+async function startTopicExam(topic, subject = 'General') {
+  const timerEl = $('ex-countdown');
+  switchHubTab('hall');
+  showNotice(`Generating ${topic} exam...`);
+
+  const fetchPromise = fetch('/api/exam/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ topic, subject, count: 8 }),
+  }).then(async (r) => {
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d?.error || `HTTP ${r.status}`);
+    return d;
+  });
+
+  await runExamCountdown('Generating exam', (left, label) => {
+    if (timerEl) timerEl.textContent = `${label}: ${left}s`;
+  });
+
+  try {
+    const data = await fetchPromise;
+    const parsed = parseExamJson(data?.examRaw || data?.text || '') || {
+      title: `${topic} Exam`,
+      questions: [],
+      raw: data?.text || '',
+    };
+    state.activeExam = { topic, subject, ...parsed, startedAt: Date.now() };
+    if ($('ex-examTitle')) $('ex-examTitle').textContent = parsed.title || `${topic} Exam`;
+    renderExamQuestions(state.activeExam);
+  } catch (err) {
+    showNotice(err?.message || 'Exam generation failed');
+  }
+}
+
+async function submitExam() {
+  if (!state.activeExam) return;
+  const timerEl = $('ex-countdown');
+  const answers = [...document.querySelectorAll('[data-ans]')].map((el) => el.value || '');
+
+  await runExamCountdown('Reviewing submission', (left, label) => {
+    if (timerEl) timerEl.textContent = `${label}: ${left}s`;
+  });
+
+  const record = {
+    id: `ex_${Date.now().toString(36)}`,
+    topic: state.activeExam.topic,
+    subject: state.activeExam.subject,
+    title: state.activeExam.title,
+    answers,
+    submittedAt: Date.now(),
+  };
+  state.history.unshift(record);
+  writeJson(HISTORY_KEY, state.history.slice(0, 50));
+
+  window.ForgeSync?.saveAll?.({
+    chats: readJson('fm_c', []),
+    examHistory: state.history,
+    masteredTopics: state.mastered,
+  }).catch(() => {});
+
+  if ($('ex-reviewBox')) {
+    $('ex-reviewBox').textContent = `Submitted "${record.title}" (${answers.length} responses saved).`;
+  }
+  showNotice('Exam submitted and backed up');
+}
+
 async function sendTutorMessage() {
   const input = $('ex-tutorInput');
   const log = $('ex-tutorLog');
@@ -247,26 +360,74 @@ async function sendTutorMessage() {
 }
 
 function bindEvents() {
-  $('ex-publishBtn')?.addEventListener('click', publishExamLobby);
-  $('ex-joinBtn')?.addEventListener('click', () => joinExamLobby());
-  $('ex-lobbyList')?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-join-code]');
-    if (btn) joinExamLobby(btn.dataset.joinCode);
-  });
-  $('ex-tutorSend')?.addEventListener('click', sendTutorMessage);
-  $('ex-tutorInput')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      sendTutorMessage();
-    }
-  });
+  const hub = $('examHub');
+  if (!hub) return;
+
+  if (!state.eventsBound) {
+    state.eventsBound = true;
+
+    hub.addEventListener('click', (e) => {
+      const target = e.target.closest('button, [data-join-code], [data-topic-action], [data-ex-tab], [data-tab], [data-action]');
+      if (!target || !hub.contains(target)) return;
+
+      const tab = target.dataset.exTab || target.dataset.tab;
+      if (tab) {
+        switchHubTab(tab);
+        return;
+      }
+
+      if (target.dataset.joinCode) {
+        joinExamLobby(target.dataset.joinCode);
+        return;
+      }
+
+      const topic = target.dataset.topic || target.closest('[data-topic]')?.dataset.topic || '';
+      const subject = target.dataset.subject || target.closest('[data-subject]')?.dataset.subject || 'General';
+      const topicAction = target.dataset.topicAction;
+      if (topicAction === 'start-exam') {
+        startTopicExam(topic, subject);
+        return;
+      }
+      if (topicAction === 'study') {
+        switchHubTab('tutor');
+        const input = $('ex-tutorInput');
+        if (input) {
+          input.value = `Teach me ${topic} (${subject}) from fundamentals to exam-level proofs.`;
+          sendTutorMessage();
+        }
+        return;
+      }
+      if (topicAction === 'mastered') {
+        ForgeExam.markMastered(topic);
+        return;
+      }
+
+      const action = target.dataset.action || target.id;
+      if (action === 'ex-publishBtn' || action === 'publish') publishExamLobby();
+      else if (action === 'ex-joinBtn' || action === 'join') joinExamLobby();
+      else if (action === 'ex-tutorSend' || action === 'tutor-send') sendTutorMessage();
+      else if (action === 'ex-submitExam' || action === 'submit-exam') submitExam();
+      else if (action === 'ex-closeBtn' || action === 'close') ForgeExam.close();
+    });
+
+    hub.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && e.target?.id === 'ex-tutorInput') {
+        e.preventDefault();
+        sendTutorMessage();
+      }
+    });
+  }
+
   bindExamFoolscap($('ex-composer'), $('ex-fullscreenBtn'));
 }
 
 const ForgeExam = {
   open() {
     const hub = $('examHub');
-    if (hub) hub.hidden = false;
+    if (hub) {
+      hub.hidden = false;
+      hub.style.pointerEvents = 'auto';
+    }
     bindEvents();
     initLobbySync();
   },
@@ -278,6 +439,8 @@ const ForgeExam = {
     const screen = $('ex-tutorScreen');
     if (screen) screen.hidden = true;
   },
+  startExam: startTopicExam,
+  submitExam,
   markMastered(topic) {
     if (!topic) return;
     if (!state.mastered.includes(topic)) {
