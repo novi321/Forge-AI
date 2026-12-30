@@ -10,7 +10,6 @@ const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '10mb' }));
 
-// Rate limit
 app.use('/api/', rateLimit({
   windowMs: 60_000,
   max: 30,
@@ -19,32 +18,29 @@ app.use('/api/', rateLimit({
   message: { error: 'Too many requests, slow down.' }
 }));
 
-// Health checks
 app.get(['/health', '/healthz'], (req, res) => res.status(200).send('ok'));
 
-// Static files (public/)
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Gemini key pool (round-robin)
 let geminiIndex = 0;
 
 function parseGeminiKeys() {
   return (process.env.GEMINI_KEYS || '')
     .split(',')
-    .map(k => k.trim().replace(/^["']|["']$/g, '')) // strip accidental quotes
-    .filter(k => k.length >= 20);                    // accepts dots, dashes, underscores
+    .map(k => k.trim().replace(/^["']|["']$/g, ''))
+    .filter(k => k.length >= 20);
 }
 
 const ALLOWED_MODELS = new Set([
-  'gemini-2.0-flash-lite',
-  'gemini-2.0-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.0-flash',
   'gemini-2.5-flash',
-  'gemini-2.5-pro',
 ]);
 
 function pickModel(requested) {
   const r = (requested || '').trim();
-  return ALLOWED_MODELS.has(r) ? r : 'gemini-2.0-flash-lite';
+  return ALLOWED_MODELS.has(r) ? r : 'gemini-3.5-flash-lite';
 }
 
 function buildGeminiContents(prompt, history = [], images = []) {
@@ -228,7 +224,6 @@ async function callGroq(prompt, history = [], images = [], onDelta = null) {
   return { provider: 'groq', text: full };
 }
 
-// /api/chat
 app.post('/api/chat', async (req, res) => {
   try {
     const prompt = (req.body?.prompt || req.body?.message || '').trim();
@@ -260,7 +255,6 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
-// /api/chat/stream
 app.post('/api/chat/stream', async (req, res) => {
   const prompt = (req.body?.prompt || req.body?.message || '').trim();
   if (!prompt) return res.status(400).json({ error: 'Prompt is required' });
@@ -317,7 +311,6 @@ app.post('/api/chat/stream', async (req, res) => {
   }
 });
 
-// /api/media (Pixabay)
 const mediaCache = new Map();
 const MEDIA_TTL = 3600_000;
 
@@ -342,22 +335,18 @@ app.get('/api/media', async (req, res) => {
   }
 });
 
-// API 404 JSON guard
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `No API route: ${req.method} ${req.originalUrl}` });
 });
 
-// Astral 404 JSON guard
 app.use('/Astral', (req, res) => {
   res.status(404).json({ error: `Astral asset not found: ${req.path}` });
 });
 
-// SPA fallback
 app.get('/{*splat}', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// Body too large
 app.use((err, req, res, next) => {
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Body too large (max 10MB)' });
   next(err);
