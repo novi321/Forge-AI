@@ -8,6 +8,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '10mb' }));
 
 app.use('/api/', rateLimit({
@@ -31,16 +32,17 @@ function parseGeminiKeys() {
     .filter(k => k.length >= 20);
 }
 
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
 const ALLOWED_MODELS = new Set([
   'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
   'gemini-3.0-flash',
   'gemini-2.5-flash',
 ]);
 
 function pickModel(requested) {
   const r = (requested || '').trim();
-  return ALLOWED_MODELS.has(r) ? r : 'gemini-3.5-flash-lite';
+  return ALLOWED_MODELS.has(r) ? r : DEFAULT_GEMINI_MODEL;
 }
 
 function buildGeminiContents(prompt, history = [], images = []) {
@@ -61,46 +63,55 @@ function buildGeminiContents(prompt, history = [], images = []) {
   return contents;
 }
 
+const RETRYABLE_STATUSES = new Set([401, 403, 404, 408, 429, 500, 502, 503, 504]);
+
 async function callGeminiWithRotation(prompt, model, history, images) {
   const keys = parseGeminiKeys();
   if (!keys.length) throw new Error('No GEMINI_KEYS configured');
+
+  const modelsToTry = model === DEFAULT_GEMINI_MODEL
+    ? [DEFAULT_GEMINI_MODEL]
+    : [model, DEFAULT_GEMINI_MODEL];
 
   const n = keys.length;
   const contents = buildGeminiContents(prompt, history, images);
   let lastError = null;
 
-  for (let attempt = 0; attempt < n; attempt++) {
-    const i = (geminiIndex + attempt) % n;
-    const key = keys[i];
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  for (const activeModel of modelsToTry) {
+    for (let attempt = 0; attempt < n; attempt++) {
+      const i = (geminiIndex + attempt) % n;
+      const key = keys[i];
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent`;
 
-    let res;
-    try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ contents }),
-        signal: AbortSignal.timeout(25000),
-      });
-    } catch (netErr) {
-      lastError = new Error(`Gemini key #${i + 1} network error: ${netErr.message}`);
-      continue;
+      let res;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({ contents }),
+          signal: AbortSignal.timeout(25000),
+        });
+      } catch (netErr) {
+        lastError = new Error(`Gemini (${activeModel}) key #${i + 1} network error: ${netErr.message}`);
+        continue;
+      }
+
+      if (res.ok) {
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+        geminiIndex = (i + 1) % n;
+        return { provider: 'gemini', model: activeModel, keyIndex: i, text, reply: text };
+      }
+
+      const errBody = await res.text().catch(() => '');
+      let detail = errBody;
+      try { detail = JSON.parse(errBody)?.error?.message || errBody; } catch {}
+      lastError = new Error(`Gemini (${activeModel}) key #${i + 1} failed (${res.status}): ${detail}`);
+
+      if (res.status === 404) break;
+      if (RETRYABLE_STATUSES.has(res.status)) continue;
+      throw lastError;
     }
-
-    if (res.ok) {
-      const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
-      geminiIndex = (i + 1) % n;
-      return { provider: 'gemini', keyIndex: i, text };
-    }
-
-    const errBody = await res.text().catch(() => '');
-    let detail = errBody;
-    try { detail = JSON.parse(errBody)?.error?.message || errBody; } catch {}
-    lastError = new Error(`Gemini key #${i + 1} failed (${res.status}): ${detail}`);
-
-    if ([401, 403, 408, 429, 500, 502, 503, 504].includes(res.status)) continue;
-    throw lastError;
   }
   throw lastError || new Error('All Gemini keys failed');
 }
@@ -109,60 +120,67 @@ async function streamGeminiWithRotation(prompt, model, history, images, onDelta)
   const keys = parseGeminiKeys();
   if (!keys.length) throw new Error('No GEMINI_KEYS configured');
 
+  const modelsToTry = model === DEFAULT_GEMINI_MODEL
+    ? [DEFAULT_GEMINI_MODEL]
+    : [model, DEFAULT_GEMINI_MODEL];
+
   const n = keys.length;
   const contents = buildGeminiContents(prompt, history, images);
   let lastError = null;
 
-  for (let attempt = 0; attempt < n; attempt++) {
-    const i = (geminiIndex + attempt) % n;
-    const key = keys[i];
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+  for (const activeModel of modelsToTry) {
+    for (let attempt = 0; attempt < n; attempt++) {
+      const i = (geminiIndex + attempt) % n;
+      const key = keys[i];
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:streamGenerateContent?alt=sse`;
 
-    let res;
-    try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ contents }),
-        signal: AbortSignal.timeout(60000),
-      });
-    } catch (netErr) {
-      lastError = new Error(`Gemini key #${i + 1} network error: ${netErr.message}`);
-      continue;
-    }
-
-    if (!res.ok || !res.body) {
-      const errBody = await res.text().catch(() => '');
-      let detail = errBody;
-      try { detail = JSON.parse(errBody)?.error?.message || errBody; } catch {}
-      lastError = new Error(`Gemini key #${i + 1} failed (${res.status}): ${detail}`);
-      if ([401, 403, 408, 429, 500, 502, 503, 504].includes(res.status)) continue;
-      throw lastError;
-    }
-
-    geminiIndex = (i + 1) % n;
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = '';
-    let full = '';
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      const lines = buf.split('\n');
-      buf = lines.pop() || '';
-      for (const l of lines) {
-        if (!l.startsWith('data: ')) continue;
-        const raw = l.slice(6).trim();
-        if (!raw || raw === '[DONE]') continue;
-        let j;
-        try { j = JSON.parse(raw); } catch { continue; }
-        const delta = j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
-        if (delta) { full += delta; onDelta?.(delta); }
+      let res;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({ contents }),
+          signal: AbortSignal.timeout(60000),
+        });
+      } catch (netErr) {
+        lastError = new Error(`Gemini (${activeModel}) key #${i + 1} network error: ${netErr.message}`);
+        continue;
       }
+
+      if (!res.ok || !res.body) {
+        const errBody = await res.text().catch(() => '');
+        let detail = errBody;
+        try { detail = JSON.parse(errBody)?.error?.message || errBody; } catch {}
+        lastError = new Error(`Gemini (${activeModel}) key #${i + 1} failed (${res.status}): ${detail}`);
+        if (res.status === 404) break;
+        if (RETRYABLE_STATUSES.has(res.status)) continue;
+        throw lastError;
+      }
+
+      geminiIndex = (i + 1) % n;
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      let full = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+        for (const l of lines) {
+          if (!l.startsWith('data: ')) continue;
+          const raw = l.slice(6).trim();
+          if (!raw || raw === '[DONE]') continue;
+          let j;
+          try { j = JSON.parse(raw); } catch { continue; }
+          const delta = j?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+          if (delta) { full += delta; onDelta?.(delta); }
+        }
+      }
+      return { provider: 'gemini', model: activeModel, keyIndex: i, text: full, reply: full };
     }
-    return { provider: 'gemini', keyIndex: i, text: full };
   }
   throw lastError || new Error('All Gemini keys failed');
 }
@@ -197,7 +215,7 @@ async function callGroq(prompt, history = [], images = [], onDelta = null) {
   if (!stream) {
     const data = await res.json();
     const text = data?.choices?.[0]?.message?.content || '';
-    return { provider: 'groq', text };
+    return { provider: 'groq', text, reply: text };
   }
 
   if (!res.body) throw new Error('Groq returned empty body');
@@ -221,7 +239,7 @@ async function callGroq(prompt, history = [], images = [], onDelta = null) {
       if (delta) { full += delta; onDelta?.(delta); }
     }
   }
-  return { provider: 'groq', text: full };
+  return { provider: 'groq', text: full, reply: full };
 }
 
 app.post('/api/chat', async (req, res) => {
@@ -343,7 +361,8 @@ app.use('/Astral', (req, res) => {
   res.status(404).json({ error: `Astral asset not found: ${req.path}` });
 });
 
-app.get('/{*splat}', (req, res) => {
+// Express 4 SPA fallback
+app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
