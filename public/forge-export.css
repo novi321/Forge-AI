@@ -1,0 +1,153 @@
+.cb-card {
+  margin: 10px 0;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 12px;
+  background: #14161a;
+  overflow: hidden;
+}
+
+.cb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #1b1e24;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.cb-tabs {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.cb-tab {
+  border: 0;
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cb-tab.active {
+  background: #2b303a;
+  color: #f8fafc;
+}
+
+.cb-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cb-icon-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cb-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.cb-pane {
+  max-height: 240px;
+  overflow: auto;
+}
+
+.cb-pane.expanded {
+  max-height: 70vh;
+}
+
+.cb-pane pre {
+  margin: 0;
+  padding: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #e2e8f0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.cb-preview-frame {
+  width: 100%;
+  height: 220px;
+  border: 0;
+  background: #0f172a;
+  display: block;
+}
+
+.pop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.export-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.export-menu {
+  position: absolute;
+  left: 0;
+  bottom: 36px;
+  min-width: 170px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #181b20;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.export-menu.hidden {
+  display: none;
+}
+
+.export-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #f1f5f9;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.export-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.media-grid img {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 10px;
+}
