@@ -1,93 +1,94 @@
-<div id="examHub" data-exam-theme="parchment" hidden>
-  <!-- Top Header -->
-  <header class="ex-hdr">
-    <div class="row" style="gap:10px;min-width:0">
-      <div class="ex-av" id="ex-hAv">ST</div>
-      <div style="min-width:0">
-        <div class="ex-uni" id="ex-hUni">University of Astral</div>
-        <div class="xs mut" id="ex-hPctWrap">Mastery: <span id="ex-hPct">0%</span></div>
+<div id="examHub" data-exam-theme="editorial" hidden>
+  <!-- Top Bar -->
+  <header class="ex-topbar">
+    <div class="ex-brand">
+      <div class="ex-brand-mark">FE</div>
+      <div>
+        <div class="ex-brand-title" id="ex-hUni">University of Astral</div>
+        <div class="ex-brand-sub">Forge Exam Hub · <span id="ex-hPct">0%</span> Mastery</div>
       </div>
     </div>
-    <div class="row" style="gap:6px">
-      <button type="button" class="btn bs" onclick="ForgeExam.toggleTheme()" title="Toggle Theme">Theme</button>
-      <button type="button" class="btn bs" onclick="ForgeExam.openAuth('login')">Account</button>
-      <button type="button" class="btn bs" onclick="ForgeExam.close()">Close</button>
+    <div class="ex-top-actions">
+      <button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.toggleTheme()">Theme</button>
+      <button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.openAuth('login')">Account</button>
+      <button type="button" class="ex-btn ex-btn-solid" onclick="ForgeExam.close()">Exit</button>
     </div>
   </header>
 
-  <div class="ex-prog"><div class="ex-prog-bar" id="ex-hBar"></div></div>
+  <div class="ex-mastery-track"><div class="ex-mastery-fill" id="ex-hBar"></div></div>
 
-  <!-- Main Content -->
-  <main class="ex-main">
-    <!-- 1. HOME TAB -->
-    <section id="ex-v-home" class="ex-view">
-      <div class="card">
-        <div class="ey">WELCOME BACK</div>
-        <h2 style="margin:2px 0" id="ex-homeHi">Student</h2>
-        <div class="xs mut" id="ex-homeMeta">Set profile in Tools</div>
+  <!-- Navigation Tabs -->
+  <nav class="ex-tabs" id="ex-bnav" aria-label="Exam Hub Sections">
+    <button type="button" data-t="home" class="on" onclick="ForgeExam.tab('home')">Home</button>
+    <button type="button" data-t="hall" onclick="ForgeExam.tab('hall')">Exam Hall</button>
+    <button type="button" data-t="tutor" onclick="ForgeExam.tab('tutor')">Forge Tutor</button>
+    <button type="button" data-t="mainhall" onclick="ForgeExam.tab('mainhall')">Main Hall</button>
+    <button type="button" data-t="packs" onclick="ForgeExam.tab('packs')">Study Packs</button>
+  </nav>
+
+  <!-- Main Workspace -->
+  <main class="ex-stage">
+    <!-- HOME TAB (Strictly Identity + KPIs + Quick Actions) -->
+    <section id="ex-v-home" class="ex-panel">
+      <div class="ex-hero-card">
+        <div class="ex-student-photo-wrap" id="ex-hAv">ST</div>
+        <div class="ex-student-meta">
+          <div class="ex-kicker">CANDIDATE DOSSIER</div>
+          <h2 id="ex-homeHi">Student</h2>
+          <div class="ex-reg-line">Reg No: <strong id="ex-homeReg">Unassigned</strong> · <span id="ex-homeMeta">Phone ID pending</span></div>
+          <div class="ex-hero-actions">
+            <button type="button" class="ex-btn ex-btn-accent" onclick="ForgeExam.tab('hall');ForgeExam.hv('new')">Start New Exam</button>
+            <button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.openAuth('signup')">Edit Identity</button>
+            <button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.exportBackup()">Backup</button>
+          </div>
+        </div>
       </div>
 
-      <div class="g2">
-        <div class="card">
-          <div class="ey">EXAMS TAKEN</div>
-          <div class="ex-kpi" id="ex-kCnt">0</div>
-        </div>
-        <div class="card">
-          <div class="ey">AVERAGE SCORE</div>
-          <div class="ex-kpi" id="ex-kAvg">—</div>
-        </div>
-        <div class="card">
-          <div class="ey">ACTIVE LOBBIES</div>
-          <div class="ex-kpi" id="ex-kMu">0</div>
-        </div>
-        <div class="card">
-          <div class="ey">LAST TOPIC</div>
-          <div class="ex-kpi-sm" id="ex-kRet">—</div>
-        </div>
+      <div class="ex-kpi-grid">
+        <article class="ex-kpi-card">
+          <span class="ex-kicker">EXAMS TAKEN</span>
+          <strong id="ex-kCnt">0</strong>
+          <small id="ex-kRet">No exams yet</small>
+        </article>
+        <article class="ex-kpi-card">
+          <span class="ex-kicker">AVERAGE SCORE</span>
+          <strong id="ex-kAvg">—</strong>
+          <small>All graded papers</small>
+        </article>
+        <article class="ex-kpi-card">
+          <span class="ex-kicker">ACTIVE LOBBIES</span>
+          <strong id="ex-kMu">0</strong>
+          <small>Scheduled rooms</small>
+        </article>
+        <article class="ex-kpi-card">
+          <span class="ex-kicker">ACTIVE USERS</span>
+          <strong id="ex-kUsers">0</strong>
+          <small>Across lobbies</small>
+        </article>
       </div>
-
-      <!-- Drag & Drop Exam Materials (Inside Forge Exam Only) -->
-      <div class="card" id="ex-dropCard">
-        <div class="ey">EXAM MATERIALS</div>
-        <div id="ex-dropZone" class="ex-dropzone" tabindex="0" role="button" aria-label="Drop exam files or videos">
-          <div class="ex-dz-title">Drag and drop files or videos here</div>
-          <div class="xs mut">Supports PDF, DOC/DOCX, notes, and videos</div>
-          <input id="ex-fileInput" type="file" accept=".pdf,.doc,.docx,.txt,.md,video/*,image/*" multiple hidden>
-        </div>
-        <div id="ex-ringSlot" class="ex-ring-slot" hidden></div>
-        <div id="ex-fileList" class="ex-file-list"></div>
-      </div>
-
-      <!-- Quick Flashcard -->
-      <div class="card" onclick="ForgeExam.flipHomeFc()" style="cursor:pointer">
-        <div class="btw">
-          <span class="ey">QUICK FLASHCARD</span>
-          <span class="xs mut">Tap to flip</span>
-        </div>
-        <div id="ex-homeFc" style="margin-top:8px;font-weight:600">Eigenvalue equation</div>
-      </div>
-
-      <button type="button" class="btn pri full" onclick="ForgeExam.openTutor()">Open Mr. Forge Tutor</button>
     </section>
 
-    <!-- 2. HALL TAB -->
-    <section id="ex-v-hall" class="ex-view" hidden>
-      <div class="ex-seg">
+    <!-- EXAM HALL TAB (New Exam, Exam Paper, Results + Materials Drawer) -->
+    <section id="ex-v-hall" class="ex-panel" hidden>
+      <div class="ex-subnav">
         <button type="button" id="ex-hs-new" class="on" onclick="ForgeExam.hv('new')">New Exam</button>
         <button type="button" id="ex-hs-paper" onclick="ForgeExam.hv('paper')">Exam Paper</button>
         <button type="button" id="ex-hs-res" onclick="ForgeExam.hv('res')">Results</button>
+        <button type="button" id="ex-hs-files" onclick="ForgeExam.hv('files')">Materials</button>
       </div>
 
-      <div id="ex-hp-new">
-        <div class="card" style="display:flex;flex-direction:column;gap:10px">
-          <div class="ey">EXAM GENERATOR</div>
-          <input id="ex-exTopic" type="text" placeholder="Enter topic (e.g., Linear Algebra 1)">
-          <div class="g2">
+      <div id="ex-hp-new" class="ex-card">
+        <div class="ex-kicker">WRITTEN EXAMINATION BUILDER</div>
+        <h3>Configure Exam Paper</h3>
+        <div class="ex-form-grid">
+          <input id="ex-exTopic" type="text" placeholder="Topic (e.g., Linear Algebra 1, Real Analysis)">
+          <div class="ex-row-2">
             <select id="ex-exYear">
               <option value="1">Year 1</option>
               <option value="2">Year 2</option>
               <option value="3">Year 3</option>
               <option value="4">Year 4</option>
+              <option value="5">Year 5</option>
             </select>
             <select id="ex-exSem">
               <option value="1">Semester 1</option>
@@ -95,198 +96,183 @@
               <option value="3">Semester 3</option>
             </select>
           </div>
-          <button type="button" class="btn pri full" onclick="ForgeExam.launchExam()">Generate Written Exam</button>
+          <div class="ex-row-2">
+            <select id="ex-exCount">
+              <option value="4">4 Written Questions</option>
+              <option value="6" selected>6 Written Questions</option>
+              <option value="8">8 Written Questions</option>
+            </select>
+            <input id="ex-exSubject" type="text" placeholder="Faculty / Course Code">
+          </div>
+          <button type="button" class="ex-btn ex-btn-accent ex-full" onclick="ForgeExam.launchExam()">Generate Written Exam</button>
         </div>
       </div>
 
-      <div id="ex-hp-paper" hidden>
-        <div class="card xs mut">Generate an exam to begin.</div>
+      <div id="ex-hp-paper" class="ex-card" hidden>
+        <div class="ex-muted">Generate an exam in New Exam or launch one from Main Hall.</div>
       </div>
 
-      <div id="ex-hp-res" hidden>
-        <div class="card xs mut">No exam results yet.</div>
+      <div id="ex-hp-res" class="ex-stack" hidden></div>
+
+      <div id="ex-hp-files" class="ex-card" hidden>
+        <div class="ex-kicker">EXAM SOURCE FILES</div>
+        <div id="ex-dropZone" class="ex-dropzone" tabindex="0" role="button" aria-label="Drop exam files or videos">
+          <strong>Drag and drop documents, notes, or videos here</strong>
+          <span>Click to browse PDF, DOC/DOCX, TXT, MD, or video files</span>
+          <input id="ex-fileInput" type="file" accept=".pdf,.doc,.docx,.txt,.md,video/*,image/*" multiple hidden>
+        </div>
+        <div id="ex-ringSlot" class="ex-ring-slot" hidden></div>
+        <div id="ex-fileList" class="ex-file-list"></div>
       </div>
     </section>
 
-    <!-- 3. MULTI-USER TAB -->
-    <section id="ex-v-multi" class="ex-view" hidden>
-      <div class="ex-seg">
-        <button type="button" id="ex-ms-pub" class="on" onclick="ForgeExam.mv('pub')">Host / Join</button>
-        <button type="button" id="ex-ms-lob" onclick="ForgeExam.mv('lob')">Active Lobbies</button>
+    <!-- FORGE TUTOR TAB (Mr. Forge Chatting with Full Memory) -->
+    <section id="ex-v-tutor" class="ex-panel ex-tutor-panel" hidden>
+      <div class="ex-tutor-bar">
+        <div>
+          <div class="ex-kicker">FULL CONVERSATION MEMORY</div>
+          <strong>Mr. Forge Tutor</strong>
+        </div>
+        <div class="ex-row-gap">
+          <button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.expTutor()">Export</button>
+          <button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.clrTutor()">Clear Chat</button>
+        </div>
       </div>
 
-      <div id="ex-mp-pub" style="display:flex;flex-direction:column;gap:10px">
-        <div class="card" style="display:flex;flex-direction:column;gap:8px">
-          <div class="ey">HOST SCHEDULED EXAM</div>
+      <div class="ex-tutor-feed" id="ex-tutorBody">
+        <div id="ex-tWrap" class="ex-tutor-wrap"></div>
+      </div>
+
+      <div class="ex-tutor-composer">
+        <label class="ex-cam-btn" title="Attach photo">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+          <input type="file" accept="image/*" capture="environment" hidden onchange="ForgeExam.snapTutorPhoto(this)">
+        </label>
+        <textarea id="ex-tIn" rows="1" placeholder="Ask Mr. Forge a specific question..."></textarea>
+        <button type="button" class="ex-btn ex-btn-accent" onclick="ForgeExam.sendTutor()">Send</button>
+      </div>
+    </section>
+
+    <!-- MAIN HALL TAB (Multi-User Exams + Live Roster + Leaderboard) -->
+    <section id="ex-v-mainhall" class="ex-panel" hidden>
+      <div class="ex-subnav">
+        <button type="button" id="ex-ms-pub" class="on" onclick="ForgeExam.mv('pub')">Host &amp; Join</button>
+        <button type="button" id="ex-ms-lob" onclick="ForgeExam.mv('lob')">Active Lobbies</button>
+        <button type="button" id="ex-ms-board" onclick="ForgeExam.mv('board')">Leaderboard</button>
+      </div>
+
+      <div id="ex-mp-pub" class="ex-row-2-resp">
+        <div class="ex-card ex-form-grid">
+          <div class="ex-kicker">HOST IDENTICAL MULTI-USER EXAM</div>
           <input id="ex-muName" type="text" placeholder="Host name">
           <input id="ex-muTopic" type="text" placeholder="Exam topic">
-          <div class="g2">
+          <div class="ex-row-2">
             <input id="ex-muDate" type="date">
             <input id="ex-muTime" type="time" value="10:00">
           </div>
-          <button type="button" id="ex-muCreate" class="btn pri full" onclick="ForgeExam.createLobby()">Create Lobby</button>
+          <div class="ex-row-2">
+            <select id="ex-muYear">
+              <option value="1">Year 1</option>
+              <option value="2">Year 2</option>
+              <option value="3">Year 3</option>
+              <option value="4">Year 4</option>
+            </select>
+            <select id="ex-muSem">
+              <option value="1">Semester 1</option>
+              <option value="2">Semester 2</option>
+              <option value="3">Semester 3</option>
+            </select>
+          </div>
+          <button type="button" id="ex-muCreate" class="ex-btn ex-btn-accent ex-full" onclick="ForgeExam.createLobby()">Create Lobby</button>
         </div>
 
-        <div class="card" style="display:flex;flex-direction:column;gap:8px">
-          <div class="ey">JOIN BY CODE</div>
+        <div class="ex-card ex-form-grid">
+          <div class="ex-kicker">ENTER SCHEDULED ROOM</div>
           <input id="ex-joinName" type="text" placeholder="Your name">
-          <input id="ex-joinCode" type="text" placeholder="6-character code" maxlength="6" style="text-transform:uppercase">
-          <button type="button" class="btn full" onclick="ForgeExam.joinByCode()">Join Lobby</button>
+          <input id="ex-joinCode" type="text" placeholder="6-character room code" maxlength="6" style="text-transform:uppercase">
+          <button type="button" class="ex-btn ex-btn-solid ex-full" onclick="ForgeExam.joinByCode()">Join Lobby</button>
+          <div id="ex-pubList" class="ex-stack"></div>
         </div>
-
-        <div id="ex-pubList"></div>
       </div>
 
-      <div id="ex-mp-lob" hidden></div>
+      <div id="ex-mp-lob" class="ex-stack" hidden></div>
+      <div id="ex-mp-board" class="ex-stack" hidden></div>
     </section>
 
-    <!-- 4. PACKS TAB -->
-    <section id="ex-v-packs" class="ex-view" hidden>
-      <div class="card" style="display:flex;flex-direction:column;gap:8px">
-        <div class="btw">
-          <span class="ey">STUDY PACKS</span>
-          <span class="bdg sd" id="ex-pkBdg">0 Mastered</span>
+    <!-- STUDY PACKS TAB (Search, AI Suggestions, Flashcards, Pomodoro, GPA, Plan) -->
+    <section id="ex-v-packs" class="ex-panel" hidden>
+      <div class="ex-card ex-form-grid">
+        <div class="ex-btw">
+          <span class="ex-kicker">CURRICULUM &amp; AI SUGGESTIONS</span>
+          <span class="ex-pill" id="ex-pkBdg">0 Mastered</span>
         </div>
-        <input id="ex-pkQ" type="search" placeholder="Search or type any topic...">
-        <div id="ex-pkFlts" class="row" style="gap:6px;flex-wrap:wrap"></div>
-        <div id="ex-pkSug" class="sug-box" hidden></div>
-      </div>
-      <div id="ex-pkList"></div>
-    </section>
-
-    <!-- 5. TOOLS TAB -->
-    <section id="ex-v-tools" class="ex-view" hidden>
-      <div class="ex-seg" id="ex-tSeg">
-        <button type="button" data-tv="fc" class="on" onclick="ForgeExam.tv('fc')">Cards</button>
-        <button type="button" data-tv="gpa" onclick="ForgeExam.tv('gpa')">GPA</button>
-        <button type="button" data-tv="plan" onclick="ForgeExam.tv('plan')">Plan</button>
-        <button type="button" data-tv="prof" onclick="ForgeExam.tv('prof')">Profile</button>
+        <input id="ex-pkQ" type="search" placeholder="Type a topic to get AI study suggestions...">
+        <div id="ex-pkFlts" class="ex-row-gap"></div>
+        <div id="ex-pkSug" class="ex-sug-box" hidden></div>
       </div>
 
-      <!-- Flashcards & Pomodoro -->
-      <div id="ex-tp-fc" style="display:flex;flex-direction:column;gap:10px">
-        <div class="card">
-          <div class="btw"><span class="ey">FLASHCARDS</span><span class="xs mut" id="ex-fcCnt">1 / 3</span></div>
+      <div id="ex-pkList" class="ex-stack"></div>
+
+      <div class="ex-row-2-resp">
+        <div class="ex-card ex-form-grid">
+          <div class="ex-btw"><span class="ex-kicker">FLASHCARDS</span><span class="ex-muted" id="ex-fcCnt">1 / 3</span></div>
           <div id="ex-fcBox" class="ex-fc-box" onclick="ForgeExam.flipFc()">Tap to flip</div>
-          <div class="row" style="gap:6px;margin-top:8px">
-            <button type="button" class="btn bs" onclick="ForgeExam.flipFc()">Flip</button>
-            <button type="button" class="btn bs pri" onclick="ForgeExam.rateFc()">Next</button>
+          <div class="ex-row-gap">
+            <button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.flipFc()">Flip</button>
+            <button type="button" class="ex-btn ex-btn-accent" onclick="ForgeExam.rateFc()">Next Card</button>
           </div>
-          <div class="g2" style="margin-top:8px">
-            <input id="ex-fcQ" type="text" placeholder="Question">
-            <input id="ex-fcA" type="text" placeholder="Answer">
+          <div class="ex-row-2">
+            <input id="ex-fcQ" type="text" placeholder="Front prompt">
+            <input id="ex-fcA" type="text" placeholder="Back answer">
           </div>
-          <button type="button" class="btn full" style="margin-top:6px" onclick="ForgeExam.addFc()">Add Card</button>
+          <button type="button" class="ex-btn ex-btn-ghost ex-full" onclick="ForgeExam.addFc()">Save Flashcard</button>
         </div>
 
-        <div class="card">
-          <div class="btw"><span class="ey">POMODORO</span><span class="xs mut" id="ex-pLbl">25 min</span></div>
+        <div class="ex-card ex-form-grid">
+          <div class="ex-btw"><span class="ex-kicker">FOCUS TIMER</span><span class="ex-muted" id="ex-pLbl">25 min</span></div>
           <div class="ex-pomo" id="ex-pTime">25:00</div>
-          <div class="row" style="gap:6px;flex-wrap:wrap">
-            <button type="button" class="btn bs" onclick="ForgeExam.pSet(15)">15m</button>
-            <button type="button" class="btn bs" onclick="ForgeExam.pSet(25)">25m</button>
-            <button type="button" class="btn bs" onclick="ForgeExam.pSet(50)">50m</button>
-            <button type="button" class="btn bs pri" id="ex-pBtn" onclick="ForgeExam.pToggle()">Start</button>
+          <div class="ex-row-gap">
+            <button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.pSet(15)">15m</button>
+            <button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.pSet(25)">25m</button>
+            <button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.pSet(50)">50m</button>
+            <button type="button" class="ex-btn ex-btn-accent" id="ex-pBtn" onclick="ForgeExam.pToggle()">Start</button>
           </div>
         </div>
       </div>
 
-      <!-- GPA -->
-      <div id="ex-tp-gpa" hidden>
-        <div class="card" style="display:flex;flex-direction:column;gap:8px">
-          <div class="btw"><span class="ey">GPA CALCULATOR</span><strong id="ex-gpaVal">CGPA: —</strong></div>
-          <div class="g3">
-            <input id="ex-gC" type="text" placeholder="Code">
+      <div class="ex-row-2-resp">
+        <div class="ex-card ex-form-grid">
+          <div class="ex-btw"><span class="ex-kicker">GPA TRACKER</span><strong id="ex-gpaVal">CGPA: —</strong></div>
+          <div class="ex-row-3">
+            <input id="ex-gC" type="text" placeholder="Course">
             <input id="ex-gCr" type="number" min="1" value="3" placeholder="Credits">
             <input id="ex-gG" type="number" step="0.1" min="0" max="4" value="4.0" placeholder="Pts">
           </div>
-          <button type="button" class="btn pri full" onclick="ForgeExam.addGpa()">Add Course</button>
+          <button type="button" class="ex-btn ex-btn-accent ex-full" onclick="ForgeExam.addGpa()">Add Course</button>
           <table id="ex-gpaTbl" class="ex-tbl"></table>
         </div>
-      </div>
 
-      <!-- Plan & Bookmarks -->
-      <div id="ex-tp-plan" hidden style="display:flex;flex-direction:column;gap:10px">
-        <div class="card" style="display:flex;flex-direction:column;gap:8px">
-          <div class="ey">STUDY PLAN</div>
-          <div class="g2">
-            <select id="ex-plD">
-              <option>Mon</option><option>Tue</option><option>Wed</option><option>Thu</option><option>Fri</option><option>Sat</option><option>Sun</option>
-            </select>
-            <select id="ex-plP">
-              <option>Normal</option><option>High</option><option>Urgent</option>
-            </select>
+        <div class="ex-card ex-form-grid">
+          <div class="ex-btw"><span class="ex-kicker">REVISION PLAN</span><button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.addBookmark()">+ Note</button></div>
+          <div class="ex-row-2">
+            <select id="ex-plD"><option>Mon</option><option>Tue</option><option>Wed</option><option>Thu</option><option>Fri</option><option>Sat</option><option>Sun</option></select>
+            <select id="ex-plP"><option>Normal</option><option>High</option><option>Urgent</option></select>
           </div>
-          <input id="ex-plT" type="text" placeholder="Task description">
-          <button type="button" class="btn pri full" onclick="ForgeExam.addPlan()">Add Task</button>
+          <input id="ex-plT" type="text" placeholder="Task or proof to revise">
+          <button type="button" class="ex-btn ex-btn-accent ex-full" onclick="ForgeExam.addPlan()">Add Task</button>
           <div id="ex-plList"></div>
-        </div>
-
-        <div class="card">
-          <div class="btw"><span class="ey">SAVED NOTES</span><button type="button" class="btn bs" onclick="ForgeExam.addBookmark()">Add Note</button></div>
-          <div id="ex-bmList" style="margin-top:6px"></div>
-        </div>
-      </div>
-
-      <!-- Profile -->
-      <div id="ex-tp-prof" hidden>
-        <div class="card" style="display:flex;flex-direction:column;gap:8px">
-          <div class="ey">STUDENT PROFILE</div>
-          <input id="ex-pN" type="text" placeholder="Full Name">
-          <div class="g2">
-            <input id="ex-pI" type="text" placeholder="Initials" maxlength="3">
-            <input id="ex-pR" type="text" placeholder="Reg No">
-          </div>
-          <input id="ex-pPr" type="text" placeholder="Program">
-          <input id="ex-pU" type="text" placeholder="University">
-          <button type="button" class="btn pri full" onclick="ForgeExam.saveProf()">Save Profile</button>
-          <div class="g2">
-            <button type="button" class="btn" onclick="ForgeExam.exportBackup()">Export Backup</button>
-            <button type="button" class="btn" onclick="ForgeExam.resetAll()">Reset Data</button>
-          </div>
+          <div id="ex-bmList"></div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Bottom Navigation -->
-  <nav class="ex-bnav" id="ex-bnav">
-    <button type="button" data-t="home" class="on" onclick="ForgeExam.tab('home')">Home</button>
-    <button type="button" data-t="hall" onclick="ForgeExam.tab('hall')">Hall</button>
-    <button type="button" data-t="multi" onclick="ForgeExam.tab('multi')">Multi</button>
-    <button type="button" data-t="packs" onclick="ForgeExam.tab('packs')">Packs</button>
-    <button type="button" data-t="tools" onclick="ForgeExam.tab('tools')">Tools</button>
-  </nav>
-
-  <!-- Mr. Forge Tutor Overlay -->
-  <div id="ex-tutorScreen" class="ex-tutor" hidden>
-    <div class="ex-hdr">
-      <strong>Mr. Forge Tutor</strong>
-      <div class="row" style="gap:6px">
-        <button type="button" class="btn bs" onclick="ForgeExam.expTutor()">Export</button>
-        <button type="button" class="btn bs" onclick="ForgeExam.clrTutor()">Clear</button>
-        <button type="button" class="btn bs" onclick="ForgeExam.closeTutor()">Close</button>
-      </div>
-    </div>
-    <div class="tbody"><div id="ex-tWrap" class="twrap"></div></div>
-    <div class="ex-tcomp">
-      <label class="cam-btn ex-cam-btn" title="Camera">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-          <circle cx="12" cy="13" r="4"/>
-        </svg>
-        <input type="file" accept="image/*" capture="environment" hidden onchange="ForgeExam.snapTutorPhoto(this)">
-      </label>
-      <input id="ex-tIn" type="text" placeholder="Ask Mr. Forge anything...">
-      <button type="button" class="btn pri" onclick="ForgeExam.sendTutor()">Send</button>
-    </div>
-  </div>
-
-  <!-- Auth / Certificate Modal -->
+  <!-- Modal & Toast -->
   <div id="ex-mbg" class="ex-mbg" hidden onclick="if(event.target===this)this.hidden=true">
     <div id="ex-mdl" class="ex-mdl"></div>
   </div>
-
-  <!-- Toast -->
   <div id="ex-toast" class="ex-toast" hidden></div>
 </div>
