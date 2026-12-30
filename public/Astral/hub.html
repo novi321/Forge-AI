@@ -1,279 +1,304 @@
-<div id="examHub" data-exam-theme="parchment" hidden>
-  <!-- Top Header -->
-  <header class="ex-hdr">
-    <div class="ex-brand">
-      <div class="ex-pagoda" id="ex-hPagoda" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2v2"/>
-          <path d="M5 7h14l-2-3H7L5 7Z"/>
-          <path d="M3 11h18l-2.5-4h-13L3 11Z"/>
-          <path d="M6 11v9"/>
-          <path d="M18 11v9"/>
-          <path d="M10 11v9"/>
-          <path d="M14 11v9"/>
-          <path d="M2 20h20"/>
-        </svg>
+<!DOCTYPE html>
+<html lang="en" data-theme="parchment">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Forge Exam Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Serif+4:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="astral.css">
+</head>
+<body>
+
+<div class="auth" id="authScreen">
+  <div class="auth-card">
+    <div style="text-align:center;margin-bottom:16px">
+      <div class="mark" style="margin:0 auto 8px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L4 7v2h16V7l-8-5zM6 9v10M10 9v10M14 9v10M18 9v10M3 19h18v2H3z"/></svg>
       </div>
-      <div class="ex-brand-txt">
-        <div class="ex-uni" id="ex-hUni">Astral Exam Hub</div>
-        <div class="ex-sub" id="ex-hSub">Mastery <span id="ex-hPct">0%</span></div>
-      </div>
+      <h1 style="font-size:20px">FORGE <span style="color:var(--acc)">EXAM</span> Hub</h1>
+      <div class="xs mut">University of Astral</div>
     </div>
-    <div class="ex-top-act">
-      <button type="button" class="ex-chip" id="ex-acctChip" onclick="ForgeExam.openAuth('login')">Account</button>
-      <button type="button" class="ex-icon-btn" onclick="ForgeExam.toggleTheme()" title="Theme" aria-label="Toggle Theme">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="9"/>
-          <path d="M12 3a9 9 0 0 0 0 18V3Z"/>
-        </svg>
-      </button>
-      <button type="button" class="ex-av-btn" id="ex-hAv" onclick="ForgeExam.tab('settings')" title="Settings">ST</button>
-      <button type="button" class="ex-icon-btn" onclick="ForgeExam.close()" title="Close" aria-label="Close Exam Hub">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <path d="M18 6 6 18M6 6l12 12"/>
-        </svg>
-      </button>
+    <div class="seg" style="width:100%;justify-content:center">
+      <button id="as-reg" class="on" onclick="authMode('reg')">Create Account</button>
+      <button id="as-log" onclick="authMode('log')">Log In</button>
     </div>
-  </header>
-
-  <div class="ex-prog"><div class="ex-prog-bar" id="ex-hBar"></div></div>
-
-  <!-- Main Workspace -->
-  <main class="ex-main" id="ex-main">
-    <!-- 1. HOME TAB -->
-    <section id="ex-v-home" class="ex-view">
-      <div class="ex-hero">
-        <div class="ex-hero-top">
-          <div class="ex-hero-photo" id="ex-homePhoto">ST</div>
-          <div class="ex-hero-meta">
-            <div class="ex-hero-tag">CANDIDATE · <span id="ex-homeBadge">SIGNED IN</span></div>
-            <h2 id="ex-homeHi">Student</h2>
-            <div class="ex-hero-uni" id="ex-homeUni">UNIVERSITY OF ASTRAL</div>
-            <div class="ex-hero-reg" id="ex-homeReg">Reg: — · Phone: —</div>
-          </div>
-        </div>
-        <div class="ex-hero-bar">
-          <div class="ex-streak">
-            <span class="ex-ring-mini" id="ex-homePctRing">0%</span>
-            <div><strong>Mastery</strong><small id="ex-homeStreakSub">0 topics</small></div>
-          </div>
-          <button type="button" class="ex-btn ex-btn-gold" onclick="ForgeExam.tab('packs')">Study Packs</button>
-          <button type="button" class="ex-btn ex-btn-rust" onclick="ForgeExam.tab('hall');ForgeExam.hv('new')">Exam Hall</button>
-        </div>
+    <div id="auth-reg">
+      <div class="g2" style="margin-bottom:8px">
+        <input id="aName" placeholder="Full Name">
+        <input id="aReg" placeholder="Reg Number">
       </div>
-
-      <div class="ex-kpi-grid">
-        <button type="button" class="ex-kpi" onclick="ForgeExam.tab('hall');ForgeExam.hv('res')">
-          <span>COMPLETED PAPERS</span>
-          <strong id="ex-kCnt">0</strong>
-          <small id="ex-kRet">View results</small>
-        </button>
-        <div class="ex-kpi">
-          <span>AVERAGE SCORE</span>
-          <strong id="ex-kAvg">—</strong>
-          <small>Graded papers</small>
-        </div>
-        <button type="button" class="ex-kpi" onclick="ForgeExam.tab('mainhall')">
-          <span>ACTIVE LOBBIES</span>
-          <strong id="ex-kMu">0</strong>
-          <small>Main Hall</small>
-        </button>
-        <div class="ex-kpi">
-          <span>CERTIFICATES</span>
-          <strong id="ex-kCert">0</strong>
-          <small id="ex-kUsers">0 active users</small>
-        </div>
-      </div>
-
-      <div class="ex-card">
-        <div class="ex-ey">MATERIALS UPLOAD</div>
-        <div id="ex-dropZone" class="ex-dropzone" tabindex="0" role="button" aria-label="Upload documents or videos">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="17 8 12 3 7 8"/>
-            <line x1="12" y1="3" x2="12" y2="15"/>
-          </svg>
-          <strong>Drop documents or videos</strong>
-          <span>PDF, DOC/DOCX, TXT, MD, MP4, images</span>
-          <input id="ex-fileInput" type="file" accept=".pdf,.doc,.docx,.txt,.md,video/*,image/*" multiple hidden>
-        </div>
-        <div id="ex-ringSlot" class="ex-ring-slot" hidden></div>
-        <div id="ex-fileList" class="ex-file-list"></div>
-      </div>
-    </section>
-
-    <!-- 2. EXAM HALL TAB -->
-    <section id="ex-v-hall" class="ex-view" hidden>
-      <div class="ex-seg">
-        <button type="button" id="ex-hs-new" class="on" onclick="ForgeExam.hv('new')">New Exam</button>
-        <button type="button" id="ex-hs-paper" onclick="ForgeExam.hv('paper')">Exam Paper</button>
-        <button type="button" id="ex-hs-res" onclick="ForgeExam.hv('res')">Results</button>
-        <button type="button" id="ex-hs-scheme" onclick="ForgeExam.hv('scheme')">Marking PDF</button>
-      </div>
-
-      <div id="ex-hp-new" class="ex-card ex-stack">
-        <input id="ex-exTopic" type="text" placeholder="Topic">
-        <div class="ex-g2">
-          <select id="ex-exYear">
-            <option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option>
-          </select>
-          <select id="ex-exSem">
-            <option value="1">Semester 1</option><option value="2">Semester 2</option><option value="3">Semester 3</option>
-          </select>
-        </div>
-        <div class="ex-g2">
-          <select id="ex-exCount">
-            <option value="4">4 Questions</option><option value="6" selected>6 Questions</option><option value="8">8 Questions</option>
-          </select>
-          <input id="ex-exMins" type="number" min="10" max="240" value="60" placeholder="Minutes">
-        </div>
-        <button type="button" class="ex-btn ex-btn-rust ex-full" onclick="ForgeExam.launchExam()">Generate Exam</button>
-      </div>
-
-      <div id="ex-hp-paper" class="ex-stack" hidden></div>
-      <div id="ex-hp-res" class="ex-stack" hidden></div>
-      <div id="ex-hp-scheme" class="ex-stack" hidden></div>
-    </section>
-
-    <!-- 3. FORGE TUTOR TAB -->
-    <section id="ex-v-tutor" class="ex-view ex-tutor-view" hidden>
-      <div class="ex-tutor-hdr">
-        <strong>Mr. Forge</strong>
-        <div class="ex-row-gap">
-          <button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" onclick="ForgeExam.expTutor()">Export</button>
-          <button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" onclick="ForgeExam.clrTutor()">Clear</button>
-        </div>
-      </div>
-      <div id="ex-tutorBody" class="ex-tutor-body">
-        <div id="ex-tWrap" class="ex-tutor-wrap"></div>
-      </div>
-      <div class="ex-tutor-comp">
-        <label class="ex-cam-btn" title="Camera">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-            <circle cx="12" cy="13" r="4"/>
-          </svg>
-          <input type="file" accept="image/*" capture="environment" hidden onchange="ForgeExam.snapTutorPhoto(this)">
-        </label>
-        <input id="ex-tIn" type="text" placeholder="Ask Mr. Forge...">
-        <button type="button" class="ex-btn ex-btn-rust" onclick="ForgeExam.sendTutor()">Send</button>
-      </div>
-    </section>
-
-    <!-- 4. EXAM MAIN HALL (LOCKED MULTI-USER) -->
-    <section id="ex-v-mainhall" class="ex-view ex-locked-hall" hidden>
-      <div class="ex-seg">
-        <button type="button" id="ex-ms-pub" class="on" onclick="ForgeExam.mv('pub')">Lobbies</button>
-        <button type="button" id="ex-ms-paper" onclick="ForgeExam.mv('paper')">Exam</button>
-        <button type="button" id="ex-ms-res" onclick="ForgeExam.mv('res')">Results</button>
-      </div>
-
-      <div id="ex-mp-pub" class="ex-stack">
-        <div class="ex-card ex-stack">
-          <input id="ex-muName" type="text" placeholder="Host name">
-          <input id="ex-muTopic" type="text" placeholder="Exam topic">
-          <div class="ex-g2">
-            <input id="ex-muDate" type="date">
-            <input id="ex-muTime" type="time" value="10:00">
-          </div>
-          <div class="ex-g2">
-            <input id="ex-muMins" type="number" min="10" max="240" value="60" placeholder="Minutes">
-            <button type="button" id="ex-muCreate" class="ex-btn ex-btn-rust" onclick="ForgeExam.createLobby()">Create Lobby</button>
-          </div>
-        </div>
-        <div class="ex-card ex-stack">
-          <div class="ex-g2">
-            <input id="ex-joinName" type="text" placeholder="Candidate name">
-            <input id="ex-joinCode" type="text" placeholder="6-char code" maxlength="6" style="text-transform:uppercase">
-          </div>
-          <button type="button" class="ex-btn ex-btn-dark ex-full" onclick="ForgeExam.joinByCode()">Join Lobby</button>
-          <div id="ex-pubList" class="ex-stack"></div>
-        </div>
-      </div>
-
-      <div id="ex-mp-paper" class="ex-stack" hidden></div>
-      <div id="ex-mp-res" class="ex-stack" hidden></div>
-    </section>
-
-    <!-- 5. STUDY PACKS TAB -->
-    <section id="ex-v-packs" class="ex-view" hidden>
-      <div class="ex-card ex-stack">
-        <div class="ex-btw">
-          <span class="ex-ey">STUDY PACKS</span>
-          <span class="ex-pill" id="ex-pkBdg">0 Mastered</span>
-        </div>
-        <input id="ex-pkQ" type="search" placeholder="Search topic or curriculum...">
-        <div id="ex-pkFlts" class="ex-row-gap"></div>
-        <div id="ex-pkSug" class="ex-sug-box" hidden></div>
-      </div>
-      <div id="ex-pkList" class="ex-stack"></div>
-      <div id="ex-pkArchive" class="ex-stack"></div>
-    </section>
-
-    <!-- SETTINGS TAB (Opened from Avatar / Account) -->
-    <section id="ex-v-settings" class="ex-view" hidden>
-      <div class="ex-card ex-stack">
-        <div class="ex-ey">PROFILE &amp; SETTINGS</div>
-        <input id="ex-pN" type="text" placeholder="Full Name">
-        <div class="ex-g2">
-          <input id="ex-pI" type="text" placeholder="Initials" maxlength="3">
-          <input id="ex-pR" type="text" placeholder="Reg No">
-        </div>
-        <input id="ex-pPr" type="text" placeholder="Program">
-        <input id="ex-pU" type="text" placeholder="University">
-        <button type="button" class="ex-btn ex-btn-rust ex-full" onclick="ForgeExam.saveProf()">Save Profile</button>
-        <div class="ex-g2">
-          <button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.exportBackup()">Export Backup</button>
-          <button type="button" class="ex-btn ex-btn-ghost" onclick="ForgeExam.resetAll()">Reset Data</button>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- Bottom 5-Tab Bar with Pagoda / SRC ViewBox Icons -->
-  <nav class="ex-bnav" id="ex-bnav" aria-label="Exam Hub Navigation">
-    <button type="button" data-t="home" class="on" onclick="ForgeExam.tab('home')">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
-      <span>Home</span>
-    </button>
-    <button type="button" data-t="hall" onclick="ForgeExam.tab('hall')">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2v2M5 7h14l-2-3H7L5 7ZM3 11h18l-2.5-4h-13L3 11ZM6 11v9M18 11v9M11 11v9M13 11v9M2 20h20"/></svg>
-      <span>Hall</span>
-    </button>
-    <button type="button" data-t="tutor" onclick="ForgeExam.tab('tutor')">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3Z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg>
-      <span>Tutor</span>
-    </button>
-    <button type="button" data-t="mainhall" onclick="ForgeExam.tab('mainhall')">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-      <span>Main Hall</span>
-    </button>
-    <button type="button" data-t="packs" onclick="ForgeExam.tab('packs')">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
-      <span>Packs</span>
-    </button>
-  </nav>
-
-  <!-- Fullscreen Ruled Answer Composer Overlay -->
-  <div id="ex-ruledOverlay" class="ex-ruled-overlay" hidden>
-    <div class="ex-ruled-top">
-      <strong id="ex-ruledTitle">Question</strong>
-      <button type="button" class="ex-btn ex-btn-gold ex-btn-sm" onclick="ForgeExam.closeRuledFullscreen()" title="Exit Fullscreen">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
-        </svg>
-        <span>Exit</span>
-      </button>
+      <input id="aCourse" placeholder="Course / Program" style="margin-bottom:8px">
+      <input id="aPhone" placeholder="Phone Number (identity)" inputmode="tel" style="margin-bottom:10px">
+      <button class="btn pri full" onclick="createAccount()">Create Account</button>
+      <div class="xs mut" style="text-align:center;margin-top:8px">Your phone number is your identity. Log in from any device.</div>
     </div>
-    <div class="ex-ruled-prompt" id="ex-ruledPrompt"></div>
-    <textarea id="ex-ruledArea" class="ex-ruled-sheet" placeholder="Write your full solution..."></textarea>
+    <div id="auth-log" hidden>
+      <input id="lPhone" placeholder="Phone Number" inputmode="tel" style="margin-bottom:10px">
+      <button class="btn pri full" onclick="loginAccount()">Log In</button>
+      <div class="xs mut" style="text-align:center;margin-top:8px">Enter the phone number you registered with.</div>
+    </div>
   </div>
-
-  <!-- Auth / Certificate Modal -->
-  <div id="ex-mbg" class="ex-mbg" hidden onclick="if(event.target===this)this.hidden=true">
-    <div id="ex-mdl" class="ex-mdl"></div>
-  </div>
-
-  <!-- Toast -->
-  <div id="ex-toast" class="ex-toast" hidden></div>
 </div>
+
+<header class="hdr" id="appHdr" hidden>
+  <button class="brand" onclick="tab('home')">
+    <span class="mark">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L4 7v2h16V7l-8-5zM6 9v10M10 9v10M14 9v10M18 9v10M3 19h18v2H3z"/></svg>
+    </span>
+    <span>
+      <div class="bname">FORGE <span>EXAM</span> Hub</div>
+      <div class="bsub" id="hUni">University of Astral</div>
+    </span>
+  </button>
+  <div class="row">
+    <button class="ibtn" onclick="cycleTheme()" aria-label="Theme">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2"/></svg>
+    </button>
+    <button class="av" id="hAv" onclick="tab('settings')">NO</button>
+  </div>
+</header>
+
+<main id="appMain" hidden>
+
+  <!-- HOME: strictly up to Drop document or video -->
+  <section id="v-home">
+    <div class="hero">
+      <div class="btw">
+        <div>
+          <div class="ey">UNIVERSITY OF ASTRAL</div>
+          <h1 style="font-size:21px" id="homeHi">—</h1>
+          <div class="xs" style="opacity:.86" id="homeMeta">—</div>
+        </div>
+        <div class="row">
+          <button class="btn bs" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.28)" onclick="openTutor()">Forge Tutor</button>
+          <button class="btn bs pri" onclick="tab('hall');hv('new')">Start Exam</button>
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <div class="btw xs"><span>Syllabus Mastery</span><span id="hPct">0%</span></div>
+        <div class="track"><div class="fill" id="hBar" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="kg">
+      <div class="card" style="margin:0;padding:12px">
+        <div class="xs mut">Exams Taken</div>
+        <div class="ui" style="font-size:20px;font-weight:800;color:var(--acc)" id="kEx">0</div>
+      </div>
+      <div class="card" style="margin:0;padding:12px">
+        <div class="xs mut">Avg Score</div>
+        <div class="ui" style="font-size:20px;font-weight:800;color:var(--grn)" id="kAvg">—</div>
+      </div>
+      <div class="card" style="margin:0;padding:12px">
+        <div class="xs mut">Active Lobbies</div>
+        <div class="ui" style="font-size:20px;font-weight:800" id="kLob">0</div>
+      </div>
+      <div class="card" style="margin:0;padding:12px">
+        <div class="xs mut">Active Users</div>
+        <div class="ui" style="font-size:20px;font-weight:800;color:var(--ind)" id="kUsr">1</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0">
+      <div class="btw" style="margin-bottom:8px">
+        <h3>Upload Study Material</h3>
+        <span class="bdg sd">Docs &amp; Videos</span>
+      </div>
+      <div class="dropzone" id="dropzone" onclick="$('fileInp').click()">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <div class="sm" style="font-weight:700">Drag a document or video here</div>
+        <div class="xs mut">or tap to browse</div>
+        <input type="file" id="fileInp" accept="video/*,.pdf,.doc,.docx,.ppt,.pptx" multiple hidden onchange="handleFiles(this.files)">
+      </div>
+      <div id="fileList" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- EXAM HALL -->
+  <section id="v-hall" hidden>
+    <div class="btw" style="margin-bottom:10px">
+      <h1 style="font-size:23px">Exam Hall</h1>
+      <span class="bdg am">Written University Format</span>
+    </div>
+    <div class="seg">
+      <button id="hs-new" class="on" onclick="hv('new')">New Exam</button>
+      <button id="hs-paper" onclick="hv('paper')">Exam Paper</button>
+      <button id="hs-res" onclick="hv('res')">Results</button>
+    </div>
+    <div id="hp-new"></div>
+    <div id="hp-paper" hidden></div>
+    <div id="hp-res" hidden></div>
+  </section>
+
+  <!-- TUTOR -->
+  <section id="v-tutor" hidden>
+    <div id="tutorScreen">
+      <header class="thdr">
+        <div class="row">
+          <button class="ibtn" onclick="closeTutor()" aria-label="Back">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          </button>
+          <div>
+            <div class="ui" style="font-weight:800;font-size:14px;line-height:1.1">Mr Forge</div>
+            <div class="xs mut">Forge Tutor</div>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn bs" onclick="expTutor()">Export</button>
+          <button class="btn bs" onclick="clrTutor()">Clear</button>
+        </div>
+      </header>
+      <div id="tMsgs"><div class="twrap" id="tWrap"></div></div>
+      <div class="tcomp">
+        <div class="cbox">
+          <label class="cam-btn" style="padding:7px;border-radius:10px">
+            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <input type="file" accept="image/*" capture="environment" hidden onchange="snapTutorPhoto(this)">
+          </label>
+          <textarea id="tIn" rows="1" placeholder="Ask Mr Forge anything..." oninput="this.style.height='auto';this.style.height=Math.min(120,this.scrollHeight)+'px'"></textarea>
+          <button class="sbtn" onclick="sendTutor()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN HALL (MULTI-USER) -->
+  <section id="v-multi" hidden>
+    <h1 style="font-size:23px;margin-bottom:10px">Main Hall — Multi-User Exams</h1>
+    <div class="seg">
+      <button id="ms-pub" class="on" onclick="mv('pub')">Publish &amp; Join</button>
+      <button id="ms-lob" onclick="mv('lob')">Waiting Lobby</button>
+    </div>
+    <div id="mp-pub">
+      <div class="card">
+        <div class="ey">Publish Scheduled Exam</div>
+        <div style="display:flex;flex-direction:column;gap:9px;margin-top:6px">
+          <input id="muTopic" placeholder="Topic (e.g. Data Structures &amp; Algorithms)">
+          <div class="g2"><input type="date" id="muDate"><input type="time" id="muTime" value="10:00"></div>
+          <button class="btn pri full" onclick="publishMulti()">Publish Exam</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ey">Join With Code</div>
+        <div class="row" style="margin-top:6px">
+          <input id="joinCode" placeholder="Enter 6-char code" style="flex:1;text-transform:uppercase">
+          <button class="btn dk" onclick="joinByCode()">Join Lobby</button>
+        </div>
+      </div>
+      <div id="pubList"></div>
+    </div>
+    <div id="mp-lob" hidden></div>
+  </section>
+
+  <!-- STUDY PACKS -->
+  <section id="v-packs" hidden>
+    <div class="btw" style="margin-bottom:10px">
+      <h1 style="font-size:23px">Study Packs</h1>
+      <span class="bdg gr" id="pkBdg">0 Mastered</span>
+    </div>
+    <input id="pkQ" placeholder="Search syllabus topics..." style="margin-bottom:10px" oninput="renderPacks()">
+    <div class="flts" id="pkFlts"></div>
+    <div id="pkList"></div>
+    <div class="card">
+      <div class="btw" style="margin-bottom:6px">
+        <h3>Saved Notes</h3>
+        <button class="btn bs pri" onclick="addBookmark()">+ Add</button>
+      </div>
+      <div id="bmList"></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="v-settings" hidden>
+    <h1 style="font-size:23px;margin-bottom:10px">Settings</h1>
+    <div class="seg" id="tSeg">
+      <button data-tv="prof" class="on" onclick="tv('prof')">Profile</button>
+      <button data-tv="acad" onclick="tv('acad')">Academic</button>
+      <button data-tv="theme" onclick="tv('theme')">Themes</button>
+      <button data-tv="data" onclick="tv('data')">Data</button>
+    </div>
+    <div id="tp-prof">
+      <div class="card">
+        <h3 style="margin-bottom:8px">Student Profile</h3>
+        <div class="g2" style="margin-bottom:8px"><input id="pN" placeholder="Full Name"><input id="pR" placeholder="Reg No"></div>
+        <div class="g2" style="margin-bottom:8px"><input id="pCourse" placeholder="Course / Program"><input id="pPhone" placeholder="Phone Number" inputmode="tel"></div>
+        <input id="pU" placeholder="University" style="margin-bottom:10px">
+        <button class="btn pri full" onclick="saveProf()">Save Profile</button>
+      </div>
+      <div class="card">
+        <button class="btn full" style="color:var(--red);border-color:var(--red)" onclick="logout()">Log Out</button>
+      </div>
+    </div>
+    <div id="tp-acad" hidden>
+      <div class="card">
+        <div class="btw" style="margin-bottom:8px"><h3>Academic Record</h3><span class="bdg gr" id="gpaVal">CGPA: 0.00</span></div>
+        <div class="g3" style="margin-bottom:8px">
+          <input id="gC" placeholder="Unit (e.g. SMA 211)">
+          <input id="gCr" type="number" min="1" max="6" value="3">
+          <select id="gG">
+            <option value="4.0">A (70+)</option>
+            <option value="3.5">B+ (65-69)</option>
+            <option value="3.0">B (60-64)</option>
+            <option value="2.5">C+ (55-59)</option>
+            <option value="2.0">C (50-54)</option>
+            <option value="1.0">D (40-49)</option>
+            <option value="0.0">F (&lt;40)</option>
+          </select>
+        </div>
+        <button class="btn pri full" onclick="addGpa()">Add Course</button>
+        <div style="overflow-x:auto;margin-top:10px"><table class="tbl" id="gpaTbl"></table></div>
+      </div>
+      <div class="card">
+        <div class="btw"><h3>Results &amp; Certificates</h3><span class="bdg am" id="certCnt">0 Exams</span></div>
+        <div id="certList" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div id="tp-theme" hidden>
+      <div class="card"><h3 style="margin-bottom:8px">Themes</h3><div class="chips" id="themeList"></div></div>
+    </div>
+    <div id="tp-data" hidden>
+      <div class="card btw">
+        <button class="btn bs" onclick="window.print()">Print Summary</button>
+        <button class="btn bs" onclick="exportBackup()">Export JSON Backup</button>
+        <button class="btn bs" style="color:var(--red)" onclick="resetAll()">Reset Data</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="bnav" id="bnav" hidden>
+  <button data-t="home" class="on" onclick="tab('home')">
+    <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+    <span>Home</span>
+  </button>
+  <button data-t="hall" onclick="tab('hall')">
+    <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    <span>Exam Hall</span>
+  </button>
+  <button data-t="tutor" onclick="tab('tutor')">
+    <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+    <span>Tutor</span>
+  </button>
+  <button data-t="multi" onclick="tab('multi')">
+    <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+    <span>Main Hall</span>
+  </button>
+  <button data-t="packs" onclick="tab('packs')">
+    <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+    <span>Packs</span>
+  </button>
+  <button data-t="settings" onclick="tab('settings')">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
+    <span>Settings</span>
+  </button>
+</nav>
+
+<div class="mbg" id="mbg" hidden onclick="if(event.target===this)this.hidden=true"><div class="mdl" id="mdl"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="astra.js"></script>
+</body>
+</html>
