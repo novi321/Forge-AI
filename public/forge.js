@@ -275,8 +275,8 @@ const sB = (o) => {
 const MODEL_MAP = {
   auto: 'gemini-3.5-flash-lite',
   fast: 'gemini-3.5-flash-lite',
-  standard: 'gemini-3.5-flash',
-  enhanced: 'gemini-3.5-flash',
+  standard: 'gemini-3.5-flash-lite',
+  enhanced: 'gemini-3.5-flash-lite',
 };
 
 async function ask(p, cb, sig) {
@@ -327,7 +327,7 @@ async function ask(p, cb, sig) {
         throw new Error(`HTTP ${res2.status} (stream+chat) ${d2}`);
       }
       const data = await res2.json();
-      const text = data?.text || '';
+      const text = data?.text ?? data?.reply ?? data?.message ?? '';
       cb?.(text);
       return text;
     }
@@ -469,17 +469,20 @@ async function _loadAstral() {
     }
     $('examHubMount').innerHTML = html;
 
-    await new Promise((resolve, reject) => {
-      const sc = document.createElement('script');
-      sc.type = 'module';
-      sc.src = './Astral/astral.js';
-      sc.onload = resolve;
-      sc.onerror = () => reject(new Error('astral.js failed to load'));
-      document.body.appendChild(sc);
-    });
+    if (!document.querySelector('script[data-astral]')) {
+      await new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.type = 'module';
+        sc.src = './Astral/astral.js';
+        sc.dataset.astral = '1';
+        sc.onload = resolve;
+        sc.onerror = () => reject(new Error('astral.js failed to load'));
+        document.body.appendChild(sc);
+      });
+    }
 
     for (let i = 0; i < 20 && !window.ForgeExam; i++) {
-      await new Promise(r => setTimeout(r, 100));
+      await new Promise((r2) => setTimeout(r2, 100));
     }
     if (!window.ForgeExam) throw new Error('ForgeExam global missing');
 
