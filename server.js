@@ -47,7 +47,37 @@ function pickModel(requested) {
   return ALLOWED_MODELS.has(r) ? r : DEFAULT_GEMINI_MODEL;
 }
 
-function buildGeminiContents(prompt, history = [], images = []) {
+function detectAutoTier(prompt = '') {
+  const q = String(prompt || '').trim();
+  const len = q.length;
+  const deepSignal = /(deep research|comprehensive|exhaustive|prove|derive|architecture|compare|audit|step-by-step|full guide|end of search results)/i.test(q);
+  if (deepSignal || len > 420) return 'enhanced';
+  if (len < 85 && !/\b(explain|why|how|code|exam|math)\b/i.test(q)) return 'fast';
+  return 'standard';
+}
+
+function resolveMode(requestedMode, prompt) {
+  const m = String(requestedMode || 'auto').toLowerCase();
+  if (m === 'auto') return detectAutoTier(prompt);
+  if (['fast', 'standard', 'enhanced'].includes(m)) return m;
+  return 'standard';
+}
+
+function buildModeInstruction(mode) {
+  if (mode === 'fast') {
+    return 'Respond concisely and directly with minimal filler.';
+  }
+  if (mode === 'enhanced') {
+    return [
+      'Perform deep, thorough research and structured analysis across every sub-part of the request.',
+      'Write in clean plain paragraphs without using ** bold markers or trailing ... ellipses.',
+      'When finishing a complete research pass, end with (End of Search Results).'
+    ].join(' ');
+  }
+  return 'Provide a balanced, accurate, well-structured answer with clean plain text and no trailing ellipses.';
+}
+
+function buildGeminiContents(prompt, history = [], images = [], mode = 'standard') {
   const contents = [];
   for (const h of history) {
     contents.push({
@@ -55,7 +85,8 @@ function buildGeminiContents(prompt, history = [], images = []) {
       parts: [{ text: String(h.text || '') }]
     });
   }
-  const parts = [{ text: prompt }];
+  const directive = buildModeInstruction(mode);
+  const parts = [{ text: `${directive}\n\n${prompt}` }];
   for (const img of images) {
     if (img?.mimeType && img?.data) {
       parts.push({ inline_data: { mime_type: img.mimeType, data: img.data } });
@@ -67,7 +98,7 @@ function buildGeminiContents(prompt, history = [], images = []) {
 
 const RETRYABLE_STATUSES = new Set([401, 403, 404, 408, 429, 500, 502, 503, 504]);
 
-async function callGeminiWithRotation(prompt, model, history, images) {
+async function callGeminiWithRotation(prompt, model, history, images, mode = 'standard') {
   const keys = parseGeminiKeys();
   if (!keys.length) throw new Error('No GEMINI_KEYS configured');
 
@@ -76,7 +107,7 @@ async function callGeminiWithRotation(prompt, model, history, images) {
     : [model, DEFAULT_GEMINI_MODEL];
 
   const n = keys.length;
-  const contents = buildGeminiContents(prompt, history, images);
+  const contents = buildGeminiContents(prompt, history, images, mode);
   let lastError = null;
 
   for (const activeModel of modelsToTry) {
@@ -91,7 +122,7 @@ async function callGeminiWithRotation(prompt, model, history, images) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({ contents }),
-          signal: AbortSignal.timeout(25000),
+          signal: AbortSignal.timeout(mode === 'enhanced' ? 55000 : 25000),
         });
       } catch (netErr) {
         lastError = new Error(`Gemini (${activeModel}) key #${i + 1} network error: ${netErr.message}`);
@@ -102,7 +133,7 @@ async function callGeminiWithRotation(prompt, model, history, images) {
         const data = await res.json();
         const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
         geminiIndex = (i + 1) % n;
-        return { provider: 'gemini', model: activeModel, keyIndex: i, text, reply: text };
+        return { provider: 'gemini', model: activeModel, effectiveMode: mode, keyIndex: i, text, reply: text };
       }
 
       const errBody = await res.text().catch(() => '');
@@ -118,7 +149,7 @@ async function callGeminiWithRotation(prompt, model, history, images) {
   throw lastError || new Error('All Gemini keys failed');
 }
 
-async function streamGeminiWithRotation(prompt, model, history, images, onDelta) {
+async function streamGeminiWithRotation(prompt, model, history, images, onDelta, mode = 'standard') {
   const keys = parseGeminiKeys();
   if (!keys.length) throw new Error('No GEMINI_KEYS configured');
 
@@ -127,7 +158,7 @@ async function streamGeminiWithRotation(prompt, model, history, images, onDelta)
     : [model, DEFAULT_GEMINI_MODEL];
 
   const n = keys.length;
-  const contents = buildGeminiContents(prompt, history, images);
+  const contents = buildGeminiContents(prompt, history, images, mode);
   let lastError = null;
 
   for (const activeModel of modelsToTry) {
@@ -142,7 +173,7 @@ async function streamGeminiWithRotation(prompt, model, history, images, onDelta)
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({ contents }),
-          signal: AbortSignal.timeout(60000),
+          signal: AbortSignal.timeout(mode === 'enhanced' ? 90000 : 60000),
         });
       } catch (netErr) {
         lastError = new Error(`Gemini (${activeModel}) key #${i + 1} network error: ${netErr.message}`);
@@ -181,17 +212,17 @@ async function streamGeminiWithRotation(prompt, model, history, images, onDelta)
           if (delta) { full += delta; onDelta?.(delta); }
         }
       }
-      return { provider: 'gemini', model: activeModel, keyIndex: i, text: full, reply: full };
+      return { provider: 'gemini', model: activeModel, effectiveMode: mode, keyIndex: i, text: full, reply: full };
     }
   }
   throw lastError || new Error('All Gemini keys failed');
 }
 
-async function callGroq(prompt, history = [], images = [], onDelta = null) {
+async function callGroq(prompt, history = [], images = [], onDelta = null, mode = 'fast') {
   const apiKey = (process.env.GROQ_API_KEY || '').trim().replace(/^["']|["']$/g, '');
   if (!apiKey) throw new Error('No GROQ_API_KEY configured');
 
-  const messages = [];
+  const messages = [{ role: 'system', content: buildModeInstruction(mode) }];
   for (const h of history) {
     messages.push({ role: h.role === 'assistant' ? 'assistant' : 'user', content: String(h.text || '') });
   }
@@ -217,7 +248,7 @@ async function callGroq(prompt, history = [], images = [], onDelta = null) {
   if (!stream) {
     const data = await res.json();
     const text = data?.choices?.[0]?.message?.content || '';
-    return { provider: 'groq', text, reply: text };
+    return { provider: 'groq', effectiveMode: mode, text, reply: text };
   }
 
   if (!res.body) throw new Error('Groq returned empty body');
@@ -241,7 +272,7 @@ async function callGroq(prompt, history = [], images = [], onDelta = null) {
       if (delta) { full += delta; onDelta?.(delta); }
     }
   }
-  return { provider: 'groq', text: full, reply: full };
+  return { provider: 'groq', effectiveMode: mode, text: full, reply: full };
 }
 
 async function uploadSnapshotToCloudinary(userId, payload) {
@@ -282,19 +313,20 @@ app.post('/api/chat', async (req, res) => {
     const model = pickModel(req.body?.model);
     const history = Array.isArray(req.body?.history) ? req.body.history : [];
     const images = Array.isArray(req.body?.images) ? req.body.images : [];
-    const preferGroq = !!req.body?.preferGroq;
+    const effectiveMode = resolveMode(req.body?.mode, prompt);
+    const preferGroq = effectiveMode === 'fast' || !!req.body?.preferGroq;
 
     let groqErr = null;
     if (preferGroq) {
-      try { return res.json(await callGroq(prompt, history, images)); }
+      try { return res.json(await callGroq(prompt, history, images, null, effectiveMode)); }
       catch (gErr) { groqErr = gErr; console.warn('Groq prefer failed:', gErr.message); }
     }
 
     try {
-      return res.json(await callGeminiWithRotation(prompt, model, history, images));
+      return res.json(await callGeminiWithRotation(prompt, model, history, images, effectiveMode));
     } catch (gemErr) {
       console.warn('Gemini pool exhausted:', gemErr.message);
-      try { return res.json(await callGroq(prompt, history, images)); }
+      try { return res.json(await callGroq(prompt, history, images, null, effectiveMode)); }
       catch (gErr2) {
         console.error('Groq fallback failed:', gErr2.message);
         throw (groqErr || gemErr);
@@ -320,7 +352,10 @@ app.post('/api/chat/stream', async (req, res) => {
   const model = pickModel(req.body?.model);
   const history = Array.isArray(req.body?.history) ? req.body.history : [];
   const images = Array.isArray(req.body?.images) ? req.body.images : [];
-  const preferGroq = !!req.body?.preferGroq;
+  const effectiveMode = resolveMode(req.body?.mode, prompt);
+  const preferGroq = effectiveMode === 'fast' || !!req.body?.preferGroq;
+
+  send({ meta: { effectiveMode } });
 
   const onDelta = (d) => send({ delta: d });
   let clientClosed = false;
@@ -330,7 +365,7 @@ app.post('/api/chat/stream', async (req, res) => {
     let groqErr = null;
     if (preferGroq) {
       try {
-        await callGroq(prompt, history, images, onDelta);
+        await callGroq(prompt, history, images, onDelta, effectiveMode);
         res.write('data: [DONE]\n\n');
         return res.end();
       } catch (gErr) {
@@ -340,14 +375,14 @@ app.post('/api/chat/stream', async (req, res) => {
     }
 
     try {
-      await streamGeminiWithRotation(prompt, model, history, images, onDelta);
+      await streamGeminiWithRotation(prompt, model, history, images, onDelta, effectiveMode);
       res.write('data: [DONE]\n\n');
       return res.end();
     } catch (gemErr) {
       console.warn('Gemini stream exhausted:', gemErr.message);
       if (clientClosed) return res.end();
       try {
-        await callGroq(prompt, history, images, onDelta);
+        await callGroq(prompt, history, images, onDelta, effectiveMode);
         res.write('data: [DONE]\n\n');
         return res.end();
       } catch (gErr2) {
@@ -382,7 +417,7 @@ app.post('/api/exam/generate', async (req, res) => {
       `Return strict JSON: {"title":"...","questions":[{"id":"q1","type":"mcq|short|proof","prompt":"...","options":["..."],"answer":"...","rubric":"..."}]}. Generate ${count} questions on "${topic}" (${subject}).`,
     ].join('\n');
 
-    const result = await callGeminiWithRotation(prompt, DEFAULT_GEMINI_MODEL, [], []);
+    const result = await callGeminiWithRotation(prompt, DEFAULT_GEMINI_MODEL, [], [], 'enhanced');
     res.json({ ...result, examRaw: result.text });
   } catch (err) {
     res.status(502).json({ error: err.message || 'Exam generation failed' });
@@ -411,21 +446,34 @@ const MEDIA_TTL = 3600_000;
 app.get('/api/media', async (req, res) => {
   const key = (process.env.PIXABAY_API_KEY || '').trim().replace(/^["']|["']$/g, '');
   const q = (req.query.q || 'science').toString().trim().slice(0, 80);
-  if (!key) return res.status(500).json({ error: 'PIXABAY_API_KEY not configured' });
+  if (!key) return res.status(503).json({ error: 'PIXABAY_API_KEY not configured', hits: [] });
 
-  const cached = mediaCache.get(q);
+  const cacheKey = q.toLowerCase();
+  const cached = mediaCache.get(cacheKey);
   if (cached && Date.now() - cached.ts < MEDIA_TTL) return res.json(cached.data);
 
   try {
-    const url = `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&per_page=10`;
-    const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
-    const ct = r.headers.get('content-type') || '';
-    if (!ct.includes('application/json')) return res.status(502).json({ error: 'Pixabay returned non-JSON' });
-    const data = await r.json();
-    if (r.ok) mediaCache.set(q, { data, ts: Date.now() });
-    return res.status(r.status).json(data);
+    const url = `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&safesearch=true&per_page=12`;
+    const r = await fetch(url, {
+      headers: { 'User-Agent': 'ForgeAstralMedia/1.0' },
+      signal: AbortSignal.timeout(15000),
+    });
+    const raw = await r.text();
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return res.status(502).json({ error: 'Pixabay returned non-JSON', hits: [] });
+    }
+    if (!r.ok) {
+      return res.status(r.status).json({ error: data?.error || 'Pixabay request failed', hits: [] });
+    }
+    const hits = Array.isArray(data?.hits) ? data.hits : [];
+    const payload = { total: data?.total || hits.length, totalHits: data?.totalHits || hits.length, hits };
+    mediaCache.set(cacheKey, { data: payload, ts: Date.now() });
+    return res.json(payload);
   } catch (err) {
-    return res.status(502).json({ error: err.message || 'Media fetch failed' });
+    return res.status(502).json({ error: err.message || 'Media fetch failed', hits: [] });
   }
 });
 
