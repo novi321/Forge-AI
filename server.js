@@ -31,8 +31,8 @@ let geminiIndex = 0;
 function parseGeminiKeys() {
   return (process.env.GEMINI_KEYS || '')
     .split(',')
-    .map(k => k.trim())
-    .filter(k => /^[A-Za-z0-9_-]{20,}$/.test(k));
+    .map(k => k.trim().replace(/^["']|["']$/g, '')) // strip accidental quotes
+    .filter(k => k.length >= 20);                    // accepts dots, dashes, underscores
 }
 
 const ALLOWED_MODELS = new Set([
@@ -172,7 +172,7 @@ async function streamGeminiWithRotation(prompt, model, history, images, onDelta)
 }
 
 async function callGroq(prompt, history = [], images = [], onDelta = null) {
-  const apiKey = (process.env.GROQ_API_KEY || '').trim();
+  const apiKey = (process.env.GROQ_API_KEY || '').trim().replace(/^["']|["']$/g, '');
   if (!apiKey) throw new Error('No GROQ_API_KEY configured');
 
   const messages = [];
@@ -322,7 +322,7 @@ const mediaCache = new Map();
 const MEDIA_TTL = 3600_000;
 
 app.get('/api/media', async (req, res) => {
-  const key = (process.env.PIXABAY_API_KEY || '').trim();
+  const key = (process.env.PIXABAY_API_KEY || '').trim().replace(/^["']|["']$/g, '');
   const q = (req.query.q || 'science').toString().trim().slice(0, 80);
   if (!key) return res.status(500).json({ error: 'PIXABAY_API_KEY not configured' });
 
