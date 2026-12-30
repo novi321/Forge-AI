@@ -273,10 +273,10 @@ const sB = (o) => {
 };
 
 const MODEL_MAP = {
-  auto: 'gemini-2.0-flash-lite',
-  fast: 'gemini-2.0-flash-lite',
-  standard: 'gemini-2.5-flash',
-  enhanced: 'gemini-2.5-flash',
+  auto: 'gemini-3.5-flash-lite',
+  fast: 'gemini-3.5-flash-lite',
+  standard: 'gemini-3.5-flash',
+  enhanced: 'gemini-3.5-flash',
 };
 
 async function ask(p, cb, sig) {
