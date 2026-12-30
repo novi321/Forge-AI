@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -304,16 +303,58 @@ async function uploadSnapshotToCloudinary(userId, payload) {
   });
   if (!r.ok) {
     const errText = await r.text().catch(() => '');
-    throw new Error(`Cloudinary upload failed (${r.status}): ${errText}`);
+    throw new Error(`Upload failed (${r.status}): ${errText}`);
   }
   return r.json();
 }
+
+function escapeRtf(str = '') {
+  return String(str)
+    .replace(/\\/g, '\\\\')
+    .replace(/\{/g, '\\{')
+    .replace(/\}/g, '\\}')
+    .replace(/\r?\n/g, '\\par ');
+}
+
+app.post('/api/export/doc', (req, res) => {
+  const format = String(req.body?.format || 'docx').toLowerCase();
+  const title = String(req.body?.title || 'Forge Export').replace(/[^\w\s-]/g, '').trim() || 'Forge Export';
+  const author = String(req.body?.author || 'Author unknown').trim();
+  const body = String(req.body?.content || '');
+
+  if (format === 'rtf' || format === 'docx') {
+    const rtf = `{\\rtf1\\ansi\\deff0{\\b ${escapeRtf(title)}}\\par Author: ${escapeRtf(author)}\\par\\par ${escapeRtf(body)}}`;
+    res.setHeader('Content-Type', 'application/rtf');
+    res.setHeader('Content-Disposition', `attachment; filename="${title.replace(/\s+/g, '_')}.rtf"`);
+    return res.send(rtf);
+  }
+
+  const safePdfText = `${title} | ${author} | ${body}`
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/([()\\])/g, '\\$1')
+    .slice(0, 1800);
+  const stream = `BT /F1 11 Tf 40 740 Td (${safePdfText}) Tj ET`;
+  const pdf = [
+    '%PDF-1.4',
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj',
+    `4 0 obj << /Length ${Buffer.byteLength(stream)} >> stream\n${stream}\nendstream endobj`,
+    '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+    'xref\n0 6\n0000000000 65535 f \n',
+    'trailer << /Size 6 /Root 1 0 R >>\nstartxref\n0\n%%EOF',
+  ].join('\n');
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${title.replace(/\s+/g, '_')}.pdf"`);
+  return res.send(Buffer.from(pdf, 'utf8'));
+});
 
 app.post('/api/doc/scan', async (req, res) => {
   const fileName = String(req.body?.fileName || 'Document').trim();
   const mimeType = String(req.body?.mimeType || 'application/octet-stream').trim();
   const textExcerpt = String(req.body?.textExcerpt || '').slice(0, 6000);
-  const fallbackTitle = fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Scanned Document';
+  const fallbackTitle = fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Document';
 
   const prompt = [
     IDENTITY_DIRECTIVE,
@@ -344,7 +385,7 @@ app.post('/api/doc/scan', async (req, res) => {
     return res.json({
       title: fallbackTitle,
       author: 'Author unknown',
-      summary: `Uploaded ${mimeType} asset stored in Cloudinary.`,
+      summary: '',
       examples: [],
       practiceQuestions: [],
       notes: textExcerpt ? [textExcerpt.slice(0, 400)] : [],
