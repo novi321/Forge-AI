@@ -221,7 +221,7 @@ const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return 
 const wr=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const tt=m=>{const t=$('tt');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1800)};
-let cs=rd(LK,[]), ac=null, md=rd('fm_md','Auto'), ag='', fs=[], ab=null, busy=0, sq=0, pop=null, A={}, Q={}, holdId=null, multi=0, sel=new Set(), lastImages=[];
+let cs=rd(LK,[]), ac=null, md=rd('fm_md','Auto'), ag='', fs=[], ab=null, busy=0, sq=0, pop=null, A={}, Q={}, holdId=null, multi=0, sel=new Set();
 const sm=m=>{md=m;wr('fm_md',m);$('ml').textContent=m;['Auto','Fast','Standard','Enhanced'].forEach(x=>$('c'+x[0]).classList.toggle('hidden',m!==x));$('mn').classList.add('hidden');$('mp')?.classList.remove('open')};
 const sa=a=>{ag=a;rt();$('in').focus()};
 const rt=()=>{const t=$('tr'),p=[];if(ag)p.push(`<span class="chip">${esc(ag)} <button onclick="ag='';rt()">×</button></span>`);fs.forEach((f,i)=>p.push(`<span class="chip">${esc(f.n)} <button onclick="fs.splice(${i},1);rt()">×</button></span>`));t.innerHTML=p.join('');t.classList.toggle('hidden',!p.length)};
@@ -258,36 +258,33 @@ const ts=e=>{if(window.MathJax?.typesetPromise)MathJax.typesetPromise([e]).catch
 const net=e=>!navigator.onLine||/failed to fetch|networkerror|load failed/i.test(String(e?.message||e||''));
 const sB=o=>{busy=o;const b=$('sb');b.classList.toggle('stop',!!o);b.innerHTML=o?'<svg class="ic" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>':'<svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>'};
 const stopOrGo=()=>{if(busy){ab?.abort();return}go()};
-
 async function uploadToCloudinary(file){
   const fd=new FormData();
   fd.append('file',file);
   fd.append('upload_preset','novi_uploads');
   fd.append('cloud_name','iiu9xncx');
   const r=await fetch('https://api.cloudinary.com/v1_1/iiu9xncx/auto/upload',{method:'POST',body:fd});
-  if(!r.ok)throw new Error('Cloudinary upload failed');
+  if(!r.ok)throw new Error('Upload failed');
   return r.json();
 }
-
 async function pf(ls){
   for(const f of ls||[]){
     let url='';
-    if(window.ForgeFirebase && f.size>0){
-      try{const up=await uploadToCloudinary(f);url=up.secure_url||'';}catch(e){console.warn('Cloudinary:',e.message);}
+    if(window.ForgeFirebase&&f.size>0){
+      try{const up=await uploadToCloudinary(f);url=up.secure_url||'';}catch(e){}
     }
     if(/^image\//i.test(f.type)){
       const d=await new Promise(r=>{const x=new FileReader();x.onload=()=>r(String(x.result).split(',')[1]||'');x.readAsDataURL(f)});
       fs.push({n:f.name,mt:f.type,img:d,url});
-    } else if(/^text\//i.test(f.type)||/\.(txt|md|csv|json|js|html|css|py|java|c|cpp|xml)$/i.test(f.name)){
+    }else if(/^text\//i.test(f.type)||/\.(txt|md|csv|json|js|html|css|py|java|c|cpp|xml)$/i.test(f.name)){
       const tx=(await f.text().catch(()=>'')).slice(0,16000);
       fs.push({n:f.name,tx,url});
-    } else {
-      fs.push({n:f.name,tx:`[Binary file: ${f.name}, ${(f.size/1024).toFixed(1)} KB]`,url});
+    }else{
+      fs.push({n:f.name,tx:`[File: ${f.name}, ${(f.size/1024).toFixed(1)} KB]`,url});
     }
   }
   rt();
 }
-
 async function ask(payload,sig){
   const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:sig});
   if(!r.ok)throw new Error(await r.text());
@@ -331,8 +328,7 @@ async function go(ov){
     r.classList.remove('hidden');
     let html=fmt(res.text||'');
     if(Array.isArray(res.images)&&res.images.length){
-      lastImages=res.images;
-      html+=`<div class="img-grid">${res.images.map(im2=>`<a class="img-card" href="${im2.pageURL}" target="_blank" rel="noopener"><img src="${im2.previewURL}" alt="${esc(im2.tags||'image')}"><div>${esc((im2.tags||'').slice(0,40))}</div></a>`).join('')}</div>`;
+      html+=`<div class="img-grid">${res.images.map(im2=>`<a class="img-card" href="${im2.largeURL||im2.previewURL}" target="_blank" rel="noopener"><img src="${im2.previewURL}" alt=""><div>${esc((im2.tags||'').slice(0,40))}</div></a>`).join('')}</div>`;
     }
     r.innerHTML=html;ts(r);
     A[id]=res.text||'';Q[id]=u;
@@ -364,7 +360,7 @@ document.addEventListener('touchmove',e=>{if(Math.hypot(e.touches[0].clientX-sx,
 document.addEventListener('touchend',()=>{clearTimeout(pt);clearTimeout(ct)},{passive:1});
 document.addEventListener('contextmenu',e=>{const b=e.target.closest?.('.ub'),cr=e.target.closest?.('.crow');if(b){e.preventDefault();sp(b)}else if(cr){e.preventDefault();openDel(cr.dataset.cid)}});
 document.addEventListener('click',e=>{const cr=e.target.closest?.('.crow');if(cr&&!longFired)oc(cr.dataset.cid);longFired=0;if(!e.target.closest?.('#mn')&&!e.target.closest?.('#mp')){$('mn').classList.add('hidden');$('mp')?.classList.remove('open')}if(!e.target.closest?.('#gm'))$('gm').classList.add('hidden');if(pop&&!e.target.closest?.('.pop'))dp()});
-(function(){const s='I am Forge AI developed by Astral Technologies',el=$('twt');let i=0,d=0;const tk=()=>{if(!el)return;el.textContent=s.slice(0,i);if(!d&&i<s.length){i++;setTimeout(tk,75)}else if(!d){d=1;setTimeout(tk,1800)}else if(i>0){i--;setTimeout(tk,38)}else{d=0;setTimeout(tk,500)}};tk()})();
+(function(){const s='Forge AI',el=$('twt');let i=0,d=0;const tk=()=>{if(!el)return;el.textContent=s.slice(0,i);if(!d&&i<s.length){i++;setTimeout(tk,75)}else if(!d){d=1;setTimeout(tk,1800)}else if(i>0){i--;setTimeout(tk,38)}else{d=0;setTimeout(tk,500)}};tk()})();
 $('ml').textContent=md;['Auto','Fast','Standard','Enhanced'].forEach(x=>$('c'+x[0]).classList.toggle('hidden',md!==x));
 let _cs=null,_cf='environment';
 async function openCam(){if(!navigator.mediaDevices?.getUserMedia){$('cp').click();return}try{if(_cs)_cs.getTracks().forEach(t=>t.stop());_cs=await navigator.mediaDevices.getUserMedia({video:{facingMode:_cf},audio:false});$('camVid').srcObject=_cs;$('camOv').classList.remove('hidden')}catch{$('cp').click()}}
