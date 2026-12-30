@@ -17,6 +17,11 @@ const $ = (id) => document.getElementById(id);
 const rd = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
 const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const cleanText = (s) => String(s || '')
+  .replace(/\*\*([^*]+)\*\*/g, '$1')
+  .replace(/\.{3,}\s*$/gm, '.')
+  .replace(/\n{3,}/g, '\n\n')
+  .trim();
 const tt = (m) => {
   const t = $('tt');
   t.textContent = m;
@@ -130,6 +135,7 @@ function oc(id) {
   c.m.forEach((x, i) => {
     const d = document.createElement('div');
     d.className = 'turn';
+    d.dataset.msgIndex = String(i);
     if (x.r === 'u') {
       u = x.x;
       d.innerHTML = `<div class="ub">${esc(x.x)}</div>`;
@@ -137,7 +143,7 @@ function oc(id) {
       const k = 'h_' + id + '_' + i;
       A[k] = x.x;
       Q[k] = u;
-      d.innerHTML = `<div class="rp">${fmt(x.x)}</div><div class="acts">${actsHtml(k)}</div>`;
+      d.innerHTML = `<div class="rp">${fmt(x.x)}</div><div class="acts">${actsHtml(k, i)}</div>`;
     }
     $('feed').appendChild(d);
   });
@@ -200,10 +206,29 @@ const rc = () => {
     </div>`).join('') || '<span style="color:var(--f3)">No chats yet.</span>';
 };
 
+window.openHtmlBlobPreview = (preId) => {
+  const code = $(preId)?.textContent || '';
+  const blob = new Blob([code], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+};
+
+function renderCodeBlock(lang, rawCode) {
+  const norm = String(lang || 'code').trim().toLowerCase();
+  const id = 'k' + Math.random().toString(36).slice(2, 7);
+  const isHtml = norm === 'html' || norm === 'htm';
+  const label = isHtml ? 'html [Code]' : esc(norm || 'code');
+  const previewBtn = isHtml
+    ? `<button type="button" onclick="openHtmlBlobPreview('${id}')">Preview</button>`
+    : '';
+  return `<div class="cb" data-lang="${esc(norm)}"><div class="ch"><span>${label}</span><span class="cb-actions">${previewBtn}<button type="button" onclick="navigator.clipboard?.writeText($('${id}').textContent).then(()=>tt('Copied'))">Copy</button></span></div><pre id="${id}">${esc(rawCode)}</pre></div>`;
+}
+
 function fmt(s) {
   const C = [];
   const M = [];
-  let t = String(s || '').replace(/```([\w+-]*)\n?([\s\S]*?)```/g, (_, l, c) => `@@C${C.push([l || 'code', c.trim()]) - 1}@@`);
+  let t = cleanText(s).replace(/```([\w+-]*)\n?([\s\S]*?)```/g, (_, l, c) => `@@C${C.push([l || 'code', c.trim()]) - 1}@@`);
 
   if (window.ForgeMath?.extractMath) {
     t = window.ForgeMath.extractMath(t, M);
@@ -216,15 +241,11 @@ function fmt(s) {
 
   t = esc(t)
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
-    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/^###?\s+(.+)$/gm, '<b>$1</b>')
+    .replace(/^###?\s+(.+)$/gm, '$1')
     .replace(/\n/g, '<br>');
 
-  t = t.replace(/@@C(\d+)@@/g, (_, i) => {
-    const id = 'k' + Math.random().toString(36).slice(2, 7);
-    return `<div class="cb"><div class="ch"><span>${esc(C[i][0])}</span><button type="button" onclick="navigator.clipboard?.writeText($('${id}').textContent).then(()=>tt('Copied'))">Copy</button></div><pre id="${id}">${esc(C[i][1])}</pre></div>`;
-  });
+  t = t.replace(/@@C(\d+)@@/g, (_, i) => renderCodeBlock(C[i][0], C[i][1]));
 
   if (window.ForgeMath?.restoreMath) {
     t = window.ForgeMath.restoreMath(t, M, esc);
@@ -240,11 +261,11 @@ window.doShare = (id) => {
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => tt('Copied')).catch(() => {});
 };
 
-const actsHtml = (id) => `
+const actsHtml = (id, msgIndex = -1) => `
   <button type="button" class="ab" onclick="navigator.clipboard?.writeText(A['${id}']||'').then(()=>tt('Copied'))">
     <svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
   </button>
-  <button type="button" class="ab" onclick="go(Q['${id}'])">
+  <button type="button" class="ab" onclick="go(Q['${id}'], '${id}', ${msgIndex})">
     <svg class="ic" viewBox="0 0 24 24"><path d="M23 4v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg>
   </button>
   <button type="button" class="ab" onclick="doShare('${id}')">
@@ -327,13 +348,13 @@ async function ask(p, cb, sig) {
         throw new Error(`HTTP ${res2.status} (stream+chat) ${d2}`);
       }
       const data = await res2.json();
-      const text = data?.text ?? data?.reply ?? data?.message ?? '';
+      const text = cleanText(data?.text ?? data?.reply ?? data?.message ?? '');
       cb?.(text);
       return text;
     }
 
     if (!res.body || !res.body.getReader) {
-      const txt = await res.text();
+      const txt = cleanText(await res.text());
       cb?.(txt);
       return txt;
     }
@@ -356,24 +377,25 @@ async function ask(p, cb, sig) {
         let e;
         try { e = JSON.parse(raw); } catch { continue; }
         if (e.error) throw new Error(e.error);
-        if (e.delta) { full += e.delta; cb?.(full); }
+        if (e.delta) { full += e.delta; cb?.(cleanText(full)); }
       }
     }
 
     if (!full) throw new Error('Empty stream from server');
-    return full;
+    return cleanText(full);
   } finally {
     if (timeoutId) clearTimeout(timeoutId);
   }
 }
 
-async function go(ov) {
+async function go(ov, retryTurnId = null, retryMsgIndex = -1) {
   if (busy) return;
   const i = $('in');
   const tx = (ov ?? i.value).trim();
   if (!tx && !fs.length) return;
 
-  if (ov === undefined) { i.value = ''; i.style.height = 'auto'; }
+  const isRetry = Boolean(retryTurnId);
+  if (!isRetry && ov === undefined) { i.value = ''; i.style.height = 'auto'; }
   document.body.classList.remove('empty');
   $('hero').classList.add('hidden');
 
@@ -385,19 +407,27 @@ async function go(ov) {
   const pr = (ca ? `[Agent: ${ca}] ` : '') + u + pf2.filter((f) => f.tx).map((f) => `\n[${f.n}]\n${f.tx}`).join('');
   const im = pf2.filter((f) => f.img).map((f) => ({ mimeType: f.mt, data: f.img }));
 
-  ag = ''; fs = []; rt();
-  c.m.push({ r: 'u', x: u });
-  if (c.t === 'New chat') c.t = u.slice(0, 36);
-  wr(LK, cs);
+  if (!isRetry) {
+    ag = ''; fs = []; rt();
+    c.m.push({ r: 'u', x: u });
+    if (c.t === 'New chat') c.t = u.slice(0, 36);
+    wr(LK, cs);
+  }
 
-  const id = 't' + ++sq;
+  const id = retryTurnId || ('t' + ++sq);
   Q[id] = u;
   A[id] = '';
 
-  const d = document.createElement('div');
-  d.className = 'turn';
-  d.innerHTML = `<div class="ub">${esc(u)}</div><div class="pl pop-load" id="l${id}"><span class="pr"></span>${PG}</div><div class="rp hidden" id="r${id}"></div><div class="acts hidden" id="a${id}"></div>`;
-  $('feed').appendChild(d);
+  let d = isRetry ? $('feed').querySelector(`[data-turn-id="${id}"]`) : null;
+  if (!d) {
+    d = document.createElement('div');
+    d.className = 'turn';
+    d.dataset.turnId = id;
+    d.innerHTML = `<div class="ub">${esc(u)}</div><div class="pl pop-load" id="l${id}"><span class="pr"></span>${PG}</div><div class="rp hidden" id="r${id}"></div><div class="acts hidden" id="a${id}"></div>`;
+    $('feed').appendChild(d);
+  } else {
+    d.innerHTML = `<div class="ub">${esc(u)}</div><div class="pl pop-load" id="l${id}"><span class="pr"></span>${PG}</div><div class="rp hidden" id="r${id}"></div><div class="acts hidden" id="a${id}"></div>`;
+  }
   scB();
 
   ab = new AbortController();
@@ -420,11 +450,21 @@ async function go(ov) {
     r.innerHTML = fmt(an);
     ts(r, true);
     A[id] = an;
+    const msgIdx = isRetry && retryMsgIndex >= 0 ? retryMsgIndex : c.m.length;
     const a = $('a' + id);
     a.classList.remove('hidden');
-    a.innerHTML = actsHtml(id);
-    c.m.push({ r: 'a', x: an.slice(0, 4000) });
+    a.innerHTML = actsHtml(id, msgIdx);
+    if (isRetry && retryMsgIndex >= 0 && c.m[retryMsgIndex]?.r === 'a') {
+      c.m[retryMsgIndex] = { r: 'a', x: an.slice(0, 4000) };
+    } else {
+      c.m.push({ r: 'a', x: an.slice(0, 4000) });
+    }
     wr(LK, cs);
+    window.ForgeSync?.saveAll?.({
+      chats: cs,
+      examHistory: rd('astral_history', []),
+      masteredTopics: rd('astral_mastered', []),
+    }).catch(() => {});
   } catch (e) {
     $('l' + id)?.remove();
     const r = $('r' + id);
@@ -435,7 +475,7 @@ async function go(ov) {
       const q = rd(QK, []);
       q.push(u);
       wr(QK, q.slice(-10));
-      r.innerHTML = '<span style="color:#fcd34d">Waiting for internet…</span>';
+      r.innerHTML = '<span style="color:#fcd34d">Waiting for internet.</span>';
     } else {
       console.error('ask error:', e);
       r.innerHTML = `<span style="color:var(--er)">Failed: ${esc(e?.message || 'try again')}</span>`;
