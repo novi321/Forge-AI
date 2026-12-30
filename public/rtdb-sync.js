@@ -3,6 +3,17 @@ import {
   getDatabase, ref, set, get, update, onValue, push, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
 
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyB5dDxKU5yogpbrradvLJhqg7KRg8eBK_w',
+  authDomain: 'astral-technologies.firebaseapp.com',
+  databaseURL: 'https://astral-technologies-default-rtdb.firebaseio.com/',
+  projectId: 'astral-technologies',
+  storageBucket: 'astral-technologies.firebasestorage.app',
+  messagingSenderId: '830947170418',
+  appId: '1:830947170418:web:397bf5ad82cc799972caeb',
+  measurementId: 'G-NZ00292F1D',
+};
+
 async function loadFirebaseConfig() {
   if (window.__FORGE_FIREBASE_CONFIG__?.databaseURL) {
     return window.__FORGE_FIREBASE_CONFIG__;
@@ -15,7 +26,8 @@ async function loadFirebaseConfig() {
       return data.firebase;
     }
   } catch {}
-  return null;
+  window.__FORGE_FIREBASE_CONFIG__ = DEFAULT_FIREBASE_CONFIG;
+  return DEFAULT_FIREBASE_CONFIG;
 }
 
 const cfg = await loadFirebaseConfig();
