@@ -1,5 +1,4 @@
 const express = require('express');
-const path = require('path');
 
 const app = express();
 app.use(express.json({ limit: '4mb' }));
@@ -21,7 +20,7 @@ function getPixabayKey() {
   return String(process.env.PIXABAY_API_KEY || '').trim();
 }
 
-/* ---------- MATH / LATEX NORMALIZER ---------- */
+/* ---------- CLEAN MATH / LATEX ---------- */
 function cleanMath(text) {
   return String(text || '')
     .replace(/\r\n/g, '\n')
@@ -33,30 +32,63 @@ function cleanMath(text) {
     .trim();
 }
 
-/* ---------- INTENT DETECTOR (TEXT vs IMAGE) ---------- */
-function wantsImage(text) {
-  const t = text.toLowerCase();
-  const imgWords = /\b(image|picture|photo|draw|drawing|illustration|diagram|wallpaper|show me|generate.*image|pixabay|visual|poster|chart|graphic|sketch|render)\b/;
-  const mathWords = /\b(solve|integral|derivative|equation|matrix|eigen|theorem|proof|formula|calculate|wacc|carnot|ode|calculus|algebra|geometry|trigonometry|physics|chemistry)\b/;
-  if (mathWords.test(t)) return false;
-  return imgWords.test(t);
+/* ---------- IMAGE INTENT + 100-WORD DESCRIPTION LIMIT ---------- */
+function extractImageQuery(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+
+  // Explicit image commands
+  const cmd = raw.match(
+    /^(?:please\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:create|generate|show|make|draw|find|get|give me|send me|display|render|produce|paint|sketch|illustrate)\s+(?:me\s+)?(?:an?\s+|some\s+|the\s+)?(?:image|images|picture|pictures|photo|photos|illustration|drawing|diagram|poster|wallpaper|sketch|graphic)\s*(?:of|for|about|showing)?\s*(.*)$/i
+  );
+
+  // Direct phrasing: "image of ...", "picture of ...", "photo of ..."
+  const direct = raw.match(/^(?:an?\s+)?(?:image|picture|photo|illustration|drawing|diagram|poster|wallpaper)\s+(?:of|showing|about|for)?\s*(.*)$/i);
+
+  let desc = '';
+  if (cmd) desc = cmd[1] || '';
+  else if (direct) desc = direct[1] || '';
+
+  if (!desc) return null;
+
+  // Limit description to 100 words max
+  const words = desc.trim().split(/\s+/).filter(Boolean).slice(0, 100);
+  const query = words.join(' ').replace(/[^\w\s\-']/g, ' ').replace(/\s+/g, ' ').trim();
+  return query || null;
 }
 
-/* ---------- PIXABAY ---------- */
+/* ---------- PIXABAY (returns 2 images) ---------- */
 async function fetchPixabay(query, count = 2) {
   const key = getPixabayKey();
-  if (!key) return [];
-  const url = `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(query)}&image_type=photo&per_page=${count}&safesearch=true`;
-  const r = await fetch(url);
-  if (!r.ok) return [];
-  const j = await r.json();
-  return (j.hits || []).slice(0, count).map(h => ({
-    id: h.id,
-    pageURL: h.pageURL,
-    previewURL: h.webformatURL,
-    largeURL: h.largeImageURL,
-    tags: h.tags
-  }));
+  if (!key) {
+    console.warn('Pixabay: missing API key');
+    return [];
+  }
+  const cleanQuery = String(query || '').trim().slice(0, 100);
+  if (!cleanQuery) return [];
+
+  const url = `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(cleanQuery)}&image_type=photo&per_page=${count}&safesearch=true&order=popular`;
+
+  try {
+    const r = await fetch(url);
+    if (!r.ok) {
+      const errText = await r.text().catch(() => '');
+      console.warn('Pixabay HTTP error:', r.status, errText.slice(0, 200));
+      return [];
+    }
+    const j = await r.json();
+    console.log(`Pixabay query "${cleanQuery}" → totalHits: ${j.totalHits || 0}`);
+    return (j.hits || []).slice(0, count).map(h => ({
+      id: h.id,
+      pageURL: h.pageURL,
+      previewURL: h.webformatURL,
+      largeURL: h.largeImageURL,
+      tags: h.tags
+    }));
+  } catch (e) {
+    console.warn('Pixabay fetch failed:', e.message);
+    return [];
+  }
 }
 
 /* ---------- GEMINI ---------- */
@@ -74,10 +106,7 @@ async function callGemini(keys, payload) {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             contents: payload.contents,
-            generationConfig: {
-              temperature: 0.3,
-              maxOutputTokens: 2400
-            }
+            generationConfig: { temperature: 0.3, maxOutputTokens: 2400 }
           })
         }
       );
@@ -138,38 +167,43 @@ app.post('/api/ask', async (req, res) => {
 
     const mode = String(body.mode || 'auto').toLowerCase();
     const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
-    const images = Array.isArray(body.images) ? body.images : [];
 
-    /* 1. Decide text vs image */
-    const imageIntent = wantsImage(rawText);
-    let pixabayResults = [];
-    if (imageIntent) {
-      const q = rawText.replace(/^(show me|generate|draw|find|get)\s+(an?\s+)?(image|picture|photo|illustration|diagram)?\s*(of|for|about)?\s*/i, '').trim() || rawText;
-      pixabayResults = await fetchPixabay(q, 2);
-    }
-
-    /* 2. Build system prompt */
+    /* System instruction (never shown in UI) */
     const sys = [
-      'You are Forge AI by Astral Technologies.',
+      'You are Forge AI, developed by Astral Technologies.',
+      'Never claim to be another company or model.',
       'You are an expert tutor and research assistant.',
       'For mathematics, physics, and engineering, ALWAYS format formulas in LaTeX.',
       'Use \\[ ... \\] for display equations and \\( ... \\) for inline equations.',
       'Show every step clearly, verify units/signs, and finish with a concise final answer.',
-      'If the user asks for an image, describe it briefly and include the returned Pixabay image URLs as markdown.'
+      'When the user asks to create, generate, show, or find an image, do not say you cannot display images — the system attaches matching Pixabay images automatically.'
     ].join(' ');
 
+    /* 1. Detect image request & fetch 2 Pixabay images */
+    const imageQuery = extractImageQuery(rawText);
+    let pixabayResults = [];
+    if (imageQuery) {
+      pixabayResults = await fetchPixabay(imageQuery, 2);
+    }
+
+    /* 2. Ask Gemini (with system identity as first context) */
     const contents = [
+      { role: 'user', parts: [{ text: `[System Instructions]: ${sys}` }] },
+      { role: 'model', parts: [{ text: 'Understood. I am Forge AI by Astral Technologies.' }] },
       ...history.map(h => ({
         role: h.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: String(h.text || '') }]
       })),
       {
         role: 'user',
-        parts: [{ text: rawText }]
+        parts: [{
+          text: imageQuery
+            ? `The user asked for an image of: "${imageQuery}". Acknowledge briefly in 1 sentence and say the matching images are shown below.`
+            : rawText
+        }]
       }
     ];
 
-    /* 3. Gemini first, Groq fallback */
     const keys = getGeminiKeys();
     let out = null;
 
@@ -195,19 +229,17 @@ app.post('/api/ask', async (req, res) => {
 
     let answer = cleanMath(out.text);
 
-    /* 4. Append Pixabay images if requested */
-    if (pixabayResults.length) {
-      answer += '\n\n**Images from Pixabay:**\n';
-      pixabayResults.forEach((img, i) => {
-        answer += `\n${i + 1}. ![${img.tags || 'image'}](${img.previewURL}) — [View](${img.pageURL})`;
-      });
+    /* 3. If image request returned nothing from Pixabay, tell user */
+    if (imageQuery && !pixabayResults.length) {
+      answer = `I couldn't find matching Pixabay images for **"${imageQuery}"**. Try a simpler description.`;
     }
 
     res.json({
       text: answer,
       provider: out.provider,
       model: out.model,
-      images: pixabayResults
+      images: pixabayResults,
+      imageQuery: imageQuery || null
     });
   } catch (e) {
     console.error('ASK ERROR:', e);
