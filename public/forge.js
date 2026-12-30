@@ -629,6 +629,68 @@ async function go(ov, retryTurnId = null, retryMsgIndex = -1) {
   }
 }
 
+let _astralLoaded = false;
+let _astralLoading = null;
+
+async function _loadAstral() {
+  if (_astralLoaded) return;
+  if (_astralLoading) return _astralLoading;
+
+  _astralLoading = (async () => {
+    if (!document.querySelector('link[data-astral]')) {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = './Astral/astral.css';
+      css.dataset.astral = '1';
+      document.head.appendChild(css);
+    }
+
+    const r = await fetch('./Astral/hub.html');
+    if (!r.ok) throw new Error(`hub.html ${r.status}`);
+    const html = await r.text();
+    if (/<!doctype|<html/i.test(html.slice(0, 200))) {
+      throw new Error('hub.html returned HTML doc (check server static /Astral mount)');
+    }
+    $('examHubMount').innerHTML = html;
+
+    if (!document.querySelector('script[data-astral]')) {
+      await new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.type = 'module';
+        sc.src = './Astral/astral.js';
+        sc.dataset.astral = '1';
+        sc.onload = resolve;
+        sc.onerror = () => reject(new Error('astral.js failed to load'));
+        document.body.appendChild(sc);
+      });
+    }
+
+    for (let i = 0; i < 20 && !window.ForgeExam; i++) {
+      await new Promise((r2) => setTimeout(r2, 100));
+    }
+    if (!window.ForgeExam) throw new Error('ForgeExam global missing');
+
+    _astralLoaded = true;
+  })();
+
+  try {
+    await _astralLoading;
+  } finally {
+    _astralLoading = null;
+  }
+}
+
+async function openExamHub() {
+  try {
+    if (!_astralLoaded) tt('Loading Exam Hub...');
+    await _loadAstral();
+    window.ForgeExam?.open?.();
+  } catch (e) {
+    console.error('Exam Hub load failed:', e);
+    tt('Exam Hub failed to load');
+  }
+}
+
 function dp() { if (pop) { pop.remove(); pop = null; } }
 function sp(b) {
   dp();
@@ -701,6 +763,62 @@ document.addEventListener('click', (e) => {
   if (pop && !e.target.closest?.('.pop')) dp();
 });
 
+document.addEventListener('keydown', (e) => {
+  const hub = document.getElementById('examHub');
+  if (e.key === 'Escape' && hub && !hub.hidden) {
+    if (!document.getElementById('ex-tutorScreen')?.hidden) window.ForgeExam?.closeTutor?.();
+    else if (!document.getElementById('ex-mbg')?.hidden) document.getElementById('ex-mbg').hidden = true;
+    else window.ForgeExam?.close?.();
+  }
+});
+
+(function () {
+  const s = 'I am Forge AI built by Novin';
+  const el = $('twt');
+  let i = 0, d = 0;
+  const tk = () => {
+    if (!el) return;
+    el.textContent = s.slice(0, i);
+    if (!d && i < s.length) { i++; setTimeout(tk, 75); }
+    else if (!d) { d = 1; setTimeout(tk, 1800); }
+    else if (i > 0) { i--; setTimeout(tk, 38); }
+    else { d = 0; setTimeout(tk, 500); }
+  };
+  tk();
+})();
+
+let _cs = null, _cf = 'environment';
+async function openCam() {
+  if (!navigator.mediaDevices?.getUserMedia) { $('cp').click(); return; }
+  try {
+    if (_cs) _cs.getTracks().forEach((t) => t.stop());
+    _cs = await navigator.mediaDevices.getUserMedia({ video: { facingMode: _cf }, audio: false });
+    $('camVid').srcObject = _cs;
+    $('camOv').classList.remove('hidden');
+  } catch { $('cp').click(); }
+}
+function closeCam() {
+  if (_cs) { _cs.getTracks().forEach((t) => t.stop()); _cs = null; }
+  $('camVid').srcObject = null;
+  $('camOv').classList.add('hidden');
+}
+function flipCam() { _cf = _cf === 'environment' ? 'user' : 'environment'; openCam(); }
+function snapCam() {
+  const v = $('camVid');
+  if (!v.videoWidth) return;
+  const c = document.createElement('canvas');
+  const maxDim = 1600;
+  let w = v.videoWidth, h = v.videoHeight;
+  if (w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(v, 0, 0, w, h);
+  fs.push({ n: 'photo-' + Date.now().toString(36) + '.jpg', mt: 'image/jpeg', img: c.toDataURL('image/jpeg', 0.85).split(',')[1] });
+  rt();
+  closeCam();
+  tt('Photo captured');
+}
+
+window.openExamHub = openExamHub;
 window.fetchPixabayImages = fetchPixabayImages;
 window.askForgeAI = ask;
 window.fmtForge = fmt;
