@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Forge Exam Hub</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Serif+4:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="astral.css">
+<link rel="stylesheet" href="./astral.css">
 </head>
 <body>
 
@@ -19,8 +19,8 @@
       <div class="xs mut">University of Astral</div>
     </div>
     <div class="seg" style="width:100%;justify-content:center">
-      <button id="as-reg" class="on" onclick="authMode('reg')">Create Account</button>
-      <button id="as-log" onclick="authMode('log')">Log In</button>
+      <button type="button" id="as-reg" class="on" onclick="authMode('reg')">Create Account</button>
+      <button type="button" id="as-log" onclick="authMode('log')">Log In</button>
     </div>
     <div id="auth-reg">
       <div class="g2" style="margin-bottom:8px">
@@ -29,19 +29,19 @@
       </div>
       <input id="aCourse" placeholder="Course / Program" style="margin-bottom:8px">
       <input id="aPhone" placeholder="Phone Number (identity)" inputmode="tel" style="margin-bottom:10px">
-      <button class="btn pri full" onclick="createAccount()">Create Account</button>
+      <button type="button" class="btn pri full" onclick="createAccount()">Create Account</button>
       <div class="xs mut" style="text-align:center;margin-top:8px">Your phone number is your identity. Log in from any device.</div>
     </div>
     <div id="auth-log" hidden>
       <input id="lPhone" placeholder="Phone Number" inputmode="tel" style="margin-bottom:10px">
-      <button class="btn pri full" onclick="loginAccount()">Log In</button>
+      <button type="button" class="btn pri full" onclick="loginAccount()">Log In</button>
       <div class="xs mut" style="text-align:center;margin-top:8px">Enter the phone number you registered with.</div>
     </div>
   </div>
 </div>
 
 <header class="hdr" id="appHdr" hidden>
-  <button class="brand" onclick="tab('home')">
+  <button type="button" class="brand" onclick="tab('home')">
     <span class="mark">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L4 7v2h16V7l-8-5zM6 9v10M10 9v10M14 9v10M18 9v10M3 19h18v2H3z"/></svg>
     </span>
@@ -51,10 +51,10 @@
     </span>
   </button>
   <div class="row">
-    <button class="ibtn" onclick="cycleTheme()" aria-label="Theme">
+    <button type="button" class="ibtn" onclick="cycleTheme()" aria-label="Theme">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2"/></svg>
     </button>
-    <button class="av" id="hAv" onclick="tab('settings')">NO</button>
+    <button type="button" class="av" id="hAv" onclick="tab('settings')">NO</button>
   </div>
 </header>
 
@@ -70,8 +70,8 @@
           <div class="xs" style="opacity:.86" id="homeMeta">—</div>
         </div>
         <div class="row">
-          <button class="btn bs" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.28)" onclick="openTutor()">Forge Tutor</button>
-          <button class="btn bs pri" onclick="tab('hall');hv('new')">Start Exam</button>
+          <button type="button" class="btn bs" style="background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.28)" onclick="openTutor()">Forge Tutor</button>
+          <button type="button" class="btn bs pri" onclick="tab('hall');hv('new')">Start Exam</button>
         </div>
       </div>
       <div style="margin-top:12px">
@@ -121,9 +121,9 @@
       <span class="bdg am">Written University Format</span>
     </div>
     <div class="seg">
-      <button id="hs-new" class="on" onclick="hv('new')">New Exam</button>
-      <button id="hs-paper" onclick="hv('paper')">Exam Paper</button>
-      <button id="hs-res" onclick="hv('res')">Results</button>
+      <button type="button" id="hs-new" class="on" onclick="hv('new')">New Exam</button>
+      <button type="button" id="hs-paper" onclick="hv('paper')">Exam Paper</button>
+      <button type="button" id="hs-res" onclick="hv('res')">Results</button>
     </div>
     <div id="hp-new"></div>
     <div id="hp-paper" hidden></div>
@@ -135,7 +135,7 @@
     <div id="tutorScreen">
       <header class="thdr">
         <div class="row">
-          <button class="ibtn" onclick="closeTutor()" aria-label="Back">
+          <button type="button" class="ibtn" onclick="closeTutor()" aria-label="Back">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
           </button>
           <div>
@@ -144,8 +144,8 @@
           </div>
         </div>
         <div class="row">
-          <button class="btn bs" onclick="expTutor()">Export</button>
-          <button class="btn bs" onclick="clrTutor()">Clear</button>
+          <button type="button" class="btn bs" onclick="expTutor()">Export</button>
+          <button type="button" class="btn bs" onclick="clrTutor()">Clear</button>
         </div>
       </header>
       <div id="tMsgs"><div class="twrap" id="tWrap"></div></div>
@@ -156,7 +156,7 @@
             <input type="file" accept="image/*" capture="environment" hidden onchange="snapTutorPhoto(this)">
           </label>
           <textarea id="tIn" rows="1" placeholder="Ask Mr Forge anything..." oninput="this.style.height='auto';this.style.height=Math.min(120,this.scrollHeight)+'px'"></textarea>
-          <button class="sbtn" onclick="sendTutor()">
+          <button type="button" class="sbtn" onclick="sendTutor()">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
           </button>
         </div>
@@ -168,8 +168,8 @@
   <section id="v-multi" hidden>
     <h1 style="font-size:23px;margin-bottom:10px">Main Hall — Multi-User Exams</h1>
     <div class="seg">
-      <button id="ms-pub" class="on" onclick="mv('pub')">Publish &amp; Join</button>
-      <button id="ms-lob" onclick="mv('lob')">Waiting Lobby</button>
+      <button type="button" id="ms-pub" class="on" onclick="mv('pub')">Publish &amp; Join</button>
+      <button type="button" id="ms-lob" onclick="mv('lob')">Waiting Lobby</button>
     </div>
     <div id="mp-pub">
       <div class="card">
@@ -177,14 +177,14 @@
         <div style="display:flex;flex-direction:column;gap:9px;margin-top:6px">
           <input id="muTopic" placeholder="Topic (e.g. Data Structures &amp; Algorithms)">
           <div class="g2"><input type="date" id="muDate"><input type="time" id="muTime" value="10:00"></div>
-          <button class="btn pri full" onclick="publishMulti()">Publish Exam</button>
+          <button type="button" class="btn pri full" onclick="publishMulti()">Publish Exam</button>
         </div>
       </div>
       <div class="card">
         <div class="ey">Join With Code</div>
         <div class="row" style="margin-top:6px">
           <input id="joinCode" placeholder="Enter 6-char code" style="flex:1;text-transform:uppercase">
-          <button class="btn dk" onclick="joinByCode()">Join Lobby</button>
+          <button type="button" class="btn dk" onclick="joinByCode()">Join Lobby</button>
         </div>
       </div>
       <div id="pubList"></div>
@@ -204,7 +204,7 @@
     <div class="card">
       <div class="btw" style="margin-bottom:6px">
         <h3>Saved Notes</h3>
-        <button class="btn bs pri" onclick="addBookmark()">+ Add</button>
+        <button type="button" class="btn bs pri" onclick="addBookmark()">+ Add</button>
       </div>
       <div id="bmList"></div>
     </div>
@@ -214,10 +214,10 @@
   <section id="v-settings" hidden>
     <h1 style="font-size:23px;margin-bottom:10px">Settings</h1>
     <div class="seg" id="tSeg">
-      <button data-tv="prof" class="on" onclick="tv('prof')">Profile</button>
-      <button data-tv="acad" onclick="tv('acad')">Academic</button>
-      <button data-tv="theme" onclick="tv('theme')">Themes</button>
-      <button data-tv="data" onclick="tv('data')">Data</button>
+      <button type="button" data-tv="prof" class="on" onclick="tv('prof')">Profile</button>
+      <button type="button" data-tv="acad" onclick="tv('acad')">Academic</button>
+      <button type="button" data-tv="theme" onclick="tv('theme')">Themes</button>
+      <button type="button" data-tv="data" onclick="tv('data')">Data</button>
     </div>
     <div id="tp-prof">
       <div class="card">
@@ -225,10 +225,10 @@
         <div class="g2" style="margin-bottom:8px"><input id="pN" placeholder="Full Name"><input id="pR" placeholder="Reg No"></div>
         <div class="g2" style="margin-bottom:8px"><input id="pCourse" placeholder="Course / Program"><input id="pPhone" placeholder="Phone Number" inputmode="tel"></div>
         <input id="pU" placeholder="University" style="margin-bottom:10px">
-        <button class="btn pri full" onclick="saveProf()">Save Profile</button>
+        <button type="button" class="btn pri full" onclick="saveProf()">Save Profile</button>
       </div>
       <div class="card">
-        <button class="btn full" style="color:var(--red);border-color:var(--red)" onclick="logout()">Log Out</button>
+        <button type="button" class="btn full" style="color:var(--red);border-color:var(--red)" onclick="logout()">Log Out</button>
       </div>
     </div>
     <div id="tp-acad" hidden>
@@ -247,7 +247,7 @@
             <option value="0.0">F (&lt;40)</option>
           </select>
         </div>
-        <button class="btn pri full" onclick="addGpa()">Add Course</button>
+        <button type="button" class="btn pri full" onclick="addGpa()">Add Course</button>
         <div style="overflow-x:auto;margin-top:10px"><table class="tbl" id="gpaTbl"></table></div>
       </div>
       <div class="card">
@@ -260,9 +260,9 @@
     </div>
     <div id="tp-data" hidden>
       <div class="card btw">
-        <button class="btn bs" onclick="window.print()">Print Summary</button>
-        <button class="btn bs" onclick="exportBackup()">Export JSON Backup</button>
-        <button class="btn bs" style="color:var(--red)" onclick="resetAll()">Reset Data</button>
+        <button type="button" class="btn bs" onclick="window.print()">Print Summary</button>
+        <button type="button" class="btn bs" onclick="exportBackup()">Export JSON Backup</button>
+        <button type="button" class="btn bs" style="color:var(--red)" onclick="resetAll()">Reset Data</button>
       </div>
     </div>
   </section>
@@ -270,27 +270,27 @@
 </main>
 
 <nav class="bnav" id="bnav" hidden>
-  <button data-t="home" class="on" onclick="tab('home')">
+  <button type="button" data-t="home" class="on" onclick="tab('home')">
     <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
     <span>Home</span>
   </button>
-  <button data-t="hall" onclick="tab('hall')">
+  <button type="button" data-t="hall" onclick="tab('hall')">
     <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
     <span>Exam Hall</span>
   </button>
-  <button data-t="tutor" onclick="tab('tutor')">
+  <button type="button" data-t="tutor" onclick="tab('tutor')">
     <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
     <span>Tutor</span>
   </button>
-  <button data-t="multi" onclick="tab('multi')">
+  <button type="button" data-t="multi" onclick="tab('multi')">
     <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
     <span>Main Hall</span>
   </button>
-  <button data-t="packs" onclick="tab('packs')">
+  <button type="button" data-t="packs" onclick="tab('packs')">
     <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
     <span>Packs</span>
   </button>
-  <button data-t="settings" onclick="tab('settings')">
+  <button type="button" data-t="settings" onclick="tab('settings')">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
     <span>Settings</span>
   </button>
@@ -299,6 +299,6 @@
 <div class="mbg" id="mbg" hidden onclick="if(event.target===this)this.hidden=true"><div class="mdl" id="mdl"></div></div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="astra.js"></script>
+<script src="./astral.js"></script>
 </body>
 </html>
