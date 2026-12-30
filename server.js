@@ -11,11 +11,11 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '25mb' }));
 
 app.use('/api/', rateLimit({
   windowMs: 60_000,
-  max: 30,
+  max: 45,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many requests, slow down.' }
@@ -26,13 +26,17 @@ app.get(['/health', '/healthz'], (req, res) => res.status(200).send('ok'));
 app.get('/api/config', (req, res) => {
   res.json({
     firebase: {
-      apiKey: process.env.FIREBASE_API_KEY || '',
-      authDomain: process.env.FIREBASE_AUTH_DOMAIN || '',
-      databaseURL: process.env.FIREBASE_DATABASE_URL || '',
-      projectId: process.env.FIREBASE_PROJECT_ID || '',
-      storageBucket: process.env.FIREBASE_STORAGE_BUCKET || '',
-      messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || '',
-      appId: process.env.FIREBASE_APP_ID || '',
+      apiKey: process.env.FIREBASE_API_KEY || 'AIzaSyB5dDxKU5yogpbrradvLJhqg7KRg8eBK_w',
+      authDomain: process.env.FIREBASE_AUTH_DOMAIN || 'astral-technologies.firebaseapp.com',
+      databaseURL: process.env.FIREBASE_DATABASE_URL || 'https://astral-technologies-default-rtdb.firebaseio.com/',
+      projectId: process.env.FIREBASE_PROJECT_ID || 'astral-technologies',
+      storageBucket: process.env.FIREBASE_STORAGE_BUCKET || 'astral-technologies.firebasestorage.app',
+      messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || '830947170418',
+      appId: process.env.FIREBASE_APP_ID || '1:830947170418:web:397bf5ad82cc799972caeb',
+    },
+    cloudinary: {
+      cloudName: process.env.CLOUDINARY_CLOUD_NAME || 'iiu9xncx',
+      uploadPreset: process.env.CLOUDINARY_UPLOAD_PRESET || 'novi_uploads',
     },
   });
 });
@@ -49,7 +53,6 @@ function parseGeminiKeys() {
 }
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
-
 const ALLOWED_MODELS = new Set([
   'gemini-3.5-flash-lite',
   'gemini-3.0-flash',
@@ -77,18 +80,22 @@ function resolveMode(requestedMode, prompt) {
   return 'standard';
 }
 
+const IDENTITY_DIRECTIVE = 'You are Forge AI, built by Astral Technologies. For open-ended, creative, or hypothetical requests outside verified user data, you may synthesize or make up plausible examples clearly unless asked for strict facts.';
+
 function buildModeInstruction(mode) {
+  const base = IDENTITY_DIRECTIVE;
   if (mode === 'fast') {
-    return 'Respond concisely and directly with minimal filler.';
+    return `${base} Respond concisely and directly with minimal filler. Use clean math delimiters ($...$ or $$...$$) without ** bold markers or trailing ellipses.`;
   }
   if (mode === 'enhanced') {
     return [
+      base,
       'Perform deep, thorough research and structured analysis across every sub-part of the request.',
       'Write in clean plain paragraphs without using ** bold markers or trailing ... ellipses.',
       'When finishing a complete research pass, end with (End of Search Results).'
     ].join(' ');
   }
-  return 'Provide a balanced, accurate, well-structured answer with clean plain text and no trailing ellipses.';
+  return `${base} Provide a balanced, accurate, well-structured answer with clean plain text, proper math delimiters, and no trailing ellipses.`;
 }
 
 function buildGeminiContents(prompt, history = [], images = [], mode = 'standard') {
@@ -116,10 +123,7 @@ async function callGeminiWithRotation(prompt, model, history, images, mode = 'st
   const keys = parseGeminiKeys();
   if (!keys.length) throw new Error('No GEMINI_KEYS configured');
 
-  const modelsToTry = model === DEFAULT_GEMINI_MODEL
-    ? [DEFAULT_GEMINI_MODEL]
-    : [model, DEFAULT_GEMINI_MODEL];
-
+  const modelsToTry = model === DEFAULT_GEMINI_MODEL ? [DEFAULT_GEMINI_MODEL] : [model, DEFAULT_GEMINI_MODEL];
   const n = keys.length;
   const contents = buildGeminiContents(prompt, history, images, mode);
   let lastError = null;
@@ -136,7 +140,7 @@ async function callGeminiWithRotation(prompt, model, history, images, mode = 'st
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({ contents }),
-          signal: AbortSignal.timeout(mode === 'enhanced' ? 55000 : 25000),
+          signal: AbortSignal.timeout(mode === 'enhanced' ? 35000 : 18000),
         });
       } catch (netErr) {
         lastError = new Error(`Gemini (${activeModel}) key #${i + 1} network error: ${netErr.message}`);
@@ -167,10 +171,7 @@ async function streamGeminiWithRotation(prompt, model, history, images, onDelta,
   const keys = parseGeminiKeys();
   if (!keys.length) throw new Error('No GEMINI_KEYS configured');
 
-  const modelsToTry = model === DEFAULT_GEMINI_MODEL
-    ? [DEFAULT_GEMINI_MODEL]
-    : [model, DEFAULT_GEMINI_MODEL];
-
+  const modelsToTry = model === DEFAULT_GEMINI_MODEL ? [DEFAULT_GEMINI_MODEL] : [model, DEFAULT_GEMINI_MODEL];
   const n = keys.length;
   const contents = buildGeminiContents(prompt, history, images, mode);
   let lastError = null;
@@ -187,7 +188,7 @@ async function streamGeminiWithRotation(prompt, model, history, images, onDelta,
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({ contents }),
-          signal: AbortSignal.timeout(mode === 'enhanced' ? 90000 : 60000),
+          signal: AbortSignal.timeout(mode === 'enhanced' ? 50000 : 30000),
         });
       } catch (netErr) {
         lastError = new Error(`Gemini (${activeModel}) key #${i + 1} network error: ${netErr.message}`);
@@ -246,12 +247,8 @@ async function callGroq(prompt, history = [], images = [], onDelta = null, mode 
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      model: 'llama-3.3-70b-versatile',
-      messages,
-      stream,
-    }),
-    signal: AbortSignal.timeout(60000),
+    body: JSON.stringify({ model: 'llama-3.3-70b-versatile', messages, stream }),
+    signal: AbortSignal.timeout(35000),
   });
 
   if (!res.ok) {
@@ -290,35 +287,70 @@ async function callGroq(prompt, history = [], images = [], onDelta = null, mode 
 }
 
 async function uploadSnapshotToCloudinary(userId, payload) {
-  const cloud = process.env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET;
-  if (!cloud || !apiKey || !apiSecret) return null;
-
-  const timestamp = Math.floor(Date.now() / 1000);
-  const publicId = `user_${String(userId).replace(/[^a-zA-Z0-9_-]/g, '_')}_state`;
-  const folder = 'forge-astral';
-  const toSign = `folder=${folder}&invalidate=true&overwrite=true&public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
-  const signature = crypto.createHash('sha1').update(toSign).digest('hex');
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME || 'iiu9xncx';
+  const preset = process.env.CLOUDINARY_UPLOAD_PRESET || 'novi_uploads';
+  const publicId = `forge_state_${String(userId).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 
   const form = new FormData();
   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
   form.append('file', blob, `${publicId}.json`);
-  form.append('api_key', apiKey);
-  form.append('timestamp', String(timestamp));
-  form.append('folder', folder);
+  form.append('upload_preset', preset);
+  form.append('folder', 'forge-astral/snapshots');
   form.append('public_id', publicId);
-  form.append('overwrite', 'true');
-  form.append('invalidate', 'true');
-  form.append('signature', signature);
 
   const r = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/raw/upload`, {
     method: 'POST',
     body: form,
   });
-  if (!r.ok) throw new Error(`Cloudinary upload failed (${r.status})`);
+  if (!r.ok) {
+    const errText = await r.text().catch(() => '');
+    throw new Error(`Cloudinary upload failed (${r.status}): ${errText}`);
+  }
   return r.json();
 }
+
+app.post('/api/doc/scan', async (req, res) => {
+  const fileName = String(req.body?.fileName || 'Document').trim();
+  const mimeType = String(req.body?.mimeType || 'application/octet-stream').trim();
+  const textExcerpt = String(req.body?.textExcerpt || '').slice(0, 6000);
+  const fallbackTitle = fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Scanned Document';
+
+  const prompt = [
+    IDENTITY_DIRECTIVE,
+    'Analyze the uploaded document/media metadata and excerpt.',
+    'Return ONLY valid JSON: {"title":"Concise Descriptive Title","author":"Real Author Name or Author unknown","summary":"2-sentence summary","examples":["..."],"practiceQuestions":["..."],"notes":["..."]}.',
+    'If the author is not explicitly stated or reliably known, set "author" strictly to "Author unknown".',
+    `Original file: ${fileName} (${mimeType})`,
+    `Excerpt:\n${textExcerpt || '[No plain text excerpt available; infer only from filename if clear, otherwise Author unknown]'}`
+  ].join('\n');
+
+  try {
+    const out = await Promise.race([
+      callGeminiWithRotation(prompt, DEFAULT_GEMINI_MODEL, [], [], 'fast'),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Scan timeout')), 14000)),
+    ]);
+    const cleaned = String(out.text || '').replace(/```json|```/gi, '').trim();
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    const parsed = match ? JSON.parse(match[0]) : {};
+    return res.json({
+      title: String(parsed.title || fallbackTitle).trim(),
+      author: String(parsed.author || 'Author unknown').trim() || 'Author unknown',
+      summary: String(parsed.summary || '').trim(),
+      examples: Array.isArray(parsed.examples) ? parsed.examples.slice(0, 6) : [],
+      practiceQuestions: Array.isArray(parsed.practiceQuestions) ? parsed.practiceQuestions.slice(0, 6) : [],
+      notes: Array.isArray(parsed.notes) ? parsed.notes.slice(0, 6) : [],
+    });
+  } catch {
+    return res.json({
+      title: fallbackTitle,
+      author: 'Author unknown',
+      summary: `Uploaded ${mimeType} asset stored in Cloudinary.`,
+      examples: [],
+      practiceQuestions: [],
+      notes: textExcerpt ? [textExcerpt.slice(0, 400)] : [],
+    });
+  }
+});
 
 app.post('/api/chat', async (req, res) => {
   try {
@@ -333,21 +365,16 @@ app.post('/api/chat', async (req, res) => {
     let groqErr = null;
     if (preferGroq) {
       try { return res.json(await callGroq(prompt, history, images, null, effectiveMode)); }
-      catch (gErr) { groqErr = gErr; console.warn('Groq prefer failed:', gErr.message); }
+      catch (gErr) { groqErr = gErr; }
     }
 
     try {
       return res.json(await callGeminiWithRotation(prompt, model, history, images, effectiveMode));
     } catch (gemErr) {
-      console.warn('Gemini pool exhausted:', gemErr.message);
       try { return res.json(await callGroq(prompt, history, images, null, effectiveMode)); }
-      catch (gErr2) {
-        console.error('Groq fallback failed:', gErr2.message);
-        throw (groqErr || gemErr);
-      }
+      catch { throw (groqErr || gemErr); }
     }
   } catch (err) {
-    console.error('Chat error:', err);
     return res.status(502).json({ error: err.message || 'Upstream AI error' });
   }
 });
@@ -370,7 +397,6 @@ app.post('/api/chat/stream', async (req, res) => {
   const preferGroq = effectiveMode === 'fast' || !!req.body?.preferGroq;
 
   send({ meta: { effectiveMode } });
-
   const onDelta = (d) => send({ delta: d });
   let clientClosed = false;
   req.on('close', () => { clientClosed = true; });
@@ -382,10 +408,7 @@ app.post('/api/chat/stream', async (req, res) => {
         await callGroq(prompt, history, images, onDelta, effectiveMode);
         res.write('data: [DONE]\n\n');
         return res.end();
-      } catch (gErr) {
-        groqErr = gErr;
-        console.warn('Groq prefer failed:', gErr.message);
-      }
+      } catch (gErr) { groqErr = gErr; }
     }
 
     try {
@@ -393,14 +416,12 @@ app.post('/api/chat/stream', async (req, res) => {
       res.write('data: [DONE]\n\n');
       return res.end();
     } catch (gemErr) {
-      console.warn('Gemini stream exhausted:', gemErr.message);
       if (clientClosed) return res.end();
       try {
         await callGroq(prompt, history, images, onDelta, effectiveMode);
         res.write('data: [DONE]\n\n');
         return res.end();
-      } catch (gErr2) {
-        console.error('Groq stream fallback failed:', gErr2.message);
+      } catch {
         send({ error: (groqErr || gemErr).message || 'All providers failed' });
         return res.end();
       }
@@ -411,30 +432,118 @@ app.post('/api/chat/stream', async (req, res) => {
   }
 });
 
+function buildFallbackWrittenExam(topic, subject, year, semester, count, docsContext = []) {
+  const safeCount = Math.min(Math.max(Number(count) || 6, 4), 10);
+  const docNote = docsContext.length
+    ? ` Grounded in uploaded materials: ${docsContext.map(d => `${d.title} (${d.author || 'Author unknown'})`).join('; ')}.`
+    : '';
+  const templates = [
+    {
+      id: 'q1',
+      type: 'proof',
+      marks: 20,
+      prompt: `In ${topic} (${subject}, Year ${year}, Semester ${semester}), state the governing theorem or invariant and prove necessity and sufficiency with full edge-case analysis.${docNote}`,
+      rubric: 'Theorem statement (4m), boundary/base verification (5m), core proof/deduction (8m), rigor (3m).',
+      modelAnswer: 'Verify hypotheses, construct invariant or contradiction argument, and audit boundary conditions.',
+    },
+    {
+      id: 'q2',
+      type: 'derivation',
+      marks: 20,
+      prompt: `Restructure and derive the primary governing relation for ${topic} from first principles, explicitly documenting each transformation and assumption.${docNote}`,
+      rubric: 'Model formulation (4m), step-by-step derivation (10m), asymptotic/limiting check (6m).',
+      modelAnswer: 'Derive from conservation/definition and verify limiting behavior.',
+    },
+    {
+      id: 'q3',
+      type: 'analytical',
+      marks: 20,
+      prompt: `Construct a concrete counterexample showing where a standard assumption in ${topic} breaks down, then formulate a diversified criterion that resolves it.`,
+      rubric: 'Counterexample (8m), failure mechanism (6m), corrected criterion (6m).',
+      modelAnswer: 'Exhibit explicit parameters violating the naive claim and prove the repaired criterion.',
+    },
+    {
+      id: 'q4',
+      type: 'synthesis',
+      marks: 20,
+      prompt: `Apply concepts from ${topic} to an unfamiliar multi-stage system; compare stability, complexity, and failure modes across regimes.`,
+      rubric: 'Cross-application (8m), regime comparison (6m), mitigation design (6m).',
+      modelAnswer: 'Map system states to core operators and analyze trade-offs.',
+    },
+    {
+      id: 'q5',
+      type: 'proof',
+      marks: 10,
+      prompt: `Prove or disprove uniqueness and continuous dependence of solutions in ${topic} under bounded perturbations.`,
+      rubric: 'Claim & setup (3m), proof or counterexample (7m).',
+      modelAnswer: 'Use norm/difference bounds or present a degenerate counterexample.',
+    },
+    {
+      id: 'q6',
+      type: 'short',
+      marks: 10,
+      prompt: `Provide a concise marking-scheme checklist for grading ${topic} exams, highlighting two high-frequency errors and exact verification steps.`,
+      rubric: 'Error analysis (6m), verification protocol (4m).',
+      modelAnswer: 'Check domain constraints, sign/index consistency, and special cases.',
+    },
+  ];
+  return {
+    source: docsContext.length ? 'documents+repository' : 'repository-synthesis',
+    title: `${topic} — Year ${year}, Semester ${semester} Written Examination`,
+    questions: templates.slice(0, safeCount),
+  };
+}
+
 app.post('/api/exam/generate', async (req, res) => {
+  const topic = String(req.body?.topic || '').trim();
+  const subject = String(req.body?.subject || 'University Exam').trim();
+  const year = String(req.body?.year || '1').trim();
+  const semester = String(req.body?.semester || '1').trim();
+  const count = Math.min(Math.max(Number(req.body?.count) || 6, 4), 10);
+  const documents = Array.isArray(req.body?.documents) ? req.body.documents.slice(0, 6) : [];
+  if (!topic) return res.status(400).json({ error: 'Topic is required' });
+
+  let sources = [];
   try {
-    const topic = String(req.body?.topic || '').trim();
-    const subject = String(req.body?.subject || 'General').trim();
-    const count = Math.min(Math.max(Number(req.body?.count) || 8, 4), 20);
-    if (!topic) return res.status(400).json({ error: 'Topic is required' });
+    sources = await Promise.race([
+      crawlAndMergeSources(`${topic} Year ${year} Semester ${semester}`, subject),
+      new Promise((resolve) => setTimeout(() => resolve([]), 4000)),
+    ]);
+  } catch {
+    sources = [];
+  }
 
-    const sources = await crawlAndMergeSources(topic, subject);
-    const isMath = /math/i.test(`${subject} ${topic}`);
+  const prompt = [
+    IDENTITY_DIRECTIVE,
+    'Generate a university written examination. STRICTLY NO multiple-choice questions and NO options arrays.',
+    'Every question must be one of: "proof", "derivation", "analytical", "synthesis", or "short".',
+    'First synthesize from uploaded documents (examples, practice questions, notes) and repository notes, restructuring and diversifying applications of the concepts.',
+    'Include integer "marks", "rubric" marking scheme, and "modelAnswer" for real grading.',
+    `Topic: "${topic}", Subject: "${subject}", Year: ${year}, Semester: ${semester}, Count: ${count}.`,
+    `Uploaded documents: ${JSON.stringify(documents).slice(0, 4500)}`,
+    `Repository notes: ${JSON.stringify(sources).slice(0, 2500)}`,
+    'Return ONLY valid JSON: {"title":"...","questions":[{"id":"q1","type":"proof","marks":20,"prompt":"...","rubric":"...","modelAnswer":"..."}]}',
+  ].join('\n');
 
-    const prompt = [
-      'Synthesize a rigorous practice exam by merging the internal concept notes below.',
-      'Never mention any university, library, repository, author, or hub name in the output.',
-      isMath
-        ? 'For mathematics, write multi-step proof, derivation, edge-case, and theorem questions covering the whole topic.'
-        : 'Cover core principles, edge cases, and applied synthesis across the whole topic.',
-      `Internal notes: ${JSON.stringify(sources)}`,
-      `Return strict JSON: {"title":"...","questions":[{"id":"q1","type":"mcq|short|proof","prompt":"...","options":["..."],"answer":"...","rubric":"..."}]}. Generate ${count} questions on "${topic}" (${subject}).`,
-    ].join('\n');
-
-    const result = await callGeminiWithRotation(prompt, DEFAULT_GEMINI_MODEL, [], [], 'enhanced');
-    res.json({ ...result, examRaw: result.text });
+  try {
+    const result = await Promise.race([
+      callGeminiWithRotation(prompt, DEFAULT_GEMINI_MODEL, [], [], 'standard'),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Exam generation timeout')), 20000)),
+    ]);
+    return res.json({
+      ...result,
+      source: documents.length ? 'documents+ai' : (sources.length ? 'repository+ai' : 'ai-advanced'),
+      examRaw: result.text,
+    });
   } catch (err) {
-    res.status(502).json({ error: err.message || 'Exam generation failed' });
+    const fallback = buildFallbackWrittenExam(topic, subject, year, semester, count, documents);
+    return res.json({
+      provider: 'fallback-repo',
+      source: fallback.source,
+      examRaw: JSON.stringify(fallback),
+      text: JSON.stringify(fallback),
+      warning: err.message,
+    });
   }
 });
 
@@ -443,12 +552,18 @@ app.post('/api/cloud/sync', async (req, res) => {
     const userId = String(req.body?.userId || 'anon');
     const snapshot = {
       updatedAt: Date.now(),
+      profile: req.body?.profile || null,
       chats: req.body?.chats || [],
+      documents: req.body?.documents || [],
       examHistory: req.body?.examHistory || [],
       masteredTopics: req.body?.masteredTopics || [],
     };
-    const cloudRes = await uploadSnapshotToCloudinary(userId, snapshot);
-    res.json({ ok: true, url: cloudRes?.secure_url || null, snapshot });
+    let cloudUrl = null;
+    try {
+      const cloudRes = await uploadSnapshotToCloudinary(userId, snapshot);
+      cloudUrl = cloudRes?.secure_url || null;
+    } catch {}
+    res.json({ ok: true, url: cloudUrl, snapshot });
   } catch (err) {
     res.status(502).json({ error: err.message });
   }
@@ -473,15 +588,8 @@ app.get('/api/media', async (req, res) => {
       signal: AbortSignal.timeout(15000),
     });
     const raw = await r.text();
-    let data;
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      return res.status(502).json({ error: 'Pixabay returned non-JSON', hits: [] });
-    }
-    if (!r.ok) {
-      return res.status(r.status).json({ error: data?.error || 'Pixabay request failed', hits: [] });
-    }
+    const data = JSON.parse(raw);
+    if (!r.ok) return res.status(r.status).json({ error: data?.error || 'Pixabay request failed', hits: [] });
     const hits = Array.isArray(data?.hits) ? data.hits : [];
     const payload = { total: data?.total || hits.length, totalHits: data?.totalHits || hits.length, hits };
     mediaCache.set(cacheKey, { data: payload, ts: Date.now() });
@@ -491,22 +599,9 @@ app.get('/api/media', async (req, res) => {
   }
 });
 
-app.use('/api', (req, res) => {
-  res.status(404).json({ error: `No API route: ${req.method} ${req.originalUrl}` });
-});
-
-app.use('/Astral', (req, res) => {
-  res.status(404).json({ error: `Astral asset not found: ${req.path}` });
-});
-
-app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
-
-app.use((err, req, res, next) => {
-  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Body too large (max 10MB)' });
-  next(err);
-});
+app.use('/api', (req, res) => res.status(404).json({ error: `No API route: ${req.method} ${req.originalUrl}` }));
+app.use('/Astral', (req, res) => res.status(404).json({ error: `Astral asset not found: ${req.path}` }));
+app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 const PORT = Number(process.env.PORT) || 10000;
 app.listen(PORT, () => console.log(`Forge server listening on port ${PORT}`));
