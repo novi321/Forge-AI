@@ -142,10 +142,9 @@
 
   <div class="toast" id="tt"></div>
 
-  <!-- Exam Hub mounts here lazily from ./Astral/ -->
   <div id="examHubMount"></div>
 
-  <script src="./math-render.js" defer></script>
   <script src="./forge.js" defer></script>
+  <script src="./math-render.js" defer onerror="console.warn('math-render.js missing — using fallback math')"></script>
 </body>
 </html>
