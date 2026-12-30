@@ -17,19 +17,14 @@
     `;
     document.body.appendChild(host);
 
-    const closeBtn = host.querySelector('#closeAstralHostBtn');
-    closeBtn.addEventListener('click', () => setAstralMode(false));
+    host.querySelector('#closeAstralHostBtn').addEventListener('click', () => setAstralMode(false));
 
     window.addEventListener('message', (event) => {
-      if (event.data && event.data.type === 'FORGE_CLOSE_ASTRAL') {
-        setAstralMode(false);
-      }
+      if (event.data && event.data.type === 'FORGE_CLOSE_ASTRAL') setAstralMode(false);
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !host.hidden) {
-        setAstralMode(false);
-      }
+      if (e.key === 'Escape' && !host.hidden) setAstralMode(false);
     });
 
     return host;
