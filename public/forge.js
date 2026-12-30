@@ -3,6 +3,13 @@ const QK = 'fm_q';
 const MK = 'fm_m';
 const PG = '<svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4v3M7 11l9-4 9 4M10 11v4h12v-4M6 19l10-4 10 4M9 19v8h14v-8M14 27v-4h4v4"/></svg>';
 
+const SVG_COPY = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const SVG_EDIT = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const SVG_EXPAND = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+const SVG_EXPORT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+const SVG_PDF = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#f87171" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 15h8"/></svg>';
+const SVG_DOCX = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#60a5fa" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>';
+
 let _sr = 0;
 const scB = () => {
   if (_sr) return;
@@ -24,6 +31,7 @@ const cleanText = (s) => String(s || '')
   .trim();
 const tt = (m) => {
   const t = $('tt');
+  if (!t) return;
   t.textContent = m;
   t.classList.add('show');
   clearTimeout(t._h);
@@ -49,12 +57,20 @@ let holdId = null;
 let multi = 0;
 let sel = new Set();
 
+function detectClientAutoMode(prompt = '') {
+  const q = String(prompt || '').trim();
+  const deep = /(deep research|comprehensive|exhaustive|prove|derive|architecture|compare|audit|full guide)/i.test(q);
+  if (deep || q.length > 420) return 'enhanced';
+  if (q.length < 85 && !/\b(explain|why|how|code|exam|math)\b/i.test(q)) return 'fast';
+  return 'standard';
+}
+
 function sm(m) {
   md = ['Auto', 'Fast', 'Standard', 'Enhanced'].includes(m) ? m : 'Auto';
   wr(MK, md);
-  $('ml').textContent = md;
-  ['A', 'F', 'S', 'E'].forEach((k) => $('c' + k).classList.toggle('hidden', md[0] !== k));
-  $('mn').classList.add('hidden');
+  if ($('ml')) $('ml').textContent = md;
+  ['A', 'F', 'S', 'E'].forEach((k) => $(`c${k}`)?.classList.toggle('hidden', md[0] !== k));
+  $('mn')?.classList.add('hidden');
   $('mp')?.classList.remove('open');
 }
 sm(md);
@@ -94,6 +110,27 @@ async function pf(ls) {
     }
   }
   rt();
+}
+
+async function fetchPixabayImages(query, targetTurnId = null) {
+  const q = String(query || '').trim() || 'science';
+  const r = await fetch(`/api/media?q=${encodeURIComponent(q)}`);
+  const data = await r.json().catch(() => ({ hits: [] }));
+  const hits = Array.isArray(data?.hits) ? data.hits : [];
+  if (!r.ok || !hits.length) {
+    tt(data?.error || 'No Pixabay images found');
+    return [];
+  }
+  if (targetTurnId) {
+    const box = $(`m${targetTurnId}`);
+    if (box) {
+      box.className = 'media-grid';
+      box.innerHTML = hits.slice(0, 4).map((h) => (
+        `<img src="${esc(h.webformatURL || h.previewURL)}" alt="${esc(h.tags || q)}" loading="lazy">`
+      )).join('');
+    }
+  }
+  return hits;
 }
 
 const gc = () => {
@@ -140,7 +177,7 @@ function oc(id) {
       u = x.x;
       d.innerHTML = `<div class="ub">${esc(x.x)}</div>`;
     } else {
-      const k = 'h_' + id + '_' + i;
+      const k = `h_${id}_${i}`;
       A[k] = x.x;
       Q[k] = u;
       d.innerHTML = `<div class="rp">${fmt(x.x)}</div><div class="acts">${actsHtml(k, i)}</div>`;
@@ -206,23 +243,78 @@ const rc = () => {
     </div>`).join('') || '<span style="color:var(--f3)">No chats yet.</span>';
 };
 
-window.openHtmlBlobPreview = (preId) => {
-  const code = $(preId)?.textContent || '';
-  const blob = new Blob([code], { type: 'text/html;charset=utf-8' });
+window.switchCodeCardTab = (cardId, mode) => {
+  const card = $(cardId);
+  if (!card) return;
+  const codePane = card.querySelector('[data-pane="code"]');
+  const prevPane = card.querySelector('[data-pane="preview"]');
+  const tabs = card.querySelectorAll('.cb-tab');
+  tabs.forEach((b) => b.classList.toggle('active', b.dataset.tab === mode));
+
+  if (mode === 'preview' && prevPane) {
+    codePane.classList.add('hidden');
+    prevPane.classList.remove('hidden');
+    const frame = prevPane.querySelector('iframe');
+    const raw = codePane.querySelector('pre')?.textContent || '';
+    if (frame && !frame.dataset.loaded) {
+      const blob = new Blob([raw], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      frame.src = url;
+      frame.dataset.loaded = '1';
+      frame.dataset.blobUrl = url;
+    }
+  } else {
+    prevPane?.classList.add('hidden');
+    codePane?.classList.remove('hidden');
+  }
+};
+
+window.openHtmlBlobPreview = (cardId) => {
+  const card = $(cardId);
+  const raw = card?.querySelector('[data-pane="code"] pre')?.textContent || '';
+  const blob = new Blob([raw], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   window.open(url, '_blank', 'noopener');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };
 
+window.toggleCodeCardExpand = (cardId) => {
+  const card = $(cardId);
+  card?.querySelectorAll('.cb-pane').forEach((p) => p.classList.toggle('expanded'));
+};
+
 function renderCodeBlock(lang, rawCode) {
   const norm = String(lang || 'code').trim().toLowerCase();
-  const id = 'k' + Math.random().toString(36).slice(2, 7);
+  const cardId = `cb_${Math.random().toString(36).slice(2, 8)}`;
+  const preId = `pre_${Math.random().toString(36).slice(2, 8)}`;
   const isHtml = norm === 'html' || norm === 'htm';
-  const label = isHtml ? 'html [Code]' : esc(norm || 'code');
-  const previewBtn = isHtml
-    ? `<button type="button" onclick="openHtmlBlobPreview('${id}')">Preview</button>`
+
+  const leftControls = isHtml
+    ? `<div class="cb-tabs">
+         <button type="button" class="cb-tab active" data-tab="code" onclick="switchCodeCardTab('${cardId}','code')">Code</button>
+         <button type="button" class="cb-tab" data-tab="preview" onclick="switchCodeCardTab('${cardId}','preview')">Preview</button>
+       </div>`
+    : `<span style="font-size:12px;font-weight:600;color:#cbd5e1">${esc(norm || 'code')}</span>`;
+
+  const expandAction = isHtml
+    ? `<button type="button" class="cb-icon-btn" title="Open Blob Preview" onclick="openHtmlBlobPreview('${cardId}')">${SVG_EXPAND}</button>`
+    : `<button type="button" class="cb-icon-btn" title="Expand" onclick="toggleCodeCardExpand('${cardId}')">${SVG_EXPAND}</button>`;
+
+  const previewPane = isHtml
+    ? `<div class="cb-pane hidden" data-pane="preview"><iframe class="cb-preview-frame" sandbox="allow-scripts"></iframe></div>`
     : '';
-  return `<div class="cb" data-lang="${esc(norm)}"><div class="ch"><span>${label}</span><span class="cb-actions">${previewBtn}<button type="button" onclick="navigator.clipboard?.writeText($('${id}').textContent).then(()=>tt('Copied'))">Copy</button></span></div><pre id="${id}">${esc(rawCode)}</pre></div>`;
+
+  return `<div class="cb-card" id="${cardId}">
+    <div class="cb-bar">
+      ${leftControls}
+      <div class="cb-tools">
+        <button type="button" class="cb-icon-btn" title="Copy" onclick="navigator.clipboard?.writeText($('${preId}').textContent).then(()=>tt('Copied'))">${SVG_COPY}</button>
+        ${expandAction}
+      </div>
+    </div>
+    <div class="cb-pane" data-pane="code"><pre id="${preId}">${esc(rawCode)}</pre></div>
+    ${previewPane}
+  </div>`;
 }
 
 function fmt(s) {
@@ -255,6 +347,37 @@ function fmt(s) {
   return t;
 }
 
+window.toggleExportMenu = (menuId) => {
+  document.querySelectorAll('.export-menu').forEach((el) => {
+    if (el.id !== menuId) el.classList.add('hidden');
+  });
+  $(menuId)?.classList.toggle('hidden');
+};
+
+window.exportReplyDocx = (replyId) => {
+  const text = cleanText(A[replyId] || '');
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Forge Reply</title></head><body>${text.split('\n\n').map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</body></html>`;
+  const blob = new Blob([html], { type: 'application/msword' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `forge-reply-${replyId}.doc`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  $(`exp_${replyId}`)?.classList.add('hidden');
+};
+
+window.exportReplyPdf = (replyId) => {
+  const text = cleanText(A[replyId] || '');
+  const win = window.open('', '_blank', 'noopener');
+  if (!win) return;
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Forge PDF</title><style>body{font-family:system-ui,sans-serif;padding:32px;line-height:1.6;color:#111;max-width:760px;margin:auto;white-space:pre-wrap;}</style></head><body>${esc(text)}</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
+  $(`exp_${replyId}`)?.classList.add('hidden');
+};
+
 window.doShare = (id) => {
   const text = A[id] || '';
   if (navigator.share) return navigator.share({ text }).catch(() => {});
@@ -262,13 +385,18 @@ window.doShare = (id) => {
 };
 
 const actsHtml = (id, msgIndex = -1) => `
-  <button type="button" class="ab" onclick="navigator.clipboard?.writeText(A['${id}']||'').then(()=>tt('Copied'))">
-    <svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-  </button>
-  <button type="button" class="ab" onclick="go(Q['${id}'], '${id}', ${msgIndex})">
+  <button type="button" class="ab" title="Copy" onclick="navigator.clipboard?.writeText(A['${id}']||'').then(()=>tt('Copied'))">${SVG_COPY}</button>
+  <button type="button" class="ab" title="Retry" onclick="go(Q['${id}'], '${id}', ${msgIndex})">
     <svg class="ic" viewBox="0 0 24 24"><path d="M23 4v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg>
   </button>
-  <button type="button" class="ab" onclick="doShare('${id}')">
+  <div class="export-wrap">
+    <button type="button" class="ab" title="Export" onclick="event.stopPropagation();toggleExportMenu('exp_${id}')">${SVG_EXPORT}</button>
+    <div class="export-menu hidden" id="exp_${id}">
+      <button type="button" class="export-item" onclick="exportReplyPdf('${id}')">${SVG_PDF}<span>Export to PDF</span></button>
+      <button type="button" class="export-item" onclick="exportReplyDocx('${id}')">${SVG_DOCX}<span>Export to Word/DOCX</span></button>
+    </div>
+  </div>
+  <button type="button" class="ab" title="Share" onclick="doShare('${id}')">
     <svg class="ic" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
   </button>`;
 
@@ -287,6 +415,7 @@ const net = (e) => !navigator.onLine || /failed to fetch|networkerror|load faile
 const sB = (o) => {
   busy = o;
   const b = $('sb');
+  if (!b) return;
   b.classList.toggle('stop', !!o);
   b.innerHTML = o
     ? '<svg class="ic" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>'
@@ -301,20 +430,24 @@ const MODEL_MAP = {
 };
 
 async function ask(p, cb, sig) {
+  const requestedMode = (p.mode || 'auto').toLowerCase();
+  const effectiveMode = requestedMode === 'auto' ? detectClientAutoMode(p.prompt) : requestedMode;
+
   const body = {
     prompt: p.prompt,
     history: p.history || [],
     images: p.images || [],
-    model: MODEL_MAP[p.mode] || MODEL_MAP.auto,
-    preferGroq: p.mode === 'fast',
+    mode: requestedMode,
+    model: MODEL_MAP[effectiveMode] || MODEL_MAP.standard,
+    preferGroq: effectiveMode === 'fast',
   };
 
   let timeoutId;
   let combinedSig = sig;
   if (typeof AbortSignal.any === 'function') {
-    combinedSig = AbortSignal.any([sig, AbortSignal.timeout(90000)]);
+    combinedSig = AbortSignal.any([sig, AbortSignal.timeout(120000)]);
   } else {
-    timeoutId = setTimeout(() => { try { sig?.abort?.(); } catch {} }, 90000);
+    timeoutId = setTimeout(() => { try { sig?.abort?.(); } catch {} }, 120000);
   }
 
   try {
@@ -331,10 +464,6 @@ async function ask(p, cb, sig) {
     }
 
     if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      let detail = errText;
-      try { detail = JSON.parse(errText)?.error || errText; } catch {}
-      console.warn('Stream failed, trying /api/chat:', res.status, detail);
       const res2 = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -343,20 +472,12 @@ async function ask(p, cb, sig) {
       });
       if (!res2.ok) {
         const t2 = await res2.text().catch(() => '');
-        let d2 = t2;
-        try { d2 = JSON.parse(t2)?.error || t2; } catch {}
-        throw new Error(`HTTP ${res2.status} (stream+chat) ${d2}`);
+        throw new Error(`HTTP ${res2.status} ${t2}`);
       }
       const data = await res2.json();
       const text = cleanText(data?.text ?? data?.reply ?? data?.message ?? '');
       cb?.(text);
       return text;
-    }
-
-    if (!res.body || !res.body.getReader) {
-      const txt = cleanText(await res.text());
-      cb?.(txt);
-      return txt;
     }
 
     const reader = res.body.getReader();
@@ -381,6 +502,28 @@ async function ask(p, cb, sig) {
       }
     }
 
+    if (effectiveMode === 'enhanced' && full && !/\(End of Search Results\)/i.test(full)) {
+      const contRes = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...body,
+          mode: 'enhanced',
+          history: [...body.history, { role: 'user', text: p.prompt }, { role: 'assistant', text: full.slice(-3000) }],
+          prompt: 'Continue the deep research and finish the remaining sections cleanly, ending with (End of Search Results).',
+        }),
+        signal: combinedSig,
+      });
+      if (contRes.ok) {
+        const contData = await contRes.json().catch(() => ({}));
+        const extra = cleanText(contData?.text || '');
+        if (extra) {
+          full = `${full}\n\n${extra}`;
+          cb?.(cleanText(full));
+        }
+      }
+    }
+
     if (!full) throw new Error('Empty stream from server');
     return cleanText(full);
   } finally {
@@ -397,7 +540,7 @@ async function go(ov, retryTurnId = null, retryMsgIndex = -1) {
   const isRetry = Boolean(retryTurnId);
   if (!isRetry && ov === undefined) { i.value = ''; i.style.height = 'auto'; }
   document.body.classList.remove('empty');
-  $('hero').classList.add('hidden');
+  $('hero')?.classList.add('hidden');
 
   const c = gc();
   const ca = ag;
@@ -414,7 +557,7 @@ async function go(ov, retryTurnId = null, retryMsgIndex = -1) {
     wr(LK, cs);
   }
 
-  const id = retryTurnId || ('t' + ++sq);
+  const id = retryTurnId || `t${++sq}`;
   Q[id] = u;
   A[id] = '';
 
@@ -423,12 +566,14 @@ async function go(ov, retryTurnId = null, retryMsgIndex = -1) {
     d = document.createElement('div');
     d.className = 'turn';
     d.dataset.turnId = id;
-    d.innerHTML = `<div class="ub">${esc(u)}</div><div class="pl pop-load" id="l${id}"><span class="pr"></span>${PG}</div><div class="rp hidden" id="r${id}"></div><div class="acts hidden" id="a${id}"></div>`;
     $('feed').appendChild(d);
-  } else {
-    d.innerHTML = `<div class="ub">${esc(u)}</div><div class="pl pop-load" id="l${id}"><span class="pr"></span>${PG}</div><div class="rp hidden" id="r${id}"></div><div class="acts hidden" id="a${id}"></div>`;
   }
+  d.innerHTML = `<div class="ub">${esc(u)}</div><div class="pl pop-load" id="l${id}"><span class="pr"></span>${PG}</div><div class="rp hidden" id="r${id}"></div><div id="m${id}"></div><div class="acts hidden" id="a${id}"></div>`;
   scB();
+
+  if (/^(image|photo|pixabay|picture)s?\s*:/i.test(u) || /\b(show|find|fetch)\s+(pixabay\s+)?(images|photos)\b/i.test(u)) {
+    fetchPixabayImages(u.replace(/^(image|photo|pixabay|picture)s?\s*:/i, ''), id).catch(() => {});
+  }
 
   ab = new AbortController();
   sB(1);
@@ -436,7 +581,7 @@ async function go(ov, retryTurnId = null, retryMsgIndex = -1) {
     const an = await ask(
       { message: pr, prompt: pr, history, images: im, mode: md.toLowerCase() },
       (s) => {
-        const r = $('r' + id);
+        const r = $(`r${id}`);
         r.classList.remove('hidden');
         r.innerHTML = fmt(s);
         ts(r, false);
@@ -444,14 +589,14 @@ async function go(ov, retryTurnId = null, retryMsgIndex = -1) {
       },
       ab.signal
     );
-    $('l' + id)?.remove();
-    const r = $('r' + id);
+    $(`l${id}`)?.remove();
+    const r = $(`r${id}`);
     r.classList.remove('hidden');
     r.innerHTML = fmt(an);
     ts(r, true);
     A[id] = an;
     const msgIdx = isRetry && retryMsgIndex >= 0 ? retryMsgIndex : c.m.length;
-    const a = $('a' + id);
+    const a = $(`a${id}`);
     a.classList.remove('hidden');
     a.innerHTML = actsHtml(id, msgIdx);
     if (isRetry && retryMsgIndex >= 0 && c.m[retryMsgIndex]?.r === 'a') {
@@ -466,8 +611,8 @@ async function go(ov, retryTurnId = null, retryMsgIndex = -1) {
       masteredTopics: rd('astral_mastered', []),
     }).catch(() => {});
   } catch (e) {
-    $('l' + id)?.remove();
-    const r = $('r' + id);
+    $(`l${id}`)?.remove();
+    const r = $(`r${id}`);
     r.classList.remove('hidden');
     if (e?.name === 'AbortError') {
       r.textContent = 'Stopped.';
@@ -477,73 +622,10 @@ async function go(ov, retryTurnId = null, retryMsgIndex = -1) {
       wr(QK, q.slice(-10));
       r.innerHTML = '<span style="color:#fcd34d">Waiting for internet.</span>';
     } else {
-      console.error('ask error:', e);
       r.innerHTML = `<span style="color:var(--er)">Failed: ${esc(e?.message || 'try again')}</span>`;
     }
   } finally {
     ab = null; sB(0); scB();
-  }
-}
-
-let _astralLoaded = false;
-let _astralLoading = null;
-
-async function _loadAstral() {
-  if (_astralLoaded) return;
-  if (_astralLoading) return _astralLoading;
-
-  _astralLoading = (async () => {
-    if (!document.querySelector('link[data-astral]')) {
-      const css = document.createElement('link');
-      css.rel = 'stylesheet';
-      css.href = './Astral/astral.css';
-      css.dataset.astral = '1';
-      document.head.appendChild(css);
-    }
-
-    const r = await fetch('./Astral/hub.html');
-    if (!r.ok) throw new Error(`hub.html ${r.status}`);
-    const html = await r.text();
-    if (/<!doctype|<html/i.test(html.slice(0, 200))) {
-      throw new Error('hub.html returned HTML doc (check server static /Astral mount)');
-    }
-    $('examHubMount').innerHTML = html;
-
-    if (!document.querySelector('script[data-astral]')) {
-      await new Promise((resolve, reject) => {
-        const sc = document.createElement('script');
-        sc.type = 'module';
-        sc.src = './Astral/astral.js';
-        sc.dataset.astral = '1';
-        sc.onload = resolve;
-        sc.onerror = () => reject(new Error('astral.js failed to load'));
-        document.body.appendChild(sc);
-      });
-    }
-
-    for (let i = 0; i < 20 && !window.ForgeExam; i++) {
-      await new Promise((r2) => setTimeout(r2, 100));
-    }
-    if (!window.ForgeExam) throw new Error('ForgeExam global missing');
-
-    _astralLoaded = true;
-  })();
-
-  try {
-    await _astralLoading;
-  } finally {
-    _astralLoading = null;
-  }
-}
-
-async function openExamHub() {
-  try {
-    if (!_astralLoaded) tt('Loading Exam Hub...');
-    await _loadAstral();
-    window.ForgeExam?.open?.();
-  } catch (e) {
-    console.error('Exam Hub load failed:', e);
-    tt('Exam Hub failed to load');
   }
 }
 
@@ -556,7 +638,7 @@ function sp(b) {
   if (!tx) return;
   const p = document.createElement('div');
   p.className = 'pop';
-  p.innerHTML = '<button type="button" data-a="e">Edit</button><button type="button" data-a="c">Copy</button>';
+  p.innerHTML = `<button type="button" class="pop-btn" data-a="e">${SVG_EDIT}<span>Edit</span></button><button type="button" class="pop-btn" data-a="c">${SVG_COPY}<span>Copy</span></button>`;
   p.onclick = (e) => {
     e.stopPropagation();
     const a = e.target.closest('button')?.dataset.a;
@@ -607,70 +689,18 @@ document.addEventListener('click', (e) => {
   if (cr && !longFired) oc(cr.dataset.cid);
   longFired = 0;
   if (!e.target.closest?.('#mn') && !e.target.closest?.('#mp')) {
-    $('mn').classList.add('hidden');
+    $('mn')?.classList.add('hidden');
     $('mp')?.classList.remove('open');
   }
   if (!e.target.closest?.('#gm') && !e.target.closest?.('#fnav button:last-child')) {
-    $('gm').classList.add('hidden');
+    $('gm')?.classList.add('hidden');
+  }
+  if (!e.target.closest?.('.export-wrap')) {
+    document.querySelectorAll('.export-menu').forEach((el) => el.classList.add('hidden'));
   }
   if (pop && !e.target.closest?.('.pop')) dp();
 });
 
-document.addEventListener('keydown', (e) => {
-  const hub = document.getElementById('examHub');
-  if (e.key === 'Escape' && hub && !hub.hidden) {
-    if (!document.getElementById('ex-tutorScreen')?.hidden) window.ForgeExam?.closeTutor?.();
-    else if (!document.getElementById('ex-mbg')?.hidden) document.getElementById('ex-mbg').hidden = true;
-    else window.ForgeExam?.close?.();
-  }
-});
-
-(function () {
-  const s = 'I am Forge AI built by Novin';
-  const el = $('twt');
-  let i = 0, d = 0;
-  const tk = () => {
-    if (!el) return;
-    el.textContent = s.slice(0, i);
-    if (!d && i < s.length) { i++; setTimeout(tk, 75); }
-    else if (!d) { d = 1; setTimeout(tk, 1800); }
-    else if (i > 0) { i--; setTimeout(tk, 38); }
-    else { d = 0; setTimeout(tk, 500); }
-  };
-  tk();
-})();
-
-let _cs = null, _cf = 'environment';
-async function openCam() {
-  if (!navigator.mediaDevices?.getUserMedia) { $('cp').click(); return; }
-  try {
-    if (_cs) _cs.getTracks().forEach((t) => t.stop());
-    _cs = await navigator.mediaDevices.getUserMedia({ video: { facingMode: _cf }, audio: false });
-    $('camVid').srcObject = _cs;
-    $('camOv').classList.remove('hidden');
-  } catch { $('cp').click(); }
-}
-function closeCam() {
-  if (_cs) { _cs.getTracks().forEach((t) => t.stop()); _cs = null; }
-  $('camVid').srcObject = null;
-  $('camOv').classList.add('hidden');
-}
-function flipCam() { _cf = _cf === 'environment' ? 'user' : 'environment'; openCam(); }
-function snapCam() {
-  const v = $('camVid');
-  if (!v.videoWidth) return;
-  const c = document.createElement('canvas');
-  const maxDim = 1600;
-  let w = v.videoWidth, h = v.videoHeight;
-  if (w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
-  c.width = w; c.height = h;
-  c.getContext('2d').drawImage(v, 0, 0, w, h);
-  fs.push({ n: 'photo-' + Date.now().toString(36) + '.jpg', mt: 'image/jpeg', img: c.toDataURL('image/jpeg', 0.85).split(',')[1] });
-  rt();
-  closeCam();
-  tt('Photo captured');
-}
-
-window.openExamHub = openExamHub;
+window.fetchPixabayImages = fetchPixabayImages;
 window.askForgeAI = ask;
 window.fmtForge = fmt;
