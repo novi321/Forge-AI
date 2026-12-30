@@ -200,7 +200,6 @@ const rc = () => {
     </div>`).join('') || '<span style="color:var(--f3)">No chats yet.</span>';
 };
 
-// ---------- fmt() with math fallback (FIX #3) ----------
 function fmt(s) {
   const C = [];
   const M = [];
@@ -235,7 +234,6 @@ function fmt(s) {
   return t;
 }
 
-// ---------- Share/clipboard safe (FIX #24) ----------
 window.doShare = (id) => {
   const text = A[id] || '';
   if (navigator.share) return navigator.share({ text }).catch(() => {});
@@ -253,7 +251,6 @@ const actsHtml = (id) => `
     <svg class="ic" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
   </button>`;
 
-// ---------- ts() with MathJax wait (FIX #31) ----------
 function waitForMathJax(cb, tries = 30) {
   if (window.MathJax?.typesetPromise) return cb();
   if (tries <= 0) return;
@@ -275,12 +272,11 @@ const sB = (o) => {
     : '<svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
 };
 
-// ---------- ask() fixed: model mapping, robust SSE, timeout, Safari fallback ----------
 const MODEL_MAP = {
-  auto: 'gemini-3.5-flash-lite',
-  fast: 'gemini-3.5-flash-lite',
-  standard: 'gemini-3.5-flash',
-  enhanced: 'gemini-3.5-flash',
+  auto: 'gemini-2.0-flash-lite',
+  fast: 'gemini-2.0-flash-lite',
+  standard: 'gemini-2.5-flash',
+  enhanced: 'gemini-2.5-flash',
 };
 
 async function ask(p, cb, sig) {
@@ -292,7 +288,6 @@ async function ask(p, cb, sig) {
     preferGroq: p.mode === 'fast',
   };
 
-  // Timeout via AbortSignal.any when available
   let timeoutId;
   let combinedSig = sig;
   if (typeof AbortSignal.any === 'function') {
@@ -302,16 +297,42 @@ async function ask(p, cb, sig) {
   }
 
   try {
-    const res = await fetch('/api/chat/stream', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: combinedSig,
-    });
-    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+    let res;
+    try {
+      res = await fetch('/api/chat/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: combinedSig,
+      });
+    } catch (e) {
+      throw new Error(`Network: ${e?.message || e}`);
+    }
 
-    // Safari < 14.1 fallback (no getReader)
-    if (!res.body.getReader) {
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      let detail = errText;
+      try { detail = JSON.parse(errText)?.error || errText; } catch {}
+      console.warn('Stream failed, trying /api/chat:', res.status, detail);
+      const res2 = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: combinedSig,
+      });
+      if (!res2.ok) {
+        const t2 = await res2.text().catch(() => '');
+        let d2 = t2;
+        try { d2 = JSON.parse(t2)?.error || t2; } catch {}
+        throw new Error(`HTTP ${res2.status} (stream+chat) ${d2}`);
+      }
+      const data = await res2.json();
+      const text = data?.text || '';
+      cb?.(text);
+      return text;
+    }
+
+    if (!res.body || !res.body.getReader) {
       const txt = await res.text();
       cb?.(txt);
       return txt;
@@ -338,6 +359,8 @@ async function ask(p, cb, sig) {
         if (e.delta) { full += e.delta; cb?.(full); }
       }
     }
+
+    if (!full) throw new Error('Empty stream from server');
     return full;
   } finally {
     if (timeoutId) clearTimeout(timeoutId);
@@ -368,7 +391,6 @@ async function go(ov) {
   wr(LK, cs);
 
   const id = 't' + ++sq;
-  // FIX #21: set Q[id] BEFORE try so retry works on errors
   Q[id] = u;
   A[id] = '';
 
@@ -407,8 +429,9 @@ async function go(ov) {
     $('l' + id)?.remove();
     const r = $('r' + id);
     r.classList.remove('hidden');
-    if (e?.name === 'AbortError') r.textContent = 'Stopped.';
-    else if (net(e)) {
+    if (e?.name === 'AbortError') {
+      r.textContent = 'Stopped.';
+    } else if (net(e)) {
       const q = rd(QK, []);
       q.push(u);
       wr(QK, q.slice(-10));
@@ -422,7 +445,6 @@ async function go(ov) {
   }
 }
 
-// ---------- Lazy-load Exam Hub with guards (FIX #6, #7, #8, #9) ----------
 let _astralLoaded = false;
 let _astralLoading = null;
 
@@ -431,7 +453,6 @@ async function _loadAstral() {
   if (_astralLoading) return _astralLoading;
 
   _astralLoading = (async () => {
-    // CSS
     if (!document.querySelector('link[data-astral]')) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
@@ -440,7 +461,6 @@ async function _loadAstral() {
       document.head.appendChild(css);
     }
 
-    // HTML
     const r = await fetch('./Astral/hub.html');
     if (!r.ok) throw new Error(`hub.html ${r.status}`);
     const html = await r.text();
@@ -449,7 +469,6 @@ async function _loadAstral() {
     }
     $('examHubMount').innerHTML = html;
 
-    // Script (module)
     await new Promise((resolve, reject) => {
       const sc = document.createElement('script');
       sc.type = 'module';
@@ -459,7 +478,6 @@ async function _loadAstral() {
       document.body.appendChild(sc);
     });
 
-    // Wait for ForgeExam to appear (max 2s)
     for (let i = 0; i < 20 && !window.ForgeExam; i++) {
       await new Promise(r => setTimeout(r, 100));
     }
@@ -579,7 +597,6 @@ document.addEventListener('keydown', (e) => {
   tk();
 })();
 
-// ---------- Camera (FIX #15, #16 — no tab('home') on fallback) ----------
 let _cs = null, _cf = 'environment';
 async function openCam() {
   if (!navigator.mediaDevices?.getUserMedia) { $('cp').click(); return; }
@@ -600,13 +617,11 @@ function snapCam() {
   const v = $('camVid');
   if (!v.videoWidth) return;
   const c = document.createElement('canvas');
-  // FIX #29: downscale to max 1600px
   const maxDim = 1600;
   let w = v.videoWidth, h = v.videoHeight;
   if (w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
   c.width = w; c.height = h;
   c.getContext('2d').drawImage(v, 0, 0, w, h);
-  // FIX #16: don't call tab('home') — stay in current context
   fs.push({ n: 'photo-' + Date.now().toString(36) + '.jpg', mt: 'image/jpeg', img: c.toDataURL('image/jpeg', 0.85).split(',')[1] });
   rt();
   closeCam();
