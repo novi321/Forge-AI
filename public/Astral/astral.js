@@ -4,11 +4,11 @@ const PROFILE_KEY = 'astral_profile';
 const ACCOUNT_KEY = 'astral_active_account';
 const ACCOUNTS_MAP_KEY = 'astral_accounts_by_phone';
 const DOCS_KEY = 'fm_docs';
-const FC_KEY = 'astral_flashcards';
-const GPA_KEY = 'astral_gpa';
+const ARCHIVE_KEY = 'astral_exam_archive';
 const PLAN_KEY = 'astral_plan';
-const BM_KEY = 'astral_bookmarks';
 const THEME_KEY = 'astral_theme';
+
+const SRC_PAGODA_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v2"/><path d="M5 7h14l-2-3H7L5 7Z"/><path d="M3 11h18l-2.5-4h-13L3 11Z"/><path d="M6 11v9"/><path d="M18 11v9"/><path d="M11 11v9"/><path d="M13 11v9"/><path d="M2 20h20"/></svg>`;
 
 function readJson(key, fallback) {
   try { const raw = JSON.parse(localStorage.getItem(key)); return raw ?? fallback; } catch { return fallback; }
@@ -39,16 +39,16 @@ function parseScheduleMs(dateStr, timeStr) {
 
 function ringSvg(pct, label = '') {
   const p = Math.max(0, Math.min(100, Number(pct) || 0));
-  const r = 22;
+  const r = 20;
   const circ = 2 * Math.PI * r;
   const offset = circ - (p / 100) * circ;
   return `
     <div style="display:flex;align-items:center;gap:10px">
-      <svg class="ex-ring" width="56" height="56" viewBox="0 0 56 56">
-        <circle class="track" cx="28" cy="28" r="${r}" stroke-width="5"/>
-        <circle class="fill" cx="28" cy="28" r="${r}" stroke-width="5"
+      <svg class="ex-ring" width="52" height="52" viewBox="0 0 52 52">
+        <circle class="track" cx="26" cy="26" r="${r}" stroke-width="5"/>
+        <circle class="fill" cx="26" cy="26" r="${r}" stroke-width="5"
           stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"/>
-        <text x="28" y="32" text-anchor="middle" fill="currentColor" font-size="12" font-weight="800">${p}%</text>
+        <text x="26" y="30" text-anchor="middle" fill="currentColor" font-size="11" font-weight="800">${p}%</text>
       </svg>
       <span>${esc(label)}</span>
     </div>
@@ -59,7 +59,6 @@ function formatMathHtml(raw) {
   let text = String(raw || '')
     .replace(/```(?:json|latex|math)?\s*([\s\S]*?)```/gi, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/\.{3,}\s*$/gm, '.')
     .replace(/\\\[([\s\S]+?)\\\]/g, (_, m) => `$$${m}$$`)
     .replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => `$${m}$`)
     .trim();
@@ -70,12 +69,6 @@ function formatMathHtml(raw) {
   }
   return esc(text).replace(/\n/g, '<br>');
 }
-
-const DEFAULT_FLASHCARDS = [
-  { q: 'Eigenvalue equation', a: 'Av = lambda v for nonzero vector v' },
-  { q: 'Rank-Nullity theorem', a: 'rank(A) + nullity(A) = n' },
-  { q: 'Determinant of 2x2 matrix', a: 'ad - bc' },
-];
 
 const DEFAULT_TOPICS = [
   { topic: 'Linear Algebra 1', faculty: 'Sciences' },
@@ -92,31 +85,34 @@ const state = {
   tab: 'home',
   hallView: 'new',
   multiView: 'pub',
-  theme: localStorage.getItem(THEME_KEY) || 'editorial',
+  theme: localStorage.getItem(THEME_KEY) || 'parchment',
   account: readJson(ACCOUNT_KEY, null),
   history: readJson(HISTORY_KEY, []),
+  archive: readJson(ARCHIVE_KEY, []),
   mastered: readJson(MASTERED_KEY, []),
   profile: readJson(PROFILE_KEY, { name: 'Student', initials: 'ST', phone: '', phoneKey: '', reg: '', program: '', uni: 'University of Astral', photo: '' }),
-  flashcards: readJson(FC_KEY, DEFAULT_FLASHCARDS),
-  fcIndex: 0,
-  fcFlipped: false,
-  gpa: readJson(GPA_KEY, []),
-  plan: readJson(PLAN_KEY, []),
-  bookmarks: readJson(BM_KEY, []),
   lobbies: {},
   joinedCodes: new Set(readJson('astral_joined_codes', [])),
   vibratedCodes: new Set(),
   launchedCodes: new Set(),
   activeLobby: null,
   activeExam: null,
+  activeMultiExam: null,
+  examAnswers: {},
+  multiAnswers: {},
+  examPage: 0,
+  multiPage: 0,
+  ruledCtx: null,
+  examTimer: null,
+  examSecondsLeft: 0,
+  multiTimer: null,
+  multiSecondsLeft: 0,
   tutorHistory: [],
   tutorPhoto: null,
-  pomoSeconds: 25 * 60,
-  pomoPreset: 25,
-  pomoTimer: null,
-  scheduleTimer: null,
   unsubscribeLobbies: null,
+  scheduleTimer: null,
   eventsBound: false,
+  lockBound: false,
 };
 
 function $(id) { return document.getElementById(id); }
@@ -128,7 +124,7 @@ function showNotice(msg) {
   el.textContent = String(msg || '');
   el.hidden = false;
   clearTimeout(el._timer);
-  el._timer = setTimeout(() => { el.hidden = true; }, 2600);
+  el._timer = setTimeout(() => { el.hidden = true; }, 2400);
 }
 
 async function waitForSync(timeoutMs = 3500) {
@@ -198,33 +194,29 @@ function openExamAuthModal(initialMode = 'login') {
   const renderAuth = () => {
     const isSignup = mode === 'signup';
     mdl.innerHTML = `
-      <div class="ex-card ex-form-grid">
+      <div class="ex-card ex-stack">
         <div class="ex-btw">
-          <div>
-            <div class="ex-kicker">FORGE EXAM IDENTITY</div>
-            <h3 style="margin:2px 0">${isSignup ? 'Create Exam Account' : 'Sign In With Phone'}</h3>
-          </div>
+          <strong>${isSignup ? 'Create Account' : 'Sign In'}</strong>
           <div class="ex-row-gap">
-            <button type="button" class="ex-btn ex-btn-sm ${!isSignup ? 'ex-btn-accent' : 'ex-btn-ghost'}" id="ex-authLoginTab">Log In</button>
-            <button type="button" class="ex-btn ex-btn-sm ${isSignup ? 'ex-btn-accent' : 'ex-btn-ghost'}" id="ex-authSignupTab">Sign Up</button>
+            <button type="button" class="ex-btn ex-btn-sm ${!isSignup ? 'ex-btn-gold' : 'ex-btn-ghost'}" id="ex-authLoginTab">Log In</button>
+            <button type="button" class="ex-btn ex-btn-sm ${isSignup ? 'ex-btn-gold' : 'ex-btn-ghost'}" id="ex-authSignupTab">Sign Up</button>
           </div>
         </div>
-        <div class="ex-muted">Your phone number is your account ID for grading and certificates.</div>
-        <input id="ex-authPhone" type="tel" value="${esc(state.profile?.phone || '')}" placeholder="+254 7XX XXX XXX">
+        <input id="ex-authPhone" type="tel" value="${esc(state.profile?.phone || '')}" placeholder="Phone number">
         ${isSignup ? `
           <input id="ex-authName" value="${esc(state.profile?.name && state.profile.name !== 'Student' ? state.profile.name : '')}" placeholder="Full Name">
-          <div class="ex-row-2">
-            <input id="ex-authReg" value="${esc(state.profile?.reg || '')}" placeholder="Registration Number">
+          <div class="ex-g2">
+            <input id="ex-authReg" value="${esc(state.profile?.reg || '')}" placeholder="Reg No">
             <input id="ex-authProg" value="${esc(state.profile?.program || '')}" placeholder="Program">
           </div>
           <label class="ex-row-gap" style="cursor:pointer">
-            <img id="ex-authPrev" src="${esc(photoData)}" alt="" style="width:52px;height:52px;border-radius:12px;object-fit:cover;border:1px solid var(--ex-line)">
-            <span class="ex-btn ex-btn-ghost ex-btn-sm">Upload Photo</span>
+            <img id="ex-authPrev" src="${esc(photoData)}" alt="" style="width:48px;height:48px;border-radius:999px;object-fit:cover;border:1px solid var(--ex-line)">
+            <span class="ex-btn ex-btn-ghost ex-btn-sm">Photo</span>
             <input type="file" id="ex-authPhoto" accept="image/*" hidden>
           </label>
         ` : ''}
         <div id="ex-authErr" class="ex-muted" style="color:var(--ex-danger)"></div>
-        <button type="button" class="ex-btn ex-btn-accent ex-full" id="ex-authGo">${isSignup ? 'Create Account' : 'Log In Direct'}</button>
+        <button type="button" class="ex-btn ex-btn-rust ex-full" id="ex-authGo">${isSignup ? 'Create Account' : 'Log In'}</button>
       </div>
     `;
     $('ex-authLoginTab')?.addEventListener('click', () => { mode = 'login'; renderAuth(); });
@@ -238,56 +230,57 @@ function openExamAuthModal(initialMode = 'login') {
       const phone = ($('ex-authPhone')?.value || '').trim();
       const phoneKey = normalizePhoneKey(phone);
       const errEl = $('ex-authErr');
-      if (phoneKey.length < 7) { if (errEl) errEl.textContent = 'Enter a valid phone number.'; return; }
+      if (phoneKey.length < 7) { if (errEl) errEl.textContent = 'Invalid phone'; return; }
       const sync = await waitForSync();
       if (!isSignup) {
         const remote = sync?.getExamAccountByPhone ? await sync.getExamAccountByPhone(phone).catch(() => null) : null;
-        const local = readJson(ACCOUNTS_MAP_KEY, {})[phoneKey] || null;
-        const acc = remote || local;
-        if (!acc) { if (errEl) errEl.textContent = 'No account found. Switch to Sign Up.'; return; }
+        const acc = remote || readJson(ACCOUNTS_MAP_KEY, {})[phoneKey] || null;
+        if (!acc) { if (errEl) errEl.textContent = 'Not found'; return; }
         const map = readJson(ACCOUNTS_MAP_KEY, {}); map[phoneKey] = acc; writeJson(ACCOUNTS_MAP_KEY, map);
-        hydrateAccount(acc); bg.hidden = true; showNotice(`Signed in as ${acc.name}`); return;
+        hydrateAccount(acc); bg.hidden = true; ForgeExam.open(); return;
       }
       const name = ($('ex-authName')?.value || '').trim();
-      if (!name) { if (errEl) errEl.textContent = 'Enter your full name.'; return; }
-      if (!photoData) { if (errEl) errEl.textContent = 'Upload a photo for grading and certificates.'; return; }
+      if (!name) { if (errEl) errEl.textContent = 'Name required'; return; }
+      if (!photoData) { if (errEl) errEl.textContent = 'Photo required'; return; }
       const initials = name.split(/\s+/).map((p) => p[0]).join('').slice(0, 3).toUpperCase() || 'ST';
       const saved = sync?.saveExamAccount
         ? await sync.saveExamAccount({ phone, phoneKey, name, initials, photo: photoData, reg: ($('ex-authReg')?.value || '').trim(), program: ($('ex-authProg')?.value || '').trim(), uni: state.profile?.uni || 'University of Astral' })
         : { phone, phoneKey, name, initials, photo: photoData, reg: ($('ex-authReg')?.value || '').trim(), program: ($('ex-authProg')?.value || '').trim(), uni: 'University of Astral' };
       const map = readJson(ACCOUNTS_MAP_KEY, {}); map[phoneKey] = saved; writeJson(ACCOUNTS_MAP_KEY, map);
-      hydrateAccount(saved); bg.hidden = true; showNotice(`Account created for ${saved.phone}`);
+      hydrateAccount(saved);
+      bg.hidden = true;
+      ForgeExam.open();
     });
   };
-  renderAuth(); bg.hidden = false;
+  renderAuth();
+  bg.hidden = false;
 }
 
-function triggerPreExamVibration(code) {
-  try { navigator.vibrate?.([180, 90, 180, 90, 220]); } catch {}
-  showNotice(`Exam ${code} starting in 5s`);
-}
-
-function startScheduleWatcher() {
-  if (state.scheduleTimer) clearInterval(state.scheduleTimer);
-  state.scheduleTimer = setInterval(() => {
-    const now = Date.now();
-    for (const lobby of Object.values(state.lobbies || {})) {
-      const code = String(lobby?.code || '').toUpperCase();
-      if (!code) continue;
-      const isParticipant = Boolean(state.joinedCodes.has(code) || lobby?.hostUid === window.ForgeSync?.uid || lobby?.participants?.[window.ForgeSync?.uid]);
-      if (!isParticipant) continue;
-      const targetMs = Number(lobby.scheduledAtMs) || parseScheduleMs(lobby.date, lobby.time);
-      if (!targetMs) continue;
-      const rem = targetMs - now;
-      if (rem <= 5500 && rem > 0 && !state.vibratedCodes.has(code)) { state.vibratedCodes.add(code); triggerPreExamVibration(code); }
-      if (rem <= 0 && !state.launchedCodes.has(code)) {
-        state.launchedCodes.add(code); state.activeLobby = lobby;
-        if ($('examHub')) $('examHub').hidden = false;
-        if ($('ex-exTopic')) $('ex-exTopic').value = lobby.topic || 'Scheduled Exam';
-        ForgeExam.tab('hall'); ForgeExam.hv('new'); ForgeExam.launchExam(lobby.exam || null);
-      }
+function bindMainHallLockdown() {
+  if (state.lockBound) return;
+  state.lockBound = true;
+  const block = (e) => {
+    if (state.tab !== 'mainhall') return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  document.addEventListener('copy', block, true);
+  document.addEventListener('cut', block, true);
+  document.addEventListener('paste', block, true);
+  document.addEventListener('contextmenu', block, true);
+  document.addEventListener('dblclick', block, true);
+  document.addEventListener('keyup', (e) => {
+    if (state.tab !== 'mainhall') return;
+    if (e.key === 'PrintScreen' || (e.metaKey && e.shiftKey && ['3', '4', '5', 's'].includes(String(e.key).toLowerCase()))) {
+      document.body.classList.add('ex-screen-shield');
+      showNotice('Screen capture blocked in Main Hall');
+      setTimeout(() => document.body.classList.remove('ex-screen-shield'), 2500);
     }
-  }, 1000);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (state.tab === 'mainhall' && document.hidden) document.body.classList.add('ex-screen-shield');
+    else document.body.classList.remove('ex-screen-shield');
+  });
 }
 
 function applyTheme() {
@@ -297,13 +290,28 @@ function applyTheme() {
 
 function renderProfile() {
   const p = state.profile || {};
-  if ($('ex-hUni')) $('ex-hUni').textContent = p.uni || 'University of Astral';
-  if ($('ex-hAv')) {
-    $('ex-hAv').innerHTML = p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc((p.initials || 'ST').slice(0, 3).toUpperCase());
-  }
+  const avHtml = p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc((p.initials || 'ST').slice(0, 3).toUpperCase());
+  if ($('ex-hAv')) $('ex-hAv').innerHTML = avHtml;
+  if ($('ex-homePhoto')) $('ex-homePhoto').innerHTML = avHtml;
+  if ($('ex-hUni')) $('ex-hUni').textContent = p.uni || 'Astral Exam Hub';
   if ($('ex-homeHi')) $('ex-homeHi').textContent = p.name || 'Student';
-  if ($('ex-homeReg')) $('ex-homeReg').textContent = p.reg || 'Unassigned';
-  if ($('ex-homeMeta')) $('ex-homeMeta').textContent = [p.phone, p.program].filter(Boolean).join(' · ') || 'Phone ID pending';
+  if ($('ex-homeUni')) $('ex-homeUni').textContent = (p.uni || 'University of Astral').toUpperCase();
+  if ($('ex-homeReg')) $('ex-homeReg').textContent = `Reg: ${p.reg || '—'} · Phone: ${p.phone || '—'}`;
+  if ($('ex-acctChip')) $('ex-acctChip').textContent = p.phoneKey ? 'Signed In' : 'Account';
+  if ($('ex-homeBadge')) $('ex-homeBadge').textContent = p.phoneKey ? 'VERIFIED' : 'GUEST';
+  if ($('ex-pN')) $('ex-pN').value = p.name || '';
+  if ($('ex-pI')) $('ex-pI').value = p.initials || 'ST';
+  if ($('ex-pR')) $('ex-pR').value = p.reg || '';
+  if ($('ex-pPr')) $('ex-pPr').value = p.program || '';
+  if ($('ex-pU')) $('ex-pU').value = p.uni || 'University of Astral';
+}
+
+function collectUnifiedResults() {
+  const multi = [];
+  for (const lobby of Object.values(state.lobbies || {})) {
+    for (const r of Object.values(lobby.results || {})) multi.push({ ...r, mode: 'multi', lobbyCode: lobby.code });
+  }
+  return [...state.history, ...multi].sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
 }
 
 function countActiveUsers() {
@@ -316,15 +324,19 @@ function countActiveUsers() {
 
 function renderStats() {
   const pct = Math.min(100, Math.round((state.mastered.length / DEFAULT_TOPICS.length) * 100));
+  const allRes = collectUnifiedResults();
   if ($('ex-hPct')) $('ex-hPct').textContent = `${pct}%`;
   if ($('ex-hBar')) $('ex-hBar').style.width = `${pct}%`;
+  if ($('ex-homePctRing')) $('ex-homePctRing').textContent = `${pct}%`;
+  if ($('ex-homeStreakSub')) $('ex-homeStreakSub').textContent = `${state.mastered.length} mastered`;
   if ($('ex-kCnt')) $('ex-kCnt').textContent = String(state.history.length);
   if ($('ex-kMu')) $('ex-kMu').textContent = String(Object.keys(state.lobbies || {}).length);
-  if ($('ex-kUsers')) $('ex-kUsers').textContent = String(countActiveUsers());
+  if ($('ex-kCert')) $('ex-kCert').textContent = String(allRes.length);
+  if ($('ex-kUsers')) $('ex-kUsers').textContent = `${countActiveUsers()} active users`;
   if ($('ex-pkBdg')) $('ex-pkBdg').textContent = `${state.mastered.length} Mastered`;
   const scores = state.history.map((h) => h.scorePct).filter((n) => typeof n === 'number');
   if ($('ex-kAvg')) $('ex-kAvg').textContent = scores.length ? `${Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)}%` : '—';
-  if ($('ex-kRet')) $('ex-kRet').textContent = state.history[0]?.topic || 'No exams yet';
+  if ($('ex-kRet')) $('ex-kRet').textContent = state.history[0]?.topic || 'View results';
 }
 
 function renderSavedMaterials() {
@@ -334,44 +346,120 @@ function renderSavedMaterials() {
   if (!docs.length) { listEl.innerHTML = ''; return; }
   listEl.innerHTML = docs.slice(0, 12).map((d) => `
     <div class="ex-file-row">
-      <div>
-        <div style="font-weight:700;font-size:13.5px">${esc(d.title)}</div>
-        <div class="ex-muted">Author: ${esc(d.author || 'Author unknown')}</div>
-      </div>
+      <div><strong>${esc(d.title)}</strong><div class="ex-muted">${esc(d.author || 'Author unknown')}</div></div>
       <div class="ex-row-gap">
-        ${d.url ? `<a class="ex-btn ex-btn-ghost ex-btn-sm" href="${esc(d.url)}" target="_blank" rel="noopener">Download</a>` : ''}
+        ${d.url ? `<a class="ex-btn ex-btn-ghost ex-btn-sm" href="${esc(d.url)}" target="_blank" rel="noopener">File</a>` : ''}
         <button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" onclick="ForgeExam.downloadMaterial('${esc(d.id)}','pdf')">PDF</button>
-        <button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" onclick="ForgeExam.downloadMaterial('${esc(d.id)}','docx')">DOCX</button>
       </div>
     </div>
   `).join('');
 }
 
-function collectUnifiedResults() {
-  const multi = [];
-  for (const lobby of Object.values(state.lobbies || {})) {
-    for (const r of Object.values(lobby.results || {})) {
-      multi.push({ ...r, mode: 'multi', lobbyCode: lobby.code });
-    }
-  }
-  return [...state.history, ...multi].sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+function formatClock(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
-function renderResultsView() {
-  const el = $('ex-hp-res');
-  if (!el) return;
-  const rows = collectUnifiedResults();
-  if (!rows.length) { el.innerHTML = '<div class="ex-card ex-muted">No personal or multi-user exam results yet.</div>'; return; }
-  el.innerHTML = rows.map((r, i) => `
+function startExamTimer(isMulti, minutes) {
+  const sec = Math.max(60, (Number(minutes) || 60) * 60);
+  if (isMulti) {
+    clearInterval(state.multiTimer);
+    state.multiSecondsLeft = sec;
+    state.multiTimer = setInterval(() => {
+      state.multiSecondsLeft -= 1;
+      const el = $('ex-multiClock');
+      if (el) el.textContent = formatClock(state.multiSecondsLeft);
+      if (state.multiSecondsLeft <= 0) { clearInterval(state.multiTimer); ForgeExam.submitMultiExam(); }
+    }, 1000);
+  } else {
+    clearInterval(state.examTimer);
+    state.examSecondsLeft = sec;
+    state.examTimer = setInterval(() => {
+      state.examSecondsLeft -= 1;
+      const el = $('ex-hallClock');
+      if (el) el.textContent = formatClock(state.examSecondsLeft);
+      if (state.examSecondsLeft <= 0) { clearInterval(state.examTimer); ForgeExam.submitExam(); }
+    }, 1000);
+  }
+}
+
+function renderPaginatedExam(container, exam, isMulti) {
+  if (!container || !exam?.questions?.length) return;
+  const pageSize = 2;
+  const totalPages = Math.ceil(exam.questions.length / pageSize);
+  const page = Math.max(0, Math.min(totalPages - 1, isMulti ? state.multiPage : state.examPage));
+  const answers = isMulti ? state.multiAnswers : state.examAnswers;
+  const start = page * pageSize;
+  const slice = exam.questions.slice(start, start + pageSize);
+  const modeKey = isMulti ? 'multi' : 'hall';
+  const clockId = isMulti ? 'ex-multiClock' : 'ex-hallClock';
+  const secLeft = isMulti ? state.multiSecondsLeft : state.examSecondsLeft;
+
+  container.innerHTML = `
+    <div class="ex-timer-bar">
+      <div class="ex-row-gap">${SRC_PAGODA_SVG}<span>${esc(exam.title)} · Page ${page + 1}/${totalPages}</span></div>
+      <span id="${clockId}">${formatClock(secLeft)}</span>
+    </div>
+    ${slice.map((q, idx) => {
+      const qIdx = start + idx;
+      const val = answers[qIdx] || '';
+      return `
+        <div class="ex-card ex-stack">
+          <div class="ex-btw"><span class="ex-ey">Q${qIdx + 1} · ${q.marks} Marks</span></div>
+          <div>${formatMathHtml(q.prompt)}</div>
+          <div class="ex-ruled-box ${val ? '' : 'empty'}" data-ruled-mode="${modeKey}" data-q-idx="${qIdx}">${val ? esc(val) : 'Tap to write answer (fullscreen)'}</div>
+          <div class="ex-row-gap">
+            <label class="ex-cam-btn" title="Capture written answer">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+              <input type="file" accept="image/*" capture="environment" hidden onchange="ForgeExam.captureQuestionPhoto(this,'${modeKey}',${qIdx})">
+            </label>
+            <button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" onclick="ForgeExam.openRuledFullscreen('${modeKey}',${qIdx})">Expand</button>
+          </div>
+        </div>
+      `;
+    }).join('')}
+    <div class="ex-btw">
+      <button type="button" class="ex-btn ex-btn-ghost" ${page === 0 ? 'disabled' : ''} onclick="ForgeExam.turnExamPage('${modeKey}',${page - 1})">Prev</button>
+      ${page < totalPages - 1
+        ? `<button type="button" class="ex-btn ex-btn-gold" onclick="ForgeExam.turnExamPage('${modeKey}',${page + 1})">Next Page</button>`
+        : `<button type="button" class="ex-btn ex-btn-rust" onclick="${isMulti ? 'ForgeExam.submitMultiExam()' : 'ForgeExam.submitExam()'}">Submit</button>`}
+    </div>
+  `;
+  window.MathJax?.typesetPromise?.([container]).catch(() => {});
+}
+
+function renderResultsList(container, rows, isMultiOnly = false) {
+  if (!container) return;
+  const list = isMultiOnly ? rows.filter((r) => r.mode === 'multi') : rows;
+  if (!list.length) { container.innerHTML = '<div class="ex-card ex-muted">No results yet.</div>'; return; }
+  container.innerHTML = list.map((r, i) => `
     <div class="ex-card ex-btw" style="flex-wrap:wrap">
       <div>
-        <div style="font-weight:700">${esc(r.title || r.topic)} <span class="ex-pill">${esc((r.mode || 'personal').toUpperCase())}${r.lobbyCode ? ` · ${esc(r.lobbyCode)}` : ''}</span></div>
-        <div class="ex-muted">${esc(r.candidate?.name || state.profile?.name || 'Student')} · Phone: ${esc(r.candidate?.phone || state.profile?.phone || 'N/A')} · Year ${esc(r.year || '1')} Sem ${esc(r.semester || '1')}</div>
+        <strong>${esc(r.title || r.topic)}</strong>
+        <div class="ex-muted">${esc(r.candidate?.name || state.profile?.name || 'Student')} · ${r.awarded ?? 0}/${r.totalMarks ?? 100} (${r.scorePct ?? 0}%)</div>
       </div>
       <div class="ex-row-gap">
-        <strong>${r.awarded ?? 0}/${r.totalMarks ?? 100} (${r.scorePct ?? 0}%)</strong>
-        <button type="button" class="ex-btn ex-btn-accent ex-btn-sm" data-cert-idx="${i}">Certificate</button>
+        <button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" onclick="ForgeExam.downloadMarkingSchemePdf('${esc(r.id || '')}')">Scheme PDF</button>
+        <button type="button" class="ex-btn ex-btn-gold ex-btn-sm" data-cert-idx="${i}">Certificate</button>
       </div>
+    </div>
+  `).join('');
+}
+
+function renderSchemeTab() {
+  const el = $('ex-hp-scheme');
+  if (!el) return;
+  const rows = collectUnifiedResults();
+  if (!rows.length) { el.innerHTML = '<div class="ex-card ex-muted">No marking schemes yet.</div>'; return; }
+  el.innerHTML = rows.map((r) => `
+    <div class="ex-card ex-btw">
+      <div><strong>${esc(r.title || r.topic)}</strong><div class="ex-muted">Marking Scheme PDF</div></div>
+      <button type="button" class="ex-btn ex-btn-rust ex-btn-sm" onclick="ForgeExam.downloadMarkingSchemePdf('${esc(r.id || '')}')">Download PDF</button>
     </div>
   `).join('');
 }
@@ -381,15 +469,13 @@ function openCertificateModal(record) {
   if (!bg || !mdl) return;
   const cand = record.candidate || state.profile || {};
   mdl.innerHTML = `
-    <div class="ex-card ex-form-grid" style="text-align:center">
-      <div class="ex-kicker">UNIVERSITY OF ASTRAL · CERTIFICATE</div>
-      ${cand.photo ? `<img src="${esc(cand.photo)}" alt="" style="width:80px;height:80px;border-radius:999px;object-fit:cover;margin:auto;border:2px solid var(--ex-accent)">` : ''}
+    <div class="ex-card ex-stack" style="text-align:center">
+      <div class="ex-row-gap" style="justify-content:center;color:var(--ex-rust)">${SRC_PAGODA_SVG}<strong>SRC · CERTIFICATE</strong></div>
+      ${cand.photo ? `<img src="${esc(cand.photo)}" alt="" style="width:74px;height:74px;border-radius:999px;object-fit:cover;margin:auto;border:2px solid var(--ex-gold)">` : ''}
       <h3 style="margin:0">${esc(cand.name || 'Student')}</h3>
-      <div class="ex-muted">Phone: ${esc(cand.phone || 'N/A')} ${cand.reg ? `· Reg: ${esc(cand.reg)}` : ''}</div>
-      <div style="font-weight:700">${esc(record.title || record.topic)}</div>
-      <div>Score: <strong>${record.awarded ?? 0} / ${record.totalMarks ?? 100} (${record.scorePct ?? 0}%)</strong></div>
+      <div class="ex-muted">${esc(record.title || record.topic)} · ${record.awarded ?? 0}/${record.totalMarks ?? 100} (${record.scorePct ?? 0}%)</div>
       <div class="ex-row-gap" style="justify-content:center">
-        <button type="button" class="ex-btn ex-btn-accent" onclick="window.print()">Print</button>
+        <button type="button" class="ex-btn ex-btn-gold" onclick="window.print()">Print</button>
         <button type="button" class="ex-btn ex-btn-ghost" onclick="$('ex-mbg').hidden=true">Close</button>
       </div>
     </div>
@@ -397,81 +483,50 @@ function openCertificateModal(record) {
   bg.hidden = false;
 }
 
-function renderFlashcards() {
-  const cards = state.flashcards.length ? state.flashcards : DEFAULT_FLASHCARDS;
-  const cur = cards[((state.fcIndex % cards.length) + cards.length) % cards.length];
-  if ($('ex-fcCnt')) $('ex-fcCnt').textContent = `${(state.fcIndex % cards.length) + 1} / ${cards.length}`;
-  if ($('ex-fcBox')) $('ex-fcBox').textContent = state.fcFlipped ? cur.a : cur.q;
-}
-
-function renderPomo() {
-  const m = String(Math.floor(state.pomoSeconds / 60)).padStart(2, '0');
-  const s = String(state.pomoSeconds % 60).padStart(2, '0');
-  if ($('ex-pTime')) $('ex-pTime').textContent = `${m}:${s}`;
-  if ($('ex-pLbl')) $('ex-pLbl').textContent = `${state.pomoPreset} min`;
-  if ($('ex-pBtn')) $('ex-pBtn').textContent = state.pomoTimer ? 'Pause' : 'Start';
-}
-
-function renderGpa() {
-  const tbl = $('ex-gpaTbl');
-  if (!tbl) return;
-  if (!state.gpa.length) { tbl.innerHTML = '<tr><td class="ex-muted">No courses added yet.</td></tr>'; return; }
-  let pts = 0, crs = 0;
-  tbl.innerHTML = `<thead><tr><th>Course</th><th>Cr</th><th>Pts</th><th></th></tr></thead><tbody>${state.gpa.map((g, i) => {
-    pts += g.credits * g.grade; crs += g.credits;
-    return `<tr><td>${esc(g.code)}</td><td>${g.credits}</td><td>${g.grade.toFixed(1)}</td><td><button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" data-del-gpa="${i}">Remove</button></td></tr>`;
-  }).join('')}</tbody>`;
-  if ($('ex-gpaVal')) $('ex-gpaVal').textContent = `CGPA: ${crs ? (pts / crs).toFixed(2) : '—'}`;
-}
-
-function renderPlan() {
-  const el = $('ex-plList'); if (!el) return;
-  el.innerHTML = state.plan.length ? state.plan.map((item, i) => `<div class="ex-btw ex-muted" style="padding:6px 0"><span><strong>${esc(item.day)}</strong> [${esc(item.priority)}] ${esc(item.task)}</span><button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" data-del-plan="${i}">Done</button></div>`).join('') : '';
-}
-
-function renderBookmarks() {
-  const el = $('ex-bmList'); if (!el) return;
-  el.innerHTML = state.bookmarks.length ? state.bookmarks.map((b, i) => `<div class="ex-btw ex-muted" style="padding:6px 0"><span>${esc(b)}</span><button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" data-del-bm="${i}">Remove</button></div>`).join('') : '';
-}
-
 function renderPacks(filterFaculty = 'All', query = '') {
-  const flts = $('ex-pkFlts'), list = $('ex-pkList'), sug = $('ex-pkSug');
+  const flts = $('ex-pkFlts'), list = $('ex-pkList'), sug = $('ex-pkSug'), arch = $('ex-pkArchive');
   if (!list) return;
   const faculties = ['All', ...new Set(DEFAULT_TOPICS.map((t) => t.faculty))];
-  if (flts) flts.innerHTML = faculties.map((f) => `<button type="button" class="ex-btn ex-btn-sm ${f === filterFaculty ? 'ex-btn-accent' : 'ex-btn-ghost'}" data-pk-faculty="${esc(f)}">${esc(f)}</button>`).join('');
+  if (flts) flts.innerHTML = faculties.map((f) => `<button type="button" class="ex-btn ex-btn-sm ${f === filterFaculty ? 'ex-btn-gold' : 'ex-btn-ghost'}" data-pk-faculty="${esc(f)}">${esc(f)}</button>`).join('');
   const q = String(query || '').trim().toLowerCase();
-  const baseTopics = DEFAULT_TOPICS.map((t) => t.topic);
+  const base = DEFAULT_TOPICS.map((t) => t.topic);
   const suggestions = q
-    ? [...baseTopics.filter((t) => t.toLowerCase().includes(q)), `${query} — Proofs & Foundations`, `${query} — Applied Problem Solving`, `${query} — Past Exam Synthesis`].slice(0, 6)
-    : baseTopics.slice(0, 5);
+    ? [...base.filter((t) => t.toLowerCase().includes(q)), `${query} proofs`, `${query} past paper`, `${query} derivations`].slice(0, 5)
+    : base.slice(0, 4);
   if (sug) { sug.hidden = false; sug.innerHTML = suggestions.map((s) => `<button type="button" class="sug-item" data-pick-topic="${esc(s)}">${esc(s)}</button>`).join(''); }
-  const rows = DEFAULT_TOPICS.filter((item) => (filterFaculty === 'All' || item.faculty === filterFaculty) && (!q || item.topic.toLowerCase().includes(q) || q.includes(item.topic.toLowerCase())));
-  const displayRows = rows.length ? rows : (q ? [{ topic: query.trim(), faculty: 'Suggested' }] : DEFAULT_TOPICS);
-  list.innerHTML = displayRows.map((item) => {
-    const isMastered = state.mastered.includes(item.topic);
-    return `<div class="ex-card ex-btw" style="flex-wrap:wrap"><div><div style="font-weight:700">${esc(item.topic)}</div><div class="ex-muted">${esc(item.faculty)}</div></div><div class="ex-row-gap"><button type="button" class="ex-btn ex-btn-accent ex-btn-sm" data-start-topic="${esc(item.topic)}">Start Exam</button><button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" data-study-topic="${esc(item.topic)}">Ask Tutor</button><button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" data-master-topic="${esc(item.topic)}">${isMastered ? 'Mastered' : 'Mark Mastered'}</button></div></div>`;
-  }).join('');
+
+  const rows = DEFAULT_TOPICS.filter((item) => (filterFaculty === 'All' || item.faculty === filterFaculty) && (!q || item.topic.toLowerCase().includes(q)));
+  list.innerHTML = (rows.length ? rows : [{ topic: query.trim() || 'General', faculty: 'Curriculum' }]).map((item) => `
+    <div class="ex-card ex-btw">
+      <div><strong>${esc(item.topic)}</strong><div class="ex-muted">${esc(item.faculty)}</div></div>
+      <div class="ex-row-gap">
+        <button type="button" class="ex-btn ex-btn-gold ex-btn-sm" data-study-topic="${esc(item.topic)}">Ask Tutor</button>
+        <button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" data-master-topic="${esc(item.topic)}">${state.mastered.includes(item.topic) ? 'Mastered' : 'Master'}</button>
+      </div>
+    </div>
+  `).join('');
+
+  if (arch) {
+    const items = [...state.archive, ...state.history];
+    arch.innerHTML = items.length ? items.slice(0, 12).map((x) => `
+      <div class="ex-card ex-btw">
+        <div><strong>${esc(x.title || x.topic)}</strong><div class="ex-muted">${(x.questions || []).length} questions</div></div>
+        <button type="button" class="ex-btn ex-btn-ghost ex-btn-sm" data-study-topic="${esc(x.topic || x.title)}">Tutor</button>
+      </div>
+    `).join('') : '';
+  }
 }
 
 function renderLobbies() {
   const entries = Object.values(state.lobbies || {}).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-  const html = !entries.length ? '<div class="ex-card ex-muted">No scheduled lobbies yet.</div>' : entries.map((l) => {
-    const names = Object.values(l.participants || {}).map((p) => p.name).filter(Boolean).join(', ') || l.hostName || 'Host';
-    return `<div class="ex-card ex-btw" style="flex-wrap:wrap"><div><div style="font-weight:700">${esc(l.topic || 'Exam')} · <span class="ex-pill">${esc(l.code || '')}</span></div><div class="ex-muted">${esc(l.date || '')} ${esc(l.time || '')} · ${esc(names)}</div></div><button type="button" class="ex-btn ex-btn-accent ex-btn-sm" data-join-code="${esc(l.code || '')}">Join Lobby</button></div>`;
-  }).join('');
+  const html = !entries.length ? '<div class="ex-muted">No lobbies</div>' : entries.map((l) => `
+    <div class="ex-file-row">
+      <div><strong>${esc(l.topic || 'Exam')}</strong> <span class="ex-pill">${esc(l.code || '')}</span></div>
+      <button type="button" class="ex-btn ex-btn-gold ex-btn-sm" data-join-code="${esc(l.code || '')}">Enter</button>
+    </div>
+  `).join('');
   if ($('ex-pubList')) $('ex-pubList').innerHTML = html;
-  if ($('ex-mp-lob')) $('ex-mp-lob').innerHTML = html;
-
-  const board = [];
-  for (const l of entries) {
-    for (const r of Object.values(l.results || {})) board.push({ ...r, code: l.code });
-  }
-  board.sort((a, b) => (b.scorePct || 0) - (a.scorePct || 0));
-  if ($('ex-mp-board')) {
-    $('ex-mp-board').innerHTML = board.length
-      ? board.map((r, idx) => `<div class="ex-card ex-btw"><div><strong>#${idx + 1} ${esc(r.candidate?.name || 'Student')}</strong> <span class="ex-muted">${esc(r.code || '')}</span></div><strong>${r.awarded ?? 0}/${r.totalMarks ?? 100} (${r.scorePct ?? 0}%)</strong></div>`).join('')
-      : '<div class="ex-card ex-muted">No multi-user submissions yet.</div>';
-  }
+  renderResultsList($('ex-mp-res'), collectUnifiedResults(), true);
   renderStats();
 }
 
@@ -482,9 +537,8 @@ async function initLobbySync() {
   state.unsubscribeLobbies = sync.watchLobbies((lobbies) => {
     state.lobbies = lobbies || {};
     renderLobbies();
-    if (state.hallView === 'res') renderResultsView();
+    if (state.hallView === 'res') renderResultsList($('ex-hp-res'), collectUnifiedResults(), false);
   });
-  startScheduleWatcher();
 }
 
 function appendTutorBubble(role, text) {
@@ -494,8 +548,7 @@ function appendTutorBubble(role, text) {
   div.innerHTML = formatMathHtml(text);
   wrap.appendChild(div);
   window.MathJax?.typesetPromise?.([div]).catch(() => {});
-  const body = $('ex-tutorBody');
-  if (body) body.scrollTop = body.scrollHeight;
+  const body = $('ex-tutorBody'); if (body) body.scrollTop = body.scrollHeight;
   return div;
 }
 
@@ -511,23 +564,22 @@ function parseWrittenExam(rawText, fallbackTitle) {
       type: String(q.type || 'analytical').toLowerCase(),
       marks: Number(q.marks) || 20,
       prompt: String(q.prompt || '').trim(),
-      rubric: String(q.rubric || 'Full working, proof rigor, and conclusion required.').trim(),
+      rubric: String(q.rubric || 'Full working and conclusion required.').trim(),
       modelAnswer: String(q.modelAnswer || '').trim(),
     }))
     .filter((q) => q.prompt);
   return { title: String(parsed?.title || fallbackTitle || 'Written Exam').trim(), questions: qs };
 }
 
-function gradeWrittenExam(exam, answers) {
+function gradeWrittenExam(exam, answersMap) {
   const qs = exam.questions || [];
   let awarded = 0, totalMarks = 0;
   const breakdown = qs.map((q, i) => {
     const maxMarks = Number(q.marks) || 20;
     totalMarks += maxMarks;
-    const ans = String(answers[i] || '').trim();
+    const ans = String(answersMap[i] || '').trim();
     const words = ans.split(/\s+/).filter(Boolean).length;
-    const hasRigor = /(proof|therefore|since|implies|derive|matrix|theorem|lemma|limit)/i.test(ans);
-    const ratio = words >= 35 && hasRigor ? 0.92 : (words >= 18 ? 0.72 : (words >= 6 ? 0.45 : 0));
+    const ratio = words >= 30 ? 0.9 : (words >= 12 ? 0.7 : (words >= 4 ? 0.45 : 0));
     const marks = Math.round(maxMarks * ratio);
     awarded += marks;
     return { qid: q.id, marks, maxMarks, rubric: q.rubric, modelAnswer: q.modelAnswer, answer: ans };
@@ -535,32 +587,11 @@ function gradeWrittenExam(exam, answers) {
   return { awarded, totalMarks, scorePct: totalMarks ? Math.round((awarded / totalMarks) * 100) : 0, breakdown };
 }
 
-function renderExamPaper(paperEl, exam) {
-  if (!paperEl) return;
-  const qs = exam.questions || [];
-  paperEl.innerHTML = `
-    <div class="ex-form-grid">
-      <div><div class="ex-kicker">WRITTEN EXAMINATION</div><h3 style="margin:4px 0">${esc(exam.title)}</h3><div class="ex-muted">Year ${esc(exam.year || '1')} · Semester ${esc(exam.semester || '1')}</div></div>
-      ${qs.map((q, i) => `
-        <div class="ex-card ex-form-grid">
-          <div class="ex-muted">Q${i + 1} · ${esc(q.type.toUpperCase())} · ${q.marks} Marks</div>
-          <div>${formatMathHtml(q.prompt)}</div>
-          <div class="ex-muted">Marking Scheme: ${esc(q.rubric)}</div>
-          <textarea class="ex-ans" rows="4" placeholder="Write complete derivation or proof..."></textarea>
-        </div>
-      `).join('')}
-      <button type="button" class="ex-btn ex-btn-accent ex-full" onclick="ForgeExam.submitExam()">Submit Exam &amp; Grade</button>
-    </div>
-  `;
-  window.MathJax?.typesetPromise?.([paperEl]).catch(() => {});
-}
-
 function bindEvents() {
   const hub = $('examHub');
   if (!hub || state.eventsBound) return;
   state.eventsBound = true;
-
-  $('ex-muCreate')?.addEventListener('click', () => ForgeExam.publishMulti());
+  bindMainHallLockdown();
 
   const dz = $('ex-dropZone'), fi = $('ex-fileInput');
   dz?.addEventListener('click', () => fi?.click());
@@ -571,18 +602,24 @@ function bindEvents() {
   fi?.addEventListener('change', (e) => { if (e.target.files?.length) ForgeExam.handleExamFiles(e.target.files); e.target.value = ''; });
 
   hub.addEventListener('click', (e) => {
-    const target = e.target.closest('button, [data-join-code], [data-start-topic], [data-study-topic], [data-master-topic], [data-pk-faculty], [data-pick-topic], [data-cert-idx], [data-del-gpa], [data-del-plan], [data-del-bm]');
+    const ruled = e.target.closest('[data-ruled-mode]');
+    if (ruled && hub.contains(ruled)) return void ForgeExam.openRuledFullscreen(ruled.dataset.ruledMode, Number(ruled.dataset.qIdx));
+
+    const target = e.target.closest('button, [data-join-code], [data-study-topic], [data-master-topic], [data-pk-faculty], [data-pick-topic], [data-cert-idx]');
     if (!target || !hub.contains(target)) return;
     if (target.dataset.joinCode) return void ForgeExam.joinByCode(target.dataset.joinCode);
-    if (target.dataset.pickTopic) { if ($('ex-pkQ')) $('ex-pkQ').value = target.dataset.pickTopic; renderPacks('All', target.dataset.pickTopic); return; }
+    if (target.dataset.pickTopic) {
+      if ($('ex-pkQ')) $('ex-pkQ').value = target.dataset.pickTopic;
+      return void ForgeExam.openTutor(target.dataset.pickTopic);
+    }
     if (target.dataset.certIdx != null) { const row = collectUnifiedResults()[Number(target.dataset.certIdx)]; if (row) openCertificateModal(row); return; }
-    if (target.dataset.startTopic) { if ($('ex-exTopic')) $('ex-exTopic').value = target.dataset.startTopic; ForgeExam.tab('hall'); ForgeExam.hv('new'); ForgeExam.launchExam(); return; }
-    if (target.dataset.studyTopic) return void ForgeExam.openTutor(`Answer strictly and completely: ${target.dataset.studyTopic}`);
-    if (target.dataset.masterTopic) { const t = target.dataset.masterTopic; if (!state.mastered.includes(t)) { state.mastered.push(t); writeJson(MASTERED_KEY, state.mastered); syncCloud(); } renderPacks('All', $('ex-pkQ')?.value || ''); renderStats(); showNotice(`Marked ${t} as mastered`); return; }
+    if (target.dataset.studyTopic) return void ForgeExam.openTutor(target.dataset.studyTopic);
+    if (target.dataset.masterTopic) {
+      const t = target.dataset.masterTopic;
+      if (!state.mastered.includes(t)) { state.mastered.push(t); writeJson(MASTERED_KEY, state.mastered); syncCloud(); }
+      renderPacks('All', $('ex-pkQ')?.value || ''); renderStats(); return;
+    }
     if (target.dataset.pkFaculty) return void renderPacks(target.dataset.pkFaculty, $('ex-pkQ')?.value || '');
-    if (target.dataset.delGpa != null) { state.gpa.splice(Number(target.dataset.delGpa), 1); writeJson(GPA_KEY, state.gpa); renderGpa(); return; }
-    if (target.dataset.delPlan != null) { state.plan.splice(Number(target.dataset.delPlan), 1); writeJson(PLAN_KEY, state.plan); renderPlan(); return; }
-    if (target.dataset.delBm != null) { state.bookmarks.splice(Number(target.dataset.delBm), 1); writeJson(BM_KEY, state.bookmarks); renderBookmarks(); }
   });
 
   $('ex-pkQ')?.addEventListener('input', (e) => renderPacks('All', e.target.value));
@@ -593,8 +630,8 @@ const ForgeExam = {
   open() {
     const hub = $('examHub'); if (!hub) return;
     hub.hidden = false;
-    applyTheme(); renderProfile(); renderFlashcards(); renderPomo(); renderGpa(); renderPlan(); renderBookmarks(); renderPacks(); renderStats();
-    bindEvents(); renderSavedMaterials();
+    applyTheme(); renderProfile(); renderPacks(); renderStats(); renderSavedMaterials();
+    bindEvents();
     this.tab(state.tab || 'home');
     initLobbySync();
     if (!state.account?.phoneKey) openExamAuthModal('signup');
@@ -602,28 +639,29 @@ const ForgeExam = {
   openAuth(mode = 'login') { openExamAuthModal(mode); },
   createLobby() { return this.publishMulti(); },
   close() { if ($('examHub')) $('examHub').hidden = true; },
-  toggleTheme() { state.theme = state.theme === 'editorial' ? 'slate' : 'editorial'; applyTheme(); },
+  toggleTheme() { state.theme = state.theme === 'parchment' ? 'slate' : 'parchment'; applyTheme(); },
   tab(name) {
     state.tab = name || 'home';
-    const views = { home: 'ex-v-home', hall: 'ex-v-hall', tutor: 'ex-v-tutor', mainhall: 'ex-v-mainhall', packs: 'ex-v-packs' };
+    const views = { home: 'ex-v-home', hall: 'ex-v-hall', tutor: 'ex-v-tutor', mainhall: 'ex-v-mainhall', packs: 'ex-v-packs', settings: 'ex-v-settings' };
     Object.entries(views).forEach(([k, id]) => { if ($(id)) $(id).hidden = k !== state.tab; });
     document.querySelectorAll('#ex-bnav button[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
-    if (state.tab === 'hall' && state.hallView === 'files') renderSavedMaterials();
+    if (state.tab === 'home') renderSavedMaterials();
+    if (state.tab === 'hall' && state.hallView === 'res') renderResultsList($('ex-hp-res'), collectUnifiedResults(), false);
     if (state.tab === 'mainhall') renderLobbies();
     if (state.tab === 'packs') renderPacks('All', $('ex-pkQ')?.value || '');
   },
   hv(view) {
     state.hallView = view || 'new';
-    ['new', 'paper', 'res', 'files'].forEach((k) => {
+    ['new', 'paper', 'res', 'scheme'].forEach((k) => {
       if ($(`ex-hp-${k}`)) $(`ex-hp-${k}`).hidden = k !== state.hallView;
       $(`ex-hs-${k}`)?.classList.toggle('on', k === state.hallView);
     });
-    if (state.hallView === 'res') renderResultsView();
-    if (state.hallView === 'files') renderSavedMaterials();
+    if (state.hallView === 'res') renderResultsList($('ex-hp-res'), collectUnifiedResults(), false);
+    if (state.hallView === 'scheme') renderSchemeTab();
   },
   mv(view) {
     state.multiView = view || 'pub';
-    ['pub', 'lob', 'board'].forEach((k) => {
+    ['pub', 'paper', 'res'].forEach((k) => {
       if ($(`ex-mp-${k}`)) $(`ex-mp-${k}`).hidden = k !== state.multiView;
       $(`ex-ms-${k}`)?.classList.toggle('on', k === state.multiView);
     });
@@ -638,20 +676,16 @@ const ForgeExam = {
     const prompt = (inp?.value || '').trim();
     if (!prompt && !state.tutorPhoto) return;
     if (inp) inp.value = '';
-    const text = prompt || 'Analyze this study photo.';
+    const text = prompt || 'Read this written work.';
     appendTutorBubble('user', text);
-    const pending = appendTutorBubble('bot', 'Thinking...');
+    const pending = appendTutorBubble('bot', '...');
     const images = state.tutorPhoto ? [state.tutorPhoto] : [];
     state.tutorPhoto = null;
-
-    const historySnapshot = state.tutorHistory.slice(-16);
-    const strictPrompt = `Answer strictly and completely with no truncation or cut sentences. Question: ${text}`;
-
+    const historySnapshot = state.tutorHistory.slice(-20);
     try {
       const res = await fetch('/api/chat/stream', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: strictPrompt, history: historySnapshot, images, mode: 'standard', preferGroq: false }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: text, history: historySnapshot, images, mode: 'standard', preferGroq: false }),
       });
       const reader = res.body?.getReader();
       const dec = new TextDecoder();
@@ -671,44 +705,87 @@ const ForgeExam = {
         }
       }
       if (!full.trim()) {
-        const res2 = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: strictPrompt, history: historySnapshot, images, mode: 'standard' }) });
+        const res2 = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: text, history: historySnapshot, images, mode: 'standard' }) });
         const d2 = await res2.json();
         full = d2?.text || d2?.reply || '';
       }
       if (pending) { pending.innerHTML = formatMathHtml(full); window.MathJax?.typesetPromise?.([pending]).catch(() => {}); }
       state.tutorHistory.push({ role: 'user', text }, { role: 'assistant', text: full });
     } catch (err) {
-      if (pending) pending.textContent = `Error: ${err?.message || 'Tutor failed'}`;
+      if (pending) pending.textContent = err?.message || 'Error';
     }
   },
   snapTutorPhoto(input) {
     const f = input?.files?.[0]; if (!f) return;
     compressPhotoFile(f, 1024).then((dataUrl) => { state.tutorPhoto = { mimeType: 'image/jpeg', data: dataUrl.split(',')[1] || '' }; showNotice('Photo attached'); });
   },
-  clrTutor() { state.tutorHistory = []; if ($('ex-tWrap')) $('ex-tWrap').innerHTML = ''; showNotice('Tutor memory cleared'); },
+  clrTutor() { state.tutorHistory = []; if ($('ex-tWrap')) $('ex-tWrap').innerHTML = ''; },
   expTutor() {
     const blob = new Blob([state.tutorHistory.map((m) => `${m.role}: ${m.text}`).join('\n\n')], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'mr-forge-chat.txt'; a.click();
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'mr-forge.txt'; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
+  },
+  openRuledFullscreen(mode, qIdx) {
+    const exam = mode === 'multi' ? state.activeMultiExam : state.activeExam;
+    const q = exam?.questions?.[qIdx];
+    if (!q) return;
+    state.ruledCtx = { mode, qIdx };
+    const map = mode === 'multi' ? state.multiAnswers : state.examAnswers;
+    if ($('ex-ruledTitle')) $('ex-ruledTitle').textContent = `Q${qIdx + 1} · ${q.marks} Marks`;
+    if ($('ex-ruledPrompt')) $('ex-ruledPrompt').innerHTML = formatMathHtml(q.prompt);
+    if ($('ex-ruledArea')) $('ex-ruledArea').value = map[qIdx] || '';
+    if ($('ex-ruledOverlay')) $('ex-ruledOverlay').hidden = false;
+  },
+  closeRuledFullscreen() {
+    const ctx = state.ruledCtx;
+    const overlay = $('ex-ruledOverlay');
+    if (ctx && $('ex-ruledArea')) {
+      const val = $('ex-ruledArea').value || '';
+      if (ctx.mode === 'multi') { state.multiAnswers[ctx.qIdx] = val; renderPaginatedExam($('ex-mp-paper'), state.activeMultiExam, true); }
+      else { state.examAnswers[ctx.qIdx] = val; renderPaginatedExam($('ex-hp-paper'), state.activeExam, false); }
+    }
+    state.ruledCtx = null;
+    if (overlay) overlay.hidden = true;
+  },
+  captureQuestionPhoto(input, mode, qIdx) {
+    const f = input?.files?.[0]; if (!f) return;
+    compressPhotoFile(f, 1024).then(async (dataUrl) => {
+      const base64 = dataUrl.split(',')[1] || '';
+      let text = '';
+      try {
+        const r = await fetch('/api/chat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: 'Transcribe this handwritten exam answer verbatim.', images: [{ mimeType: 'image/jpeg', data: base64 }], mode: 'fast' }),
+        });
+        const d = await r.json();
+        text = d?.text || d?.reply || '';
+      } catch {}
+      const map = mode === 'multi' ? state.multiAnswers : state.examAnswers;
+      map[qIdx] = [map[qIdx], text].filter(Boolean).join('\n');
+      if (mode === 'multi') renderPaginatedExam($('ex-mp-paper'), state.activeMultiExam, true);
+      else renderPaginatedExam($('ex-hp-paper'), state.activeExam, false);
+    });
+  },
+  turnExamPage(mode, page) {
+    if (mode === 'multi') { state.multiPage = Math.max(0, page); renderPaginatedExam($('ex-mp-paper'), state.activeMultiExam, true); }
+    else { state.examPage = Math.max(0, page); renderPaginatedExam($('ex-hp-paper'), state.activeExam, false); }
   },
   async handleExamFiles(fileList) {
     const slot = $('ex-ringSlot'); const docs = readJson(DOCS_KEY, []);
     for (const file of fileList) {
-      if (slot) { slot.hidden = false; slot.innerHTML = ringSvg(0, `Uploading ${file.name}`); }
+      if (slot) { slot.hidden = false; slot.innerHTML = ringSvg(0, file.name); }
       let url = '';
       try {
-        const up = await window.ForgeSync?.uploadCloudinaryFile?.(file, 'forge-astral/exam-materials', (pct) => {
-          if (slot) slot.innerHTML = ringSvg(pct, `Uploading ${file.name}`);
-        });
+        const up = await window.ForgeSync?.uploadCloudinaryFile?.(file, 'forge-astral/exam-materials', (pct) => { if (slot) slot.innerHTML = ringSvg(pct, file.name); });
         url = up?.url || '';
-      } catch (err) { showNotice(err?.message || 'Upload failed'); }
+      } catch {}
       const textExcerpt = (!/^video\//i.test(file.type) && file.size < 2e6) ? (await file.text().catch(() => '')).slice(0, 12000) : '';
-      let meta = { title: file.name.replace(/\.[^.]+$/, ''), author: 'Author unknown', summary: '', examples: [], practiceQuestions: [], notes: [] };
+      let meta = { title: file.name.replace(/\.[^.]+$/, ''), author: 'Author unknown', summary: '', notes: [] };
       try {
         const r = await fetch('/api/doc/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileName: file.name, mimeType: file.type || 'application/octet-stream', textExcerpt }) });
         if (r.ok) meta = await r.json();
       } catch {}
-      docs.unshift({ id: `doc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`, title: meta.title || file.name, author: meta.author || 'Author unknown', summary: meta.summary || '', examples: meta.examples || [], practiceQuestions: meta.practiceQuestions || [], notes: meta.notes || [], mimeType: file.type || 'application/octet-stream', url, uploadedAt: Date.now() });
+      docs.unshift({ id: `doc_${Date.now().toString(36)}`, title: meta.title || file.name, author: meta.author || 'Author unknown', summary: meta.summary || '', notes: meta.notes || [], url });
     }
     writeJson(DOCS_KEY, docs.slice(0, 30));
     if (slot) slot.hidden = true;
@@ -716,109 +793,128 @@ const ForgeExam = {
   },
   async downloadMaterial(docId, format) {
     const item = readJson(DOCS_KEY, []).find((d) => d.id === docId); if (!item) return;
-    const slot = $('ex-ringSlot');
-    if (slot) { slot.hidden = false; slot.innerHTML = ringSvg(45, `Preparing ${format.toUpperCase()}`); }
-    try {
-      const res = await fetch('/api/export/doc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ format, title: item.title, author: item.author || 'Author unknown', content: [item.summary, ...(item.notes || [])].filter(Boolean).join('\n\n') }) });
-      const blob = await res.blob();
-      if (slot) slot.innerHTML = ringSvg(100, 'Done');
-      const ext = format === 'pdf' ? 'pdf' : 'rtf';
-      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${(item.title || 'material').replace(/[^a-z0-9]+/gi, '_').toLowerCase()}.${ext}`; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-    } finally { setTimeout(() => { if (slot) slot.hidden = true; }, 1200); }
+    const res = await fetch('/api/export/doc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ format, title: item.title, author: item.author || 'Author unknown', content: [item.summary, ...(item.notes || [])].filter(Boolean).join('\n\n') }) });
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${(item.title || 'exam').replace(/[^a-z0-9]+/gi, '_').toLowerCase()}.pdf`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  },
+  async downloadMarkingSchemePdf(recordId) {
+    const rec = collectUnifiedResults().find((r) => r.id === recordId) || collectUnifiedResults()[0];
+    if (!rec) return;
+    const content = (rec.breakdown || []).map((b, i) => `Q${i + 1} (${b.marks}/${b.maxMarks}): ${b.rubric}\nModel: ${b.modelAnswer || ''}`).join('\n\n');
+    const res = await fetch('/api/export/doc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'pdf', title: `${rec.title || rec.topic} - Marking Scheme`, author: 'SRC Forge Exam', content }) });
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'marking-scheme.pdf'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
   },
   async publishMulti() {
     const hostName = ($('ex-muName')?.value || state.profile?.name || 'Student').trim();
     const topic = ($('ex-muTopic')?.value || '').trim();
     const date = ($('ex-muDate')?.value || '').trim();
     const time = ($('ex-muTime')?.value || '10:00').trim();
-    const year = $('ex-muYear')?.value || '1';
-    const semester = $('ex-muSem')?.value || '1';
-    if (!topic) return showNotice('Enter an exam topic');
+    const mins = Number($('ex-muMins')?.value) || 60;
+    if (!topic) return showNotice('Topic required');
     const sync = await waitForSync();
-    if (!sync?.ready) return showNotice('Realtime Database not configured');
+    if (!sync?.ready) return showNotice('Sync unavailable');
     const docs = readJson(DOCS_KEY, []).slice(0, 4);
-    const res = await fetch('/api/exam/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic, subject: 'Multi-User Exam', year, semester, count: 6, documents: docs }) });
+    const res = await fetch('/api/exam/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic, subject: 'Main Hall Exam', year: '1', semester: '1', count: 6, documents: docs }) });
     const d = await res.json().catch(() => ({}));
-    const exam = { ...parseWrittenExam(d?.examRaw || d?.text || '', `${topic} Exam`), year, semester };
+    const exam = parseWrittenExam(d?.examRaw || d?.text || '', `${topic} Exam`);
     const code = makeLobbyCode();
-    const lobby = { code, hostName, topic, date, time, year, semester, scheduledAtMs: parseScheduleMs(date, time), status: 'waiting', exam, participants: { [sync.uid]: { name: hostName, status: 'READY', joinedAt: Date.now() } } };
+    const lobby = { code, hostName, topic, date, time, durationMins: mins, scheduledAtMs: parseScheduleMs(date, time), status: 'waiting', exam, participants: { [sync.uid]: { name: hostName, status: 'READY', joinedAt: Date.now() } } };
     await sync.publishLobby(lobby);
     state.activeLobby = lobby; state.joinedCodes.add(code); writeJson('astral_joined_codes', [...state.joinedCodes]);
     if ($('ex-joinCode')) $('ex-joinCode').value = code;
-    showNotice(`Published lobby ${code}`); startScheduleWatcher();
+    showNotice(code);
   },
   async joinByCode(overrideCode = '') {
     const code = String(overrideCode || $('ex-joinCode')?.value || '').trim().toUpperCase();
     const name = ($('ex-joinName')?.value || state.profile?.name || 'Student').trim();
-    if (!code) return showNotice('Enter a 6-character code');
+    if (!code) return;
     const sync = await waitForSync();
-    if (!sync?.ready) return showNotice('Realtime Database not configured');
+    if (!sync?.ready) return showNotice('Sync unavailable');
     const lobby = await sync.joinLobby(code, name);
-    if (!lobby) return showNotice('Code not found.');
-    state.activeLobby = lobby; state.joinedCodes.add(code); writeJson('astral_joined_codes', [...state.joinedCodes]);
-    this.mv('lob'); showNotice(`Joined ${code}`); startScheduleWatcher();
+    if (!lobby) return showNotice('Invalid code');
+    state.activeLobby = lobby; state.activeMultiExam = lobby.exam; state.multiAnswers = {}; state.multiPage = 0;
+    state.joinedCodes.add(code); writeJson('astral_joined_codes', [...state.joinedCodes]);
+    this.mv('paper');
+    startExamTimer(true, lobby.durationMins || 60);
+    renderPaginatedExam($('ex-mp-paper'), state.activeMultiExam, true);
   },
   async launchExam(presetExam = null) {
-    const topic = ($('ex-exTopic')?.value || state.activeLobby?.topic || '').trim();
+    const topic = ($('ex-exTopic')?.value || '').trim();
     const year = $('ex-exYear')?.value || '1';
     const semester = $('ex-exSem')?.value || '1';
     const count = Number($('ex-exCount')?.value) || 6;
-    const subject = ($('ex-exSubject')?.value || 'University Exam').trim();
-    if (!topic && !presetExam) return showNotice('Type a topic first');
+    const mins = Number($('ex-exMins')?.value) || 60;
+    if (!topic && !presetExam) return showNotice('Topic required');
     this.hv('paper');
     const paperEl = $('ex-hp-paper');
-    if (paperEl) paperEl.innerHTML = `<div id="ex-cdCard">${ringSvg(0, 'Generating written exam')}</div>`;
-    let pct = 0;
-    const ringIv = setInterval(() => { pct = Math.min(95, pct + 7); if ($('ex-cdCard')) $('ex-cdCard').innerHTML = ringSvg(pct, 'Generating written exam'); }, 900);
-    try {
-      let exam = presetExam;
-      if (!exam?.questions?.length) {
-        const docs = readJson(DOCS_KEY, []).slice(0, 4);
-        const res = await fetch('/api/exam/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic, subject, year, semester, count, documents: docs }) });
-        const d = await res.json().catch(() => ({}));
-        exam = parseWrittenExam(d?.examRaw || d?.text || '', `${topic} Exam`);
-      }
-      clearInterval(ringIv);
-      if ($('ex-cdCard')) $('ex-cdCard').innerHTML = ringSvg(100, 'Ready');
-      state.activeExam = { topic, year, semester, ...exam };
-      renderExamPaper(paperEl, state.activeExam);
-    } catch (err) {
-      clearInterval(ringIv);
-      if (paperEl) paperEl.innerHTML = `<div class="ex-muted">Error: ${esc(err?.message || 'Generation failed')}</div>`;
+    if (paperEl) paperEl.innerHTML = `<div class="ex-card">${ringSvg(35, 'Generating')}</div>`;
+    let exam = presetExam;
+    if (!exam?.questions?.length) {
+      const docs = readJson(DOCS_KEY, []).slice(0, 4);
+      const res = await fetch('/api/exam/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic, subject: 'University Exam', year, semester, count, documents: docs }) });
+      const d = await res.json().catch(() => ({}));
+      exam = parseWrittenExam(d?.examRaw || d?.text || '', `${topic} Exam`);
     }
+    state.activeExam = { topic, year, semester, ...exam };
+    state.examAnswers = {};
+    state.examPage = 0;
+    state.archive.unshift(state.activeExam);
+    writeJson(ARCHIVE_KEY, state.archive.slice(0, 40));
+    startExamTimer(false, mins);
+    renderPaginatedExam(paperEl, state.activeExam, false);
   },
   async submitExam() {
     if (!state.activeExam) return;
-    const answers = [...document.querySelectorAll('#ex-hp-paper .ex-ans')].map((el) => el.value || '');
-    const graded = gradeWrittenExam(state.activeExam, answers);
+    clearInterval(state.examTimer);
+    const graded = gradeWrittenExam(state.activeExam, state.examAnswers);
     const record = {
-      id: `ex_${Date.now().toString(36)}`,
-      mode: state.activeLobby?.code ? 'multi' : 'personal',
-      lobbyCode: state.activeLobby?.code || '',
-      topic: state.activeExam.topic, year: state.activeExam.year || '1', semester: state.activeExam.semester || '1',
-      title: state.activeExam.title,
+      id: `ex_${Date.now().toString(36)}`, mode: 'personal', topic: state.activeExam.topic,
+      year: state.activeExam.year || '1', semester: state.activeExam.semester || '1', title: state.activeExam.title,
       candidate: { name: state.profile?.name, phone: state.profile?.phone, photo: state.profile?.photo, reg: state.profile?.reg },
       awarded: graded.awarded, totalMarks: graded.totalMarks, scorePct: graded.scorePct, breakdown: graded.breakdown, submittedAt: Date.now(),
     };
     state.history.unshift(record); writeJson(HISTORY_KEY, state.history.slice(0, 50));
-    if (record.lobbyCode) window.ForgeSync?.submitLobbyResult?.(record.lobbyCode, record).catch(() => {});
     syncCloud(); renderStats(); this.hv('res');
-    showNotice(`Graded: ${record.awarded}/${record.totalMarks} (${record.scorePct}%)`);
+    renderResultsList($('ex-hp-res'), collectUnifiedResults(), false);
   },
-  flipFc() { state.fcFlipped = !state.fcFlipped; renderFlashcards(); },
-  rateFc() { state.fcIndex += 1; state.fcFlipped = false; renderFlashcards(); },
-  addFc() { const q = ($('ex-fcQ')?.value || '').trim(), a = ($('ex-fcA')?.value || '').trim(); if (!q || !a) return; state.flashcards.push({ q, a }); writeJson(FC_KEY, state.flashcards); renderFlashcards(); },
-  pSet(m) { clearInterval(state.pomoTimer); state.pomoTimer = null; state.pomoPreset = m; state.pomoSeconds = m * 60; renderPomo(); },
-  pToggle() {
-    if (state.pomoTimer) { clearInterval(state.pomoTimer); state.pomoTimer = null; renderPomo(); return; }
-    state.pomoTimer = setInterval(() => { state.pomoSeconds -= 1; if (state.pomoSeconds <= 0) { clearInterval(state.pomoTimer); state.pomoTimer = null; state.pomoSeconds = state.pomoPreset * 60; showNotice('Session complete'); } renderPomo(); }, 1000);
-    renderPomo();
+  async submitMultiExam() {
+    if (!state.activeMultiExam || !state.activeLobby?.code) return;
+    clearInterval(state.multiTimer);
+    const graded = gradeWrittenExam(state.activeMultiExam, state.multiAnswers);
+    const record = {
+      id: `mu_${Date.now().toString(36)}`, mode: 'multi', lobbyCode: state.activeLobby.code,
+      topic: state.activeMultiExam.topic, title: state.activeMultiExam.title,
+      candidate: { name: state.profile?.name, phone: state.profile?.phone, photo: state.profile?.photo, reg: state.profile?.reg },
+      awarded: graded.awarded, totalMarks: graded.totalMarks, scorePct: graded.scorePct, breakdown: graded.breakdown, submittedAt: Date.now(),
+    };
+    await window.ForgeSync?.submitLobbyResult?.(state.activeLobby.code, record).catch(() => {});
+    this.mv('res');
+    renderResultsList($('ex-mp-res'), collectUnifiedResults(), true);
   },
-  addGpa() { const code = ($('ex-gC')?.value || '').trim().toUpperCase(), credits = Math.max(1, Number($('ex-gCr')?.value) || 3), grade = Number($('ex-gG')?.value) || 0; if (!code) return; state.gpa.push({ code, credits, grade }); writeJson(GPA_KEY, state.gpa); renderGpa(); },
-  addPlan() { const day = $('ex-plD')?.value || 'Mon', priority = $('ex-plP')?.value || 'Normal', task = ($('ex-plT')?.value || '').trim(); if (!task) return; state.plan.push({ day, priority, task }); writeJson(PLAN_KEY, state.plan); renderPlan(); },
-  addBookmark() { const note = prompt('Enter study note:'); if (!note?.trim()) return; state.bookmarks.unshift(note.trim()); writeJson(BM_KEY, state.bookmarks); renderBookmarks(); },
-  exportBackup() { const blob = new Blob([JSON.stringify({ profile: state.profile, history: state.history, mastered: state.mastered }, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'forge-exam-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000); },
+  saveProf() {
+    hydrateAccount({
+      ...state.account,
+      name: ($('ex-pN')?.value || 'Student').trim(),
+      initials: ($('ex-pI')?.value || 'ST').trim().toUpperCase().slice(0, 3),
+      reg: ($('ex-pR')?.value || '').trim(),
+      program: ($('ex-pPr')?.value || '').trim(),
+      uni: ($('ex-pU')?.value || 'University of Astral').trim(),
+    });
+    showNotice('Saved');
+  },
+  exportBackup() {
+    const blob = new Blob([JSON.stringify({ profile: state.profile, history: state.history, archive: state.archive, mastered: state.mastered }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'forge-exam-backup.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  },
+  resetAll() {
+    [HISTORY_KEY, ARCHIVE_KEY, MASTERED_KEY, ACCOUNT_KEY, PLAN_KEY].forEach((k) => localStorage.removeItem(k));
+    state.history = []; state.archive = []; state.mastered = []; state.account = null;
+    renderStats(); openExamAuthModal('login');
+  },
 };
 
 window.ForgeExam = ForgeExam;
