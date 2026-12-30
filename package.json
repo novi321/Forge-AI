@@ -1,13 +1,16 @@
 {
-  "name": "forge-astral-server",
+  "name": "forge-astral",
   "version": "1.0.0",
-  "private": true,
   "type": "module",
+  "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "cors": "^2.8.5",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
