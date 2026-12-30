@@ -23,6 +23,20 @@ app.use('/api/', rateLimit({
 
 app.get(['/health', '/healthz'], (req, res) => res.status(200).send('ok'));
 
+app.get('/api/config', (req, res) => {
+  res.json({
+    firebase: {
+      apiKey: process.env.FIREBASE_API_KEY || '',
+      authDomain: process.env.FIREBASE_AUTH_DOMAIN || '',
+      databaseURL: process.env.FIREBASE_DATABASE_URL || '',
+      projectId: process.env.FIREBASE_PROJECT_ID || '',
+      storageBucket: process.env.FIREBASE_STORAGE_BUCKET || '',
+      messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || '',
+      appId: process.env.FIREBASE_APP_ID || '',
+    },
+  });
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 let geminiIndex = 0;
@@ -50,7 +64,7 @@ function pickModel(requested) {
 function detectAutoTier(prompt = '') {
   const q = String(prompt || '').trim();
   const len = q.length;
-  const deepSignal = /(deep research|comprehensive|exhaustive|prove|derive|architecture|compare|audit|step-by-step|full guide|end of search results)/i.test(q);
+  const deepSignal = /(deep research|comprehensive|exhaustive|prove|derive|architecture|compare|audit|full guide|end of search results)/i.test(q);
   if (deepSignal || len > 420) return 'enhanced';
   if (len < 85 && !/\b(explain|why|how|code|exam|math)\b/i.test(q)) return 'fast';
   return 'standard';
