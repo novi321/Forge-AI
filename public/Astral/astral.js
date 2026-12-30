@@ -3,6 +3,7 @@ const MASTERED_KEY = 'astral_mastered';
 const PROFILE_KEY = 'astral_profile';
 const ACCOUNT_KEY = 'astral_active_account';
 const ACCOUNTS_MAP_KEY = 'astral_accounts_by_phone';
+const DOCS_KEY = 'fm_docs';
 const FC_KEY = 'astral_flashcards';
 const GPA_KEY = 'astral_gpa';
 const PLAN_KEY = 'astral_plan';
@@ -43,10 +44,10 @@ function ringSvg(pct, label = '') {
   const offset = circ - (p / 100) * circ;
   return `
     <div style="display:flex;align-items:center;gap:10px">
-      <svg width="56" height="56" viewBox="0 0 56 56">
-        <circle cx="28" cy="28" r="${r}" fill="none" stroke="rgba(148,163,184,.25)" stroke-width="5"/>
-        <circle cx="28" cy="28" r="${r}" fill="none" stroke="#b45309" stroke-width="5" stroke-linecap="round"
-          stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" transform="rotate(-90 28 28)"/>
+      <svg class="ex-ring" width="56" height="56" viewBox="0 0 56 56">
+        <circle class="track" cx="28" cy="28" r="${r}" stroke-width="5"/>
+        <circle class="fill" cx="28" cy="28" r="${r}" stroke-width="5"
+          stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"/>
         <text x="28" y="32" text-anchor="middle" fill="currentColor" font-size="12" font-weight="800">${p}%</text>
       </svg>
       <span>${esc(label)}</span>
@@ -142,7 +143,7 @@ function syncCloud() {
   window.ForgeSync?.saveAll?.({
     profile: state.profile,
     chats: readJson('fm_c', []),
-    documents: readJson('fm_docs', []),
+    documents: readJson(DOCS_KEY, []),
     examHistory: state.history,
     masteredTopics: state.mastered,
   }).catch(() => {});
@@ -161,7 +162,7 @@ function compressPhotoFile(file, maxSize = 320) {
         else if (h > maxSize) { w = Math.round((w * maxSize) / h); h = maxSize; }
         c.width = w; c.height = h;
         c.getContext('2d').drawImage(img, 0, 0, w, h);
-        resolve(canvasOrData(c));
+        resolve(c.toDataURL('image/jpeg', 0.84));
       };
       img.onerror = () => resolve('');
       img.src = String(reader.result || '');
@@ -170,7 +171,6 @@ function compressPhotoFile(file, maxSize = 320) {
     reader.readAsDataURL(file);
   });
 }
-function canvasOrData(c) { return c.toDataURL('image/jpeg', 0.84); }
 
 function hydrateAccount(account) {
   if (!account) return;
@@ -345,6 +345,29 @@ function ensureTutorCameraIcon() {
   }
 }
 
+function renderSavedMaterials() {
+  const listEl = $('ex-fileList');
+  if (!listEl) return;
+  const docs = readJson(DOCS_KEY, []);
+  if (!docs.length) {
+    listEl.innerHTML = '';
+    return;
+  }
+  listEl.innerHTML = docs.slice(0, 12).map((d) => `
+    <div class="ex-file-row">
+      <div>
+        <div style="font-weight:700;font-size:13px">${esc(d.title)}</div>
+        <div class="xs mut">Author: ${esc(d.author || 'Author unknown')}</div>
+      </div>
+      <div class="row" style="gap:6px">
+        ${d.url ? `<a class="btn bs" href="${esc(d.url)}" target="_blank" rel="noopener">Download</a>` : ''}
+        <button type="button" class="btn bs" onclick="ForgeExam.downloadMaterial('${esc(d.id)}','pdf')">PDF</button>
+        <button type="button" class="btn bs" onclick="ForgeExam.downloadMaterial('${esc(d.id)}','docx')">DOCX</button>
+      </div>
+    </div>
+  `).join('');
+}
+
 function applyTheme() {
   if ($('examHub')) $('examHub').dataset.examTheme = state.theme;
   try { localStorage.setItem(THEME_KEY, state.theme); } catch {}
@@ -493,7 +516,7 @@ function renderPacks(filterFaculty = 'All', query = '') {
   }
 
   const rows = DEFAULT_TOPICS.filter((item) => (filterFaculty === 'All' || item.faculty === filterFaculty) && (!q || item.topic.toLowerCase().includes(q) || q.includes(item.topic.toLowerCase())));
-  const displayRows = rows.length ? rows : (q ? [{ topic: query.trim(), faculty: 'AI Suggested' }] : DEFAULT_TOPICS);
+  const displayRows = rows.length ? rows : (q ? [{ topic: query.trim(), faculty: 'Suggested' }] : DEFAULT_TOPICS);
 
   list.innerHTML = displayRows.map((item) => {
     const isMastered = state.mastered.includes(item.topic);
@@ -596,6 +619,24 @@ function bindEvents() {
   if (!hub || state.eventsBound) return;
   state.eventsBound = true;
 
+  $('ex-muCreate')?.addEventListener('click', () => ForgeExam.publishMulti());
+
+  const dz = $('ex-dropZone');
+  const fi = $('ex-fileInput');
+  dz?.addEventListener('click', () => fi?.click());
+  dz?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fi?.click(); } });
+  dz?.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('is-over'); });
+  dz?.addEventListener('dragleave', () => dz.classList.remove('is-over'));
+  dz?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dz.classList.remove('is-over');
+    if (e.dataTransfer?.files?.length) ForgeExam.handleExamFiles(e.dataTransfer.files);
+  });
+  fi?.addEventListener('change', (e) => {
+    if (e.target.files?.length) ForgeExam.handleExamFiles(e.target.files);
+    e.target.value = '';
+  });
+
   hub.addEventListener('click', (e) => {
     const target = e.target.closest('button, [data-join-code], [data-start-topic], [data-study-topic], [data-master-topic], [data-pk-faculty], [data-pick-topic], [data-cert-idx], [data-del-gpa], [data-del-plan], [data-del-bm]');
     if (!target || !hub.contains(target)) return;
@@ -649,11 +690,13 @@ const ForgeExam = {
     renderPacks();
     renderStats();
     bindEvents();
+    renderSavedMaterials();
     this.tab(state.tab || 'home');
     initLobbySync();
     if (!state.account?.phoneKey) openExamAuthModal('signup');
   },
   openAuth(mode = 'login') { openExamAuthModal(mode); },
+  createLobby() { return this.publishMulti(); },
   close() { if ($('examHub')) $('examHub').hidden = true; },
   toggleTheme() { state.theme = state.theme === 'parchment' ? 'slate' : 'parchment'; applyTheme(); },
   tab(name) {
@@ -661,6 +704,7 @@ const ForgeExam = {
     const views = { home: 'ex-v-home', hall: 'ex-v-hall', multi: 'ex-v-multi', packs: 'ex-v-packs', tools: 'ex-v-tools' };
     Object.entries(views).forEach(([k, id]) => { if ($(id)) $(id).hidden = k !== state.tab; });
     document.querySelectorAll('#ex-bnav button[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
+    if (state.tab === 'home') renderSavedMaterials();
     if (state.tab === 'multi') renderLobbies();
     if (state.tab === 'packs') renderPacks('All', $('ex-pkQ')?.value || '');
   },
@@ -746,6 +790,85 @@ const ForgeExam = {
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   },
   scrollLatest() { const b = document.querySelector('#ex-tutorScreen .tbody'); if (b) b.scrollTop = b.scrollHeight; },
+  async handleExamFiles(fileList) {
+    const slot = $('ex-ringSlot');
+    const docs = readJson(DOCS_KEY, []);
+
+    for (const file of fileList) {
+      if (slot) { slot.hidden = false; slot.innerHTML = ringSvg(0, `Uploading ${file.name}`); }
+      let url = '';
+      try {
+        const up = await window.ForgeSync?.uploadCloudinaryFile?.(file, 'forge-astral/exam-materials', (pct) => {
+          if (slot) slot.innerHTML = ringSvg(pct, `Uploading ${file.name}`);
+        });
+        url = up?.url || '';
+      } catch (err) {
+        showNotice(err?.message || 'Upload failed');
+      }
+
+      const textExcerpt = (!/^video\//i.test(file.type) && file.size < 2e6)
+        ? (await file.text().catch(() => '')).slice(0, 12000)
+        : '';
+
+      let meta = { title: file.name.replace(/\.[^.]+$/, ''), author: 'Author unknown', summary: '', examples: [], practiceQuestions: [], notes: [] };
+      try {
+        const r = await fetch('/api/doc/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileName: file.name, mimeType: file.type || 'application/octet-stream', textExcerpt }),
+        });
+        if (r.ok) meta = await r.json();
+      } catch {}
+
+      docs.unshift({
+        id: `doc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+        title: meta.title || file.name,
+        author: meta.author || 'Author unknown',
+        summary: meta.summary || '',
+        examples: meta.examples || [],
+        practiceQuestions: meta.practiceQuestions || [],
+        notes: meta.notes || [],
+        mimeType: file.type || 'application/octet-stream',
+        url,
+        uploadedAt: Date.now(),
+      });
+    }
+
+    writeJson(DOCS_KEY, docs.slice(0, 30));
+    if (slot) slot.hidden = true;
+    syncCloud();
+    renderSavedMaterials();
+  },
+  async downloadMaterial(docId, format) {
+    const docs = readJson(DOCS_KEY, []);
+    const item = docs.find((d) => d.id === docId);
+    if (!item) return;
+    const slot = $('ex-ringSlot');
+    if (slot) { slot.hidden = false; slot.innerHTML = ringSvg(45, `Preparing ${format.toUpperCase()}`); }
+    try {
+      const res = await fetch('/api/export/doc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          format,
+          title: item.title,
+          author: item.author || 'Author unknown',
+          content: [item.summary, ...(item.notes || [])].filter(Boolean).join('\n\n'),
+        }),
+      });
+      const blob = await res.blob();
+      if (slot) slot.innerHTML = ringSvg(100, 'Done');
+      const ext = format === 'pdf' ? 'pdf' : 'rtf';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(item.title || 'material').replace(/[^a-z0-9]+/gi, '_').toLowerCase()}.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } finally {
+      setTimeout(() => { if (slot) slot.hidden = true; }, 1200);
+    }
+  },
   async publishMulti() {
     const hostName = ($('ex-muName')?.value || state.profile?.name || 'Student').trim();
     const topic = ($('ex-muTopic')?.value || '').trim();
@@ -755,7 +878,7 @@ const ForgeExam = {
     const sync = await waitForSync();
     if (!sync?.ready) return showNotice('Realtime Database not configured');
 
-    const docs = readJson('fm_docs', []).slice(0, 4);
+    const docs = readJson(DOCS_KEY, []).slice(0, 4);
     const res = await fetch('/api/exam/generate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ topic, subject: 'Multi-User Exam', year: '1', semester: '1', count: 6, documents: docs }),
@@ -810,7 +933,7 @@ const ForgeExam = {
     try {
       let exam = presetExam;
       if (!exam?.questions?.length) {
-        const docs = readJson('fm_docs', []).slice(0, 4);
+        const docs = readJson(DOCS_KEY, []).slice(0, 4);
         const res = await fetch('/api/exam/generate', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ topic, subject: 'University Exam', year, semester, count: 6, documents: docs }),
