@@ -93,8 +93,6 @@ const state = {
   profile: readJson(PROFILE_KEY, { name: 'Student', initials: 'ST', phone: '', phoneKey: '', reg: '', program: '', uni: 'University of Astral', photo: '' }),
   lobbies: {},
   joinedCodes: new Set(readJson('astral_joined_codes', [])),
-  vibratedCodes: new Set(),
-  launchedCodes: new Set(),
   activeLobby: null,
   activeExam: null,
   activeMultiExam: null,
@@ -110,7 +108,6 @@ const state = {
   tutorHistory: [],
   tutorPhoto: null,
   unsubscribeLobbies: null,
-  scheduleTimer: null,
   eventsBound: false,
   lockBound: false,
 };
@@ -237,7 +234,7 @@ function openExamAuthModal(initialMode = 'login') {
         const acc = remote || readJson(ACCOUNTS_MAP_KEY, {})[phoneKey] || null;
         if (!acc) { if (errEl) errEl.textContent = 'Not found'; return; }
         const map = readJson(ACCOUNTS_MAP_KEY, {}); map[phoneKey] = acc; writeJson(ACCOUNTS_MAP_KEY, map);
-        hydrateAccount(acc); bg.hidden = true; ForgeExam.open(); return;
+        hydrateAccount(acc); bg.hidden = true; ForgeExam.tab('home'); ForgeExam.open(); return;
       }
       const name = ($('ex-authName')?.value || '').trim();
       if (!name) { if (errEl) errEl.textContent = 'Name required'; return; }
@@ -249,6 +246,7 @@ function openExamAuthModal(initialMode = 'login') {
       const map = readJson(ACCOUNTS_MAP_KEY, {}); map[phoneKey] = saved; writeJson(ACCOUNTS_MAP_KEY, map);
       hydrateAccount(saved);
       bg.hidden = true;
+      ForgeExam.tab('home');
       ForgeExam.open();
     });
   };
@@ -643,28 +641,37 @@ const ForgeExam = {
   tab(name) {
     state.tab = name || 'home';
     const views = { home: 'ex-v-home', hall: 'ex-v-hall', tutor: 'ex-v-tutor', mainhall: 'ex-v-mainhall', packs: 'ex-v-packs', settings: 'ex-v-settings' };
-    Object.entries(views).forEach(([k, id]) => { if ($(id)) $(id).hidden = k !== state.tab; });
+    Object.entries(views).forEach(([k, id]) => {
+      const el = $(id);
+      if (el) el.hidden = k !== state.tab;
+    });
     document.querySelectorAll('#ex-bnav button[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
+    $('ex-main')?.scrollTo?.({ top: 0, behavior: 'instant' });
     if (state.tab === 'home') renderSavedMaterials();
-    if (state.tab === 'hall' && state.hallView === 'res') renderResultsList($('ex-hp-res'), collectUnifiedResults(), false);
-    if (state.tab === 'mainhall') renderLobbies();
+    if (state.tab === 'hall') this.hv(state.hallView || 'new');
+    if (state.tab === 'mainhall') this.mv(state.multiView || 'pub');
     if (state.tab === 'packs') renderPacks('All', $('ex-pkQ')?.value || '');
+    if (state.tab === 'settings') renderProfile();
   },
   hv(view) {
     state.hallView = view || 'new';
     ['new', 'paper', 'res', 'scheme'].forEach((k) => {
-      if ($(`ex-hp-${k}`)) $(`ex-hp-${k}`).hidden = k !== state.hallView;
+      const el = $(`ex-hp-${k}`);
+      if (el) el.hidden = k !== state.hallView;
       $(`ex-hs-${k}`)?.classList.toggle('on', k === state.hallView);
     });
+    if (state.hallView === 'paper' && state.activeExam) renderPaginatedExam($('ex-hp-paper'), state.activeExam, false);
     if (state.hallView === 'res') renderResultsList($('ex-hp-res'), collectUnifiedResults(), false);
     if (state.hallView === 'scheme') renderSchemeTab();
   },
   mv(view) {
     state.multiView = view || 'pub';
     ['pub', 'paper', 'res'].forEach((k) => {
-      if ($(`ex-mp-${k}`)) $(`ex-mp-${k}`).hidden = k !== state.multiView;
+      const el = $(`ex-mp-${k}`);
+      if (el) el.hidden = k !== state.multiView;
       $(`ex-ms-${k}`)?.classList.toggle('on', k === state.multiView);
     });
+    if (state.multiView === 'paper' && state.activeMultiExam) renderPaginatedExam($('ex-mp-paper'), state.activeMultiExam, true);
     renderLobbies();
   },
   openTutor(seed = '') {
