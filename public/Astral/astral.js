@@ -298,7 +298,7 @@ function renderFiles() {
   el.innerHTML = S.files.map((f, i) => `
     <div class="file-row">
       <div><div class="sm" style="font-weight:700">${esc(f.n)}</div><div class="xs mut">${f.s} MB</div></div>
-      <button class="btn bs" style="color:var(--red)" onclick="S.files.splice(${i},1);save();renderFiles()">×</button>
+      <button type="button" class="btn bs" style="color:var(--red)" onclick="S.files.splice(${i},1);save();renderFiles()">×</button>
     </div>
   `).join('');
 }
@@ -343,7 +343,7 @@ function renderNewExamForm() {
       </div>
       <label class="xs mut" style="font-weight:700;display:block;margin-bottom:6px">TOPIC</label>
       <input id="exTopic" placeholder="Type any university topic..." style="margin-bottom:12px">
-      <button class="btn pri full" onclick="fetchExam()">Fetch Exam</button>
+      <button type="button" class="btn pri full" onclick="fetchExam()">Fetch Exam</button>
     </div>
   `;
 }
@@ -423,7 +423,7 @@ function launchExam(opts = {}) {
 function renderPaper() {
   const ex = S.act;
   if (!ex) {
-    $('hp-paper').innerHTML = `<div class="card" style="text-align:center;padding:28px"><p class="mut sm">No active exam.</p><button class="btn pri bs" style="margin-top:8px" onclick="hv('new')">New Exam</button></div>`;
+    $('hp-paper').innerHTML = `<div class="card" style="text-align:center;padding:28px"><p class="mut sm">No active exam.</p><button type="button" class="btn pri bs" style="margin-top:8px" onclick="hv('new')">New Exam</button></div>`;
     return;
   }
   const pgs = [[ex.qs[0]]];
@@ -437,8 +437,8 @@ function renderPaper() {
     <div class="exbar no-print">
       <div class="row"><span class="tmr" id="tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div>
       <div class="row">
-        <button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="window.print()">Print</button>
-        <button class="btn bs pri" onclick="submitExam()">Submit</button>
+        <button type="button" class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="window.print()">Print</button>
+        <button type="button" class="btn bs pri" onclick="submitExam()">Submit</button>
       </div>
     </div>
     <div class="stack">
@@ -474,7 +474,7 @@ function renderPaper() {
                 <p class="qp">${esc(q.p)}</p>
                 <textarea class="qa" placeholder="Write your full solution..." oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea>
                 <div class="row no-print" style="margin-top:7px">
-                  <button class="btn bs" onclick="openFullComposer('${q.id}')">
+                  <button type="button" class="btn bs" onclick="openFullComposer('${q.id}')">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Fullscreen
                   </button>
                   <label class="cam-btn">
@@ -504,7 +504,7 @@ function openFullComposer(id) {
   S.fsComposer = { id };
   document.body.insertAdjacentHTML('beforeend', `
     <textarea class="qa full" id="fsTa">${esc(q.ans)}</textarea>
-    <button class="exit-fs" onclick="closeFs()"><svg viewBox="0 0 24 24"><path d="M9 21H3v-6M21 9V3h-6M3 21l7-7M21 3l-7 7"/></svg></button>
+    <button type="button" class="exit-fs" onclick="closeFs()"><svg viewBox="0 0 24 24"><path d="M9 21H3v-6M21 9V3h-6M3 21l7-7M21 3l-7 7"/></svg></button>
   `);
   $('fsTa').oninput = e => {
     q.ans = e.target.value;
@@ -572,13 +572,13 @@ function viewScript(id) {
   $('hp-paper').innerHTML = `
     <div class="card btw no-print">
       <div class="row">
-        <button class="btn bs" onclick="hv('res')">&larr; Results</button>
+        <button type="button" class="btn bs" onclick="hv('res')">&larr; Results</button>
         ${r.isRet ? `<span class="bdg rt">Retake #${r.rn || 1}</span>` : '<span class="bdg">First Attempt</span>'}
         <span class="bdg gr">Verified</span>
       </div>
       <div class="row">
-        <button class="btn bs" onclick="window.print()">Print PDF</button>
-        <button class="btn bs pri" onclick="retake('${r.id}')">Retake</button>
+        <button type="button" class="btn bs" onclick="window.print()">Print PDF</button>
+        <button type="button" class="btn bs pri" onclick="retake('${r.id}')">Retake</button>
       </div>
     </div>
     <div class="stack">
@@ -627,8 +627,8 @@ function renderRes(el) {
   const list = S.res.filter(r => S.rFlt === 'all' ? true : r.isRet);
   el.innerHTML = `
     <div class="flts">
-      <button class="fp ${S.rFlt === 'all' ? 'on' : ''}" onclick="S.rFlt='all';renderRes($('hp-res'))">All (${S.res.length})</button>
-      <button class="fp ${S.rFlt === 'ret' ? 'on' : ''}" onclick="S.rFlt='ret';renderRes($('hp-res'))">Retakes (${S.res.filter(r => r.isRet).length})</button>
+      <button type="button" class="fp ${S.rFlt === 'all' ? 'on' : ''}" onclick="S.rFlt='all';renderRes($('hp-res'))">All (${S.res.length})</button>
+      <button type="button" class="fp ${S.rFlt === 'ret' ? 'on' : ''}" onclick="S.rFlt='ret';renderRes($('hp-res'))">Retakes (${S.res.filter(r => r.isRet).length})</button>
     </div>
     ${list.map(r => {
       const p = !r.isRet ? null : S.res.find(x => x.id !== r.id && x.title === r.title && !x.isRet);
@@ -648,9 +648,9 @@ function renderRes(el) {
             <div class="ui" style="font-size:21px;font-weight:800;color:var(--acc)">${r.pct}%</div>
           </div>
           <div class="row" style="margin-top:8px">
-            <button class="btn bs dk" onclick="viewScript('${r.id}')">View Script</button>
-            <button class="btn bs" onclick="retake('${r.id}')">Retake</button>
-            <button class="btn bs" onclick="window.print()">Download PDF</button>
+            <button type="button" class="btn bs dk" onclick="viewScript('${r.id}')">View Script</button>
+            <button type="button" class="btn bs" onclick="retake('${r.id}')">Retake</button>
+            <button type="button" class="btn bs" onclick="window.print()">Download PDF</button>
           </div>
         </div>
       `;
@@ -677,10 +677,10 @@ function renderTutor() {
       <div style="text-align:center;padding:24px 8px">
         <h2>Mr Forge</h2>
         <div class="g2" style="margin-top:14px;text-align:left">
-          <button class="stbtn" onclick="$('tIn').value=this.textContent;sendTutor()">Solve y″ − 5y′ + 6y = 0, y(0)=3, y′(0)=7</button>
-          <button class="stbtn" onclick="$('tIn').value=this.textContent;sendTutor()">Compute WACC: E=60M, D=40M, Re=12%, Rd=6%, T=25%</button>
-          <button class="stbtn" onclick="$('tIn').value=this.textContent;sendTutor()">Cardiac Output for HR=72, SV=70</button>
-          <button class="stbtn" onclick="$('tIn').value=this.textContent;sendTutor()">Carnot efficiency for 600 K and 300 K</button>
+          <button type="button" class="stbtn" onclick="$('tIn').value=this.textContent;sendTutor()">Solve y″ − 5y′ + 6y = 0, y(0)=3, y′(0)=7</button>
+          <button type="button" class="stbtn" onclick="$('tIn').value=this.textContent;sendTutor()">Compute WACC: E=60M, D=40M, Re=12%, Rd=6%, T=25%</button>
+          <button type="button" class="stbtn" onclick="$('tIn').value=this.textContent;sendTutor()">Cardiac Output for HR=72, SV=70</button>
+          <button type="button" class="stbtn" onclick="$('tIn').value=this.textContent;sendTutor()">Carnot efficiency for 600 K and 300 K</button>
         </div>
       </div>
     `;
@@ -795,7 +795,7 @@ function renderMulti() {
           <h3 style="margin-top:4px">${esc(m.topic)}</h3>
           <div class="xs mut">Host: ${esc(m.host)} · ${esc(m.dt.replace('T', ' '))}</div>
         </div>
-        <button class="btn bs pri" onclick="S.actLob='${m.code}';mv('lob')">Open Lobby</button>
+        <button type="button" class="btn bs pri" onclick="S.actLob='${m.code}';mv('lob')">Open Lobby</button>
       </div>
     </div>
   `).join('') || '<div class="card"><p class="xs mut">No scheduled exams.</p></div>';
@@ -813,7 +813,7 @@ function renderLobby() {
   clearInterval(S.lobInt);
   const m = S.multi.find(x => x.code === S.actLob) || S.multi[0];
   if (!m) {
-    $('mp-lob').innerHTML = `<div class="card" style="text-align:center"><p class="mut sm">No lobby selected.</p><button class="btn pri bs" style="margin-top:8px" onclick="mv('pub')">Back</button></div>`;
+    $('mp-lob').innerHTML = `<div class="card" style="text-align:center"><p class="mut sm">No lobby selected.</p><button type="button" class="btn pri bs" style="margin-top:8px" onclick="mv('pub')">Back</button></div>`;
     return;
   }
   const tick = () => {
@@ -827,12 +827,12 @@ function renderLobby() {
   };
   $('mp-lob').innerHTML = `
     <div class="card">
-      <div class="btw"><span class="ey">WAITING LOBBY</span><button class="btn bs" onclick="mv('pub')">← All Exams</button></div>
+      <div class="btw"><span class="ey">WAITING LOBBY</span><button type="button" class="btn bs" onclick="mv('pub')">← All Exams</button></div>
       <h2 style="margin-top:4px">${esc(m.topic)}</h2>
       <div class="xs mut">Host: ${esc(m.host)} · ${esc(m.dt.replace('T', ' '))}</div>
       <div class="lobby-code">${esc(m.code)}</div>
       <div class="row" style="justify-content:center;margin-bottom:10px">
-        <button class="btn bs" onclick="navigator.clipboard?.writeText('${m.code}');toast('Copied ${m.code}')">Copy Code</button>
+        <button type="button" class="btn bs" onclick="navigator.clipboard?.writeText('${m.code}');toast('Copied ${m.code}')">Copy Code</button>
       </div>
       <div class="xs mut" style="text-align:center;font-weight:700">TIME UNTIL EXAM</div>
       <div class="lobby-tmr" id="lobTmr">--</div>
@@ -840,7 +840,7 @@ function renderLobby() {
         <div class="xs mut" style="font-weight:700;margin-bottom:6px">JOINED (${m.peers.length})</div>
         <div class="chips">${m.peers.map((p, i) => `<span class="pill">${esc(p)}${i === 0 ? ' · Host' : ''}</span>`).join('')}</div>
       </div>
-      <button class="btn pri full" id="lobGo" disabled style="opacity:.5" onclick="enterLobbyExam('${m.code}')">Enter Exam Hall</button>
+      <button type="button" class="btn pri full" id="lobGo" disabled style="opacity:.5" onclick="enterLobbyExam('${m.code}')">Enter Exam Hall</button>
     </div>
   `;
   tick();
@@ -859,12 +859,12 @@ function aiSuggest(q) {
 function renderPacks() {
   $('pkBdg').textContent = `${S.rev.length} Mastered`;
   $('pkFlts').innerHTML = ['All', 'Medicine & Health', 'Engineering', 'Computing & CS', 'Law', 'Economics & Finance', 'Education', 'Pure Sciences']
-    .map(f => `<button class="fp ${S.fac === f ? 'on' : ''}" onclick="S.fac='${f}';renderPacks()">${esc(f)}</button>`).join('');
+    .map(f => `<button type="button" class="fp ${S.fac === f ? 'on' : ''}" onclick="S.fac='${f}';renderPacks()">${esc(f)}</button>`).join('');
   const q = $('pkQ').value.trim().toLowerCase();
   const sugg = q ? aiSuggest(q) : [];
   let html = '';
   if (q && sugg.length) {
-    html += `<div class="card" style="background:var(--accs);border-color:var(--accb)"><div class="ey">AI Suggestions</div>${sugg.map(s => `<button class="btn bs full" style="margin-top:5px;justify-content:flex-start" onclick='askTutor(${JSON.stringify('Explain ' + s.t + ' step by step')})'>${esc(s.t)} <span class="xs mut">· ${esc(s.f)}</span></button>`).join('')}</div>`;
+    html += `<div class="card" style="background:var(--accs);border-color:var(--accb)"><div class="ey">AI Suggestions</div>${sugg.map(s => `<button type="button" class="btn bs full" style="margin-top:5px;justify-content:flex-start" onclick='askTutor(${JSON.stringify('Explain ' + s.t + ' step by step')})'>${esc(s.t)} <span class="xs mut">· ${esc(s.f)}</span></button>`).join('')}</div>`;
   }
   $('pkList').innerHTML = html + PACKS.filter(p => S.fac === 'All' || p.f === S.fac).map(p => `
     <div class="card">
@@ -872,13 +872,13 @@ function renderPacks() {
       <div class="xs mut">${esc(p.f)} · ${esc(p.c)}</div>
       <div class="chips">${p.topics.map(t => {
         const d = S.rev.includes(t);
-        return `<button class="pill ${d ? 'done' : ''}" onclick='openNotes(${JSON.stringify(t)},${JSON.stringify(p.t)},${JSON.stringify(p.c)})'>${d ? '✓ ' : ''}${esc(t)}</button>`;
+        return `<button type="button" class="pill ${d ? 'done' : ''}" onclick='openNotes(${JSON.stringify(t)},${JSON.stringify(p.t)},${JSON.stringify(p.c)})'>${d ? '✓ ' : ''}${esc(t)}</button>`;
       }).join('')}</div>
     </div>
   `).join('');
   $('bmList').innerHTML = S.bm.map(n => `
     <div style="padding:7px 0;border-bottom:1px solid var(--bdr)">
-      <div class="btw"><strong class="sm">${esc(n.t)}</strong><button class="btn bs" style="color:var(--red)" onclick="S.bm=S.bm.filter(x=>x.id!=='${n.id}');save();renderPacks()">×</button></div>
+      <div class="btw"><strong class="sm">${esc(n.t)}</strong><button type="button" class="btn bs" style="color:var(--red)" onclick="S.bm=S.bm.filter(x=>x.id!=='${n.id}');save();renderPacks()">×</button></div>
       <p class="xs mut">${esc(n.b)}</p>
     </div>
   `).join('') || '<p class="xs mut">No notes yet.</p>';
@@ -900,13 +900,13 @@ function openNotes(t, p, c) {
   $('mdl').innerHTML = `
     <div class="btw">
       <div><div class="ey">${esc(c)} · ${esc(p)}</div><h2>${esc(t)}</h2></div>
-      <button class="ibtn" onclick="$('mbg').hidden=true">✕</button>
+      <button type="button" class="ibtn" onclick="$('mbg').hidden=true">✕</button>
     </div>
     ${n ? `<div class="eq">${esc(n.eq)}</div><p class="sm" style="margin:6px 0"><strong>Worked Example:</strong> ${esc(n.ex)}</p>` : `<p class="sm" style="margin:8px 0">Core notes for <strong>${esc(t)}</strong>.</p>`}
     <div class="row" style="margin-top:12px">
-      <button class="btn bs ${d ? '' : 'pri'}" onclick='togRev(${JSON.stringify(t)},${JSON.stringify(p)},${JSON.stringify(c)})'>${d ? '✓ Mastered' : 'Mark Mastered'}</button>
-      <button class="btn bs dk" onclick='$("mbg").hidden=true;askTutor(${JSON.stringify('Explain ' + t + ' step by step')})'>Ask Mr Forge</button>
-      <button class="btn bs" onclick='$("mbg").hidden=true;launchExam({topic:${JSON.stringify(t)},code:${JSON.stringify(c)}})'>Start Exam</button>
+      <button type="button" class="btn bs ${d ? '' : 'pri'}" onclick='togRev(${JSON.stringify(t)},${JSON.stringify(p)},${JSON.stringify(c)})'>${d ? '✓ Mastered' : 'Mark Mastered'}</button>
+      <button type="button" class="btn bs dk" onclick='$("mbg").hidden=true;askTutor(${JSON.stringify('Explain ' + t + ' step by step')})'>Ask Mr Forge</button>
+      <button type="button" class="btn bs" onclick='$("mbg").hidden=true;launchExam({topic:${JSON.stringify(t)},code:${JSON.stringify(c)}})'>Start Exam</button>
     </div>
   `;
   $('mbg').hidden = false;
@@ -963,7 +963,7 @@ function renderGpa() {
   S.gpa.forEach(x => { p += x.g * x.cr; c += x.cr; });
   $('gpaVal').textContent = `CGPA: ${c ? (p / c).toFixed(2) : '0.00'}`;
   $('gpaTbl').innerHTML = `<tr><th>Course</th><th>Credits</th><th>Points</th><th></th></tr>` + S.gpa.map((x, i) => `
-    <tr><td><strong>${esc(x.c)}</strong></td><td>${x.cr}</td><td>${x.g.toFixed(1)}</td><td><button class="btn bs" style="color:var(--red)" onclick="S.gpa.splice(${i},1);save();renderGpa()">×</button></td></tr>
+    <tr><td><strong>${esc(x.c)}</strong></td><td>${x.cr}</td><td>${x.g.toFixed(1)}</td><td><button type="button" class="btn bs" style="color:var(--red)" onclick="S.gpa.splice(${i},1);save();renderGpa()">×</button></td></tr>
   `).join('');
 }
 
@@ -985,14 +985,14 @@ function renderCert() {
       <div><strong class="sm">${esc(r.title)}</strong><div class="xs mut">${r.pct}% · Grade ${r.gr} · ${new Date(r.date).toLocaleDateString()}</div></div>
       <div class="row">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="var(--acc)" stroke-width="1.6"><path d="M12 2L4 7v2h16V7l-8-5zM6 9v10M10 9v10M14 9v10M18 9v10M3 19h18v2H3z"/></svg>
-        <button class="btn bs" onclick="viewScript('${r.id}')">View</button>
+        <button type="button" class="btn bs" onclick="viewScript('${r.id}')">View</button>
       </div>
     </div>
   `).join('') || '<p class="xs mut">No certificates yet.</p>';
 }
 
 function renderThemes() {
-  $('themeList').innerHTML = THEMES.map(t => `<button class="pill ${S.theme === t.id ? 'done' : ''}" onclick="S.theme='${t.id}';document.documentElement.dataset.theme='${t.id}';save();renderThemes()">${esc(t.n)}</button>`).join('');
+  $('themeList').innerHTML = THEMES.map(t => `<button type="button" class="pill ${S.theme === t.id ? 'done' : ''}" onclick="S.theme='${t.id}';document.documentElement.dataset.theme='${t.id}';save();renderThemes()">${esc(t.n)}</button>`).join('');
 }
 
 function exportBackup() {
@@ -1036,3 +1036,4 @@ if (lastPhone && allAccounts()[lastPhone]) {
   loadUser(lastPhone);
   enterApp();
 }
+
