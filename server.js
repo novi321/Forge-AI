@@ -10,6 +10,7 @@ const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '10mb' }));
 
+// Rate limit
 app.use('/api/', rateLimit({
   windowMs: 60_000,
   max: 30,
@@ -18,10 +19,13 @@ app.use('/api/', rateLimit({
   message: { error: 'Too many requests, slow down.' }
 }));
 
+// Health checks
 app.get(['/health', '/healthz'], (req, res) => res.status(200).send('ok'));
 
+// Static files (public/)
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Gemini key pool (round-robin)
 let geminiIndex = 0;
 
 function parseGeminiKeys() {
@@ -40,15 +44,16 @@ const ALLOWED_MODELS = new Set([
 
 function pickModel(requested) {
   const r = (requested || '').trim();
-  if (ALLOWED_MODELS.has(r)) return r;
-  return 'gemini-2.0-flash-lite';
+  return ALLOWED_MODELS.has(r) ? r : 'gemini-2.0-flash-lite';
 }
 
 function buildGeminiContents(prompt, history = [], images = []) {
   const contents = [];
   for (const h of history) {
-    const role = h.role === 'assistant' ? 'model' : 'user';
-    contents.push({ role, parts: [{ text: String(h.text || '') }] });
+    contents.push({
+      role: h.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: String(h.text || '') }]
+    });
   }
   const parts = [{ text: prompt }];
   for (const img of images) {
@@ -200,7 +205,6 @@ async function callGroq(prompt, history = [], images = [], onDelta = null) {
   }
 
   if (!res.body) throw new Error('Groq returned empty body');
-
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
@@ -224,6 +228,7 @@ async function callGroq(prompt, history = [], images = [], onDelta = null) {
   return { provider: 'groq', text: full };
 }
 
+// /api/chat
 app.post('/api/chat', async (req, res) => {
   try {
     const prompt = (req.body?.prompt || req.body?.message || '').trim();
@@ -234,7 +239,6 @@ app.post('/api/chat', async (req, res) => {
     const preferGroq = !!req.body?.preferGroq;
 
     let groqErr = null;
-
     if (preferGroq) {
       try { return res.json(await callGroq(prompt, history, images)); }
       catch (gErr) { groqErr = gErr; console.warn('Groq prefer failed:', gErr.message); }
@@ -247,8 +251,7 @@ app.post('/api/chat', async (req, res) => {
       try { return res.json(await callGroq(prompt, history, images)); }
       catch (gErr2) {
         console.error('Groq fallback failed:', gErr2.message);
-        const chosen = groqErr || gemErr;
-        throw chosen;
+        throw (groqErr || gemErr);
       }
     }
   } catch (err) {
@@ -257,6 +260,7 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
+// /api/chat/stream
 app.post('/api/chat/stream', async (req, res) => {
   const prompt = (req.body?.prompt || req.body?.message || '').trim();
   if (!prompt) return res.status(400).json({ error: 'Prompt is required' });
@@ -279,7 +283,6 @@ app.post('/api/chat/stream', async (req, res) => {
 
   try {
     let groqErr = null;
-
     if (preferGroq) {
       try {
         await callGroq(prompt, history, images, onDelta);
@@ -304,8 +307,7 @@ app.post('/api/chat/stream', async (req, res) => {
         return res.end();
       } catch (gErr2) {
         console.error('Groq stream fallback failed:', gErr2.message);
-        const chosen = groqErr || gemErr;
-        send({ error: chosen.message || 'All providers failed' });
+        send({ error: (groqErr || gemErr).message || 'All providers failed' });
         return res.end();
       }
     }
@@ -315,6 +317,7 @@ app.post('/api/chat/stream', async (req, res) => {
   }
 });
 
+// /api/media (Pixabay)
 const mediaCache = new Map();
 const MEDIA_TTL = 3600_000;
 
@@ -339,18 +342,22 @@ app.get('/api/media', async (req, res) => {
   }
 });
 
+// API 404 JSON guard
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `No API route: ${req.method} ${req.originalUrl}` });
 });
 
+// Astral 404 JSON guard
 app.use('/Astral', (req, res) => {
   res.status(404).json({ error: `Astral asset not found: ${req.path}` });
 });
 
+// SPA fallback
 app.get('/{*splat}', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
+// Body too large
 app.use((err, req, res, next) => {
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Body too large (max 10MB)' });
   next(err);
