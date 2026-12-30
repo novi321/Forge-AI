@@ -61,126 +61,6 @@ let holdId = null;
 let multi = 0;
 let sel = new Set();
 
-function ringHtml(pct, label = '') {
-  const p = Math.max(0, Math.min(100, Number(pct) || 0));
-  const r = 18;
-  const circ = 2 * Math.PI * r;
-  const offset = circ - (p / 100) * circ;
-  return `
-    <span class="forge-ring" style="display:inline-flex;align-items:center;gap:8px">
-      <svg width="44" height="44" viewBox="0 0 44 44">
-        <circle cx="22" cy="22" r="${r}" fill="none" stroke="rgba(148,163,184,.25)" stroke-width="4"/>
-        <circle cx="22" cy="22" r="${r}" fill="none" stroke="#60a5fa" stroke-width="4" stroke-linecap="round"
-          stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" transform="rotate(-90 22 22)"/>
-        <text x="22" y="26" text-anchor="middle" fill="#e2e8f0" font-size="10.5" font-weight="700">${p}%</text>
-      </svg>
-      ${label ? `<span style="font-size:12px;color:#cbd5e1">${esc(label)}</span>` : ''}
-    </span>
-  `;
-}
-
-function downloadDocAsPdf(docItem, pctEl) {
-  let pct = 0;
-  const iv = setInterval(() => {
-    pct = Math.min(100, pct + 25);
-    if (pctEl) pctEl.innerHTML = ringHtml(pct, 'PDF');
-    if (pct >= 100) clearInterval(iv);
-  }, 80);
-
-  const body = esc(docItem.notes?.join('\n') || docItem.summary || docItem.title);
-  const win = window.open('', '_blank', 'noopener');
-  if (win) {
-    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(docItem.title)}</title><style>body{font-family:system-ui,sans-serif;padding:32px;line-height:1.6;max-width:760px;margin:auto;white-space:pre-wrap;}</style></head><body><h2>${esc(docItem.title)}</h2><p>Author: ${esc(docItem.author || 'Author unknown')}</p><hr>${body}</body></html>`);
-    win.document.close();
-    win.focus();
-    win.print();
-  }
-}
-
-function downloadDocAsDocx(docItem, pctEl) {
-  let pct = 0;
-  const iv = setInterval(() => {
-    pct = Math.min(100, pct + 25);
-    if (pctEl) pctEl.innerHTML = ringHtml(pct, 'DOCX');
-    if (pct >= 100) clearInterval(iv);
-  }, 80);
-
-  const content = `<h2>${esc(docItem.title)}</h2><p><b>Author:</b> ${esc(docItem.author || 'Author unknown')}</p><p>${esc(docItem.summary || '')}</p><pre>${esc((docItem.notes || []).join('\n'))}</pre>`;
-  const blob = new Blob([`<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${content}</body></html>`], { type: 'application/msword' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${(docItem.title || 'document').replace(/[^a-z0-9]+/gi, '_').toLowerCase()}.doc`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
-}
-
-function renderHomeDocsShelf() {
-  const hero = $('hero');
-  if (!hero) return;
-  let shelf = $('fm-docShelf');
-  if (!shelf) {
-    shelf = document.createElement('div');
-    shelf.id = 'fm-docShelf';
-    shelf.style.cssText = 'width:100%;max-width:720px;margin-top:16px;display:flex;flex-direction:column;gap:8px';
-    hero.appendChild(shelf);
-  }
-
-  const dropZoneHtml = `
-    <div id="fm-dropZone" style="border:1.5px dashed rgba(96,165,250,.55);border-radius:14px;padding:12px 14px;text-align:center;background:rgba(15,23,42,.45);cursor:pointer">
-      <div style="font-size:13px;font-weight:600;color:#e2e8f0">Drag &amp; drop Documents or Videos here (or tap to browse)</div>
-      <div style="font-size:11.5px;color:#94a3b8;margin-top:2px">AI scans, renames by content, attributes author (or Author unknown), and backs up to Cloudinary</div>
-      <div id="fm-uploadProgress" style="margin-top:8px"></div>
-    </div>
-  `;
-
-  const cardsHtml = docs.map((d, i) => {
-    const isVideo = /^video\//i.test(d.mimeType || '') || /\.(mp4|mov|webm|mkv)$/i.test(d.url || '');
-    return `
-      <div style="border:1px solid rgba(148,163,184,.22);border-radius:12px;padding:10px 12px;background:rgba(15,23,42,.65);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <div style="min-width:0;flex:1;text-align:left">
-          <div style="font-weight:700;font-size:13.5px;color:#f8fafc">${esc(d.title)}</div>
-          <div style="font-size:11.5px;color:#94a3b8">Author: ${esc(d.author || 'Author unknown')} · ${esc(d.status || 'Scanned')}</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <span id="fm-dlRing-${i}"></span>
-          ${d.url ? `<a href="${esc(d.url)}" download="${esc(d.title)}" target="_blank" rel="noopener" style="font-size:12px;padding:5px 9px;border-radius:8px;background:#1e293b;color:#93c5fd;text-decoration:none">${isVideo ? 'Download Video' : 'Cloudinary File'}</a>` : ''}
-          <button type="button" data-pdf-doc="${i}" style="font-size:12px;padding:5px 9px;border-radius:8px;border:0;background:#334155;color:#fff;cursor:pointer">PDF</button>
-          <button type="button" data-docx-doc="${i}" style="font-size:12px;padding:5px 9px;border-radius:8px;border:0;background:#2563eb;color:#fff;cursor:pointer">DOCX</button>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  shelf.innerHTML = dropZoneHtml + cardsHtml;
-
-  const dz = $('fm-dropZone');
-  dz?.addEventListener('click', () => $('fp')?.click());
-  dz?.addEventListener('dragover', (e) => { e.preventDefault(); dz.style.borderColor = '#38bdf8'; });
-  dz?.addEventListener('dragleave', () => { dz.style.borderColor = 'rgba(96,165,250,.55)'; });
-  dz?.addEventListener('drop', (e) => {
-    e.preventDefault();
-    dz.style.borderColor = 'rgba(96,165,250,.55)';
-    if (e.dataTransfer?.files?.length) {
-      tab('home');
-      pf(e.dataTransfer.files);
-    }
-  });
-
-  shelf.querySelectorAll('[data-pdf-doc]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const idx = Number(btn.dataset.pdfDoc);
-      downloadDocAsPdf(docs[idx], $(`fm-dlRing-${idx}`));
-    });
-  });
-  shelf.querySelectorAll('[data-docx-doc]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const idx = Number(btn.dataset.docxDoc);
-      downloadDocAsDocx(docs[idx], $(`fm-dlRing-${idx}`));
-    });
-  });
-}
-
 function applyProfileBadge() {
   const sub = document.querySelector('#hero span[style*="var(--f3)"]');
   if (!sub) return;
@@ -227,77 +107,18 @@ function rt() {
 
 async function pf(ls) {
   for (const f of ls || []) {
-    const isImage = /^image\//i.test(f.type);
-    const isVideo = /^video\//i.test(f.type);
-    let textExcerpt = '';
-    let imgBase64 = '';
-
-    if (isImage) {
-      imgBase64 = await new Promise((r) => {
+    if (/^image\//i.test(f.type)) {
+      const d = await new Promise((r) => {
         const x = new FileReader();
         x.onload = () => r(String(x.result || '').split(',')[1] || '');
         x.onerror = () => r('');
         x.readAsDataURL(f);
       });
-      if (imgBase64) fs.push({ n: f.name, mt: f.type, img: imgBase64 });
-    } else if (!isVideo && f.size < 2e6) {
-      textExcerpt = (await f.text().catch(() => '')).slice(0, 16000);
-      fs.push({ n: f.name, tx: textExcerpt });
+      if (d) fs.push({ n: f.name, mt: f.type, img: d });
+    } else if (f.size < 2e6) {
+      const tx = (await f.text().catch(() => '')).slice(0, 16000);
+      fs.push({ n: f.name, tx });
     }
-
-    const progEl = $('fm-uploadProgress');
-    if (progEl) progEl.innerHTML = ringHtml(0, `Uploading ${f.name}`);
-
-    let cloudUrl = '';
-    try {
-      const up = await window.ForgeSync?.uploadCloudinaryFile?.(f, 'forge-astral/uploads', (pct) => {
-        if (progEl) progEl.innerHTML = ringHtml(pct, `Uploading ${f.name}`);
-      });
-      cloudUrl = up?.url || '';
-    } catch (err) {
-      tt(err?.message || 'Upload error');
-    }
-
-    if (progEl) progEl.innerHTML = ringHtml(100, `AI scanning ${f.name}`);
-
-    let scan = { title: f.name.replace(/\.[^.]+$/, ''), author: 'Author unknown', summary: '', examples: [], practiceQuestions: [], notes: [] };
-    try {
-      const sr = await fetch('/api/doc/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fileName: f.name, mimeType: f.type || 'application/octet-stream', textExcerpt }),
-      });
-      if (sr.ok) scan = await sr.json();
-    } catch {}
-
-    const docRecord = {
-      id: `doc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-      originalName: f.name,
-      title: scan.title || f.name,
-      author: scan.author || 'Author unknown',
-      summary: scan.summary || '',
-      examples: scan.examples || [],
-      practiceQuestions: scan.practiceQuestions || [],
-      notes: scan.notes || (textExcerpt ? [textExcerpt.slice(0, 1200)] : []),
-      mimeType: f.type || 'application/octet-stream',
-      url: cloudUrl,
-      status: 'AI Scanned',
-      uploadedAt: Date.now(),
-    };
-
-    docs.unshift(docRecord);
-    docs = docs.slice(0, 30);
-    wr(DK, docs);
-    renderHomeDocsShelf();
-    if (progEl) progEl.innerHTML = '';
-
-    window.ForgeSync?.saveAll?.({
-      profile,
-      chats: cs,
-      documents: docs,
-      examHistory: rd('astral_history', []),
-      masteredTopics: rd('astral_mastered', []),
-    }).catch(() => {});
   }
   rt();
 }
@@ -308,7 +129,7 @@ async function fetchPixabayImages(query, targetTurnId = null) {
   const data = await r.json().catch(() => ({ hits: [] }));
   const hits = Array.isArray(data?.hits) ? data.hits : [];
   if (!r.ok || !hits.length) {
-    tt(data?.error || 'No Pixabay images found');
+    tt(data?.error || 'No images found');
     return [];
   }
   if (targetTurnId) {
@@ -338,7 +159,6 @@ function tab(t) {
   $('feed').classList.toggle('hidden', t !== 'home');
   $('dock').classList.toggle('hidden', t !== 'home');
   $('hero').classList.toggle('hidden', t !== 'home' || !document.body.classList.contains('empty'));
-  if (t === 'home') renderHomeDocsShelf();
   if (t === 'chats') { exitDel(); rc(); }
 }
 
@@ -624,7 +444,7 @@ async function openExamHub() {
     if (!_astralLoaded) tt('Loading Exam Hub...');
     await _loadAstral();
     window.ForgeExam?.open?.();
-  } catch (e) {
+  } catch {
     tt('Exam Hub failed to load');
   }
 }
@@ -658,17 +478,6 @@ document.addEventListener('click', (e) => {
   if (pop && !e.target.closest?.('.pop')) dp();
 });
 
-document.addEventListener('dragover', (e) => e.preventDefault());
-document.addEventListener('drop', (e) => {
-  const hub = document.getElementById('examHub');
-  if (hub && !hub.hidden) return;
-  if (e.dataTransfer?.files?.length) {
-    e.preventDefault();
-    tab('home');
-    pf(e.dataTransfer.files);
-  }
-});
-
 (function () {
   const s = 'I am Forge AI built by Astral Technologies';
   const el = $('twt');
@@ -685,7 +494,6 @@ document.addEventListener('drop', (e) => {
 })();
 
 applyProfileBadge();
-renderHomeDocsShelf();
 
 let _cs = null, _cf = 'environment';
 async function openCam() {
