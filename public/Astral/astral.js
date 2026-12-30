@@ -659,6 +659,23 @@ function renderThemes() { $('themeList').innerHTML = THEMES.map(t => `<button ty
 function exportBackup() { if (!S.prof) return; saveUser(); const b = new Blob([JSON.stringify(allAccounts()[S.prof.phone], null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'forge-backup-' + S.prof.phone + '.json'; a.click(); toast('Backup exported.'); }
 function resetAll() { if (confirm('Reset this account data?')) { const a = allAccounts(); delete a[S.prof.phone]; saveAccounts(a); LS.rm(LAST_KEY); location.reload(); } }
 
+function bindAuthEvents() {
+  const regBtn = $('btnCreateAccount');
+  const logBtn = $('btnLoginAccount');
+  const asReg = $('as-reg');
+  const asLog = $('as-log');
+  if (asReg && !asReg.dataset.bound) { asReg.dataset.bound = '1'; asReg.addEventListener('click', () => authMode('reg')); }
+  if (asLog && !asLog.dataset.bound) { asLog.dataset.bound = '1'; asLog.addEventListener('click', () => authMode('log')); }
+  if (regBtn && !regBtn.dataset.bound) { regBtn.dataset.bound = '1'; regBtn.addEventListener('click', createAccount); }
+  if (logBtn && !logBtn.dataset.bound) { logBtn.dataset.bound = '1'; logBtn.addEventListener('click', loginAccount); }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bindAuthEvents);
+} else {
+  bindAuthEvents();
+}
+
 document.documentElement.dataset.theme = S.theme;
 const lastPhone = LS.g(LAST_KEY, null);
 if (lastPhone && allAccounts()[lastPhone]) { loadUser(lastPhone); enterApp(); }
