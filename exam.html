@@ -74,26 +74,26 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .exbar{position:sticky;top:calc(var(--hdr) + 8px);z-index:28;background:#2C241B;color:#fff;border-radius:13px;padding:9px 12px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;box-shadow:var(--sh2)}
 .tmr{font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;padding:3px 10px;border-radius:8px;background:rgba(255,255,255,.15);color:#FDE2A8}.tmr.urg{background:#A93226;color:#fff}
 .sec-banner{background:#F3ECE0;border-left:4px solid #C87D28;padding:8px 12px;margin:14px 0 10px;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#2C241B}
-.stack{display:flex;flex-direction:column;gap:20px;align-items:center}
-.sheet{position:relative;width:100%;max-width:740px;min-height:760px;background:#fff;color:#1D1A16;border:1px solid #D8CFC2;border-radius:4px;box-shadow:0 10px 28px rgba(44,36,27,.12);padding:24px 20px 58px;display:flex;flex-direction:column}
+.sheet{position:relative;width:100%;max-width:740px;min-height:760px;background:#fff;color:#1D1A16;border:1px solid #D8CFC2;border-radius:4px;box-shadow:0 10px 28px rgba(44,36,27,.12);padding:24px 20px 58px;display:flex;flex-direction:column;margin:0 auto}
 @media(min-width:680px){.sheet{padding:34px 38px 62px}}
 .shdr{border:2px solid #2C241B;padding:12px;text-align:center;margin-bottom:16px}
 .smeta{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;text-align:left;border-top:1px solid #2C241B;border-bottom:1px solid #2C241B;padding:6px 4px;margin:8px 0 6px;font-size:11.5px}
-.qb{margin-bottom:18px}.qh{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;flex-wrap:wrap}
-.qp{font-family:"Source Serif 4",Georgia,serif;font-size:13.5px;line-height:1.55;margin-bottom:8px}
+.qb{margin-bottom:18px;min-width:0}.qh{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;flex-wrap:wrap}
+.qp{font-family:"Source Serif 4",Georgia,serif;font-size:13.5px;line-height:1.55;margin-bottom:8px;overflow-wrap:anywhere}
 .qa{width:100%;min-height:130px;border:1px solid #C8BFB0;border-radius:5px;padding:8px 11px;background:repeating-linear-gradient(#fff,#fff 25px,#EFEAE2 26px);font-size:13.5px;line-height:26px;color:#181410;cursor:text}
-.qans{margin-top:6px;padding:8px 10px;border-radius:6px;background:#F9F8F6;border:1px dashed #CBC3B6;font-size:12.5px;white-space:pre-wrap}
-.qsol{margin-top:7px;padding:9px 11px;border-radius:6px;background:#F1F8F4;border-left:3px solid #1C6D46;font-size:12.5px;color:#183326;white-space:pre-wrap}
-.scheme-box{margin-top:16px;padding:14px;border-radius:8px;background:#FAF6EE;border:1px solid #D8CFC2;font-size:12.5px;white-space:pre-wrap}
+.qans{margin-top:6px;padding:8px 10px;border-radius:6px;background:#F9F8F6;border:1px dashed #CBC3B6;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.qsol{margin-top:7px;padding:9px 11px;border-radius:6px;background:#F1F8F4;border-left:3px solid #1C6D46;font-size:12.5px;color:#183326;white-space:pre-wrap;overflow-wrap:anywhere}
+.scheme-box{margin-top:16px;padding:14px;border-radius:8px;background:#FAF6EE;border:1px solid #D8CFC2;font-size:12.5px;overflow-wrap:anywhere}
 .sftr{position:absolute;left:20px;right:20px;bottom:14px;border-top:1px solid #D6CCC0;padding-top:7px;display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:#625648}
-#tutorScreen{position:fixed;inset:0;height:100dvh;z-index:100;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+#tutorScreen{position:fixed;inset:0;width:100vw;height:100dvh;z-index:100;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
 .thdr{height:54px;background:var(--card);border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;padding:0 12px;flex-shrink:0}
 #tMsgs{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 14px 22px;display:flex;flex-direction:column;gap:12px}
-.twrap{max-width:740px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:12px}
-.tm{display:flex;gap:8px;align-items:flex-start}.tm.u{justify-content:flex-end}
-.tb{max-width:88%;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.55}
-.tm.u .tb{background:var(--acc);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
+.twrap{max-width:740px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:12px;min-width:0}
+.tm{display:flex;gap:8px;align-items:flex-start;min-width:0}.tm.u{justify-content:flex-end}
+.tb{max-width:100%;min-width:0;flex:1 1 auto;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.tm.u .tb{flex:0 1 auto;max-width:88%;background:var(--acc);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
 .tm.f .tb{background:var(--card);border:1px solid var(--bdr);border-bottom-left-radius:4px;box-shadow:var(--sh)}
+.tb mjx-container,.qp mjx-container,.qsol mjx-container{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 0}
 .tcode{background:var(--soft);border:1px solid var(--bdr);border-radius:8px;padding:8px;overflow:auto;font:12px ui-monospace,monospace}
 .tbl-wrap{overflow-x:auto;margin:8px 0;border-radius:10px;border:1px solid var(--bdr)}
 .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -111,13 +111,14 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .mbg{position:fixed;inset:0;z-index:120;background:rgba(20,16,12,.55);backdrop-filter:blur(4px);display:grid;place-items:center;padding:14px}
 .mdl{background:var(--card);border:1px solid var(--bdr);border-radius:18px;width:min(620px,100%);max-height:86dvh;overflow-y:auto;padding:18px;box-shadow:var(--sh2)}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav) + 14px);transform:translateX(-50%);background:#2C241B;color:#fff;padding:8px 16px;border-radius:99px;font-size:12.5px;font-weight:600;z-index:150;box-shadow:var(--sh2);white-space:nowrap}
-.progress-ring-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px}
+@keyframes forgeSpin{to{transform:rotate(360deg)}}
+.progress-ring-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px}
 .progress-ring{position:relative;width:76px;height:76px}
-.progress-ring svg{width:76px;height:76px;transform:rotate(-90deg)}
+.progress-ring svg{width:76px;height:76px;transform:rotate(-90deg);animation:forgeSpin 1.4s linear infinite}
 .progress-ring circle{fill:none;stroke-width:6}
 .progress-ring .bg{stroke:var(--bdr)}
-.progress-ring .fg{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .35s ease}
-.progress-ring span{position:absolute;inset:0;display:grid;place-items:center;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:14px}
+.progress-ring .fg{stroke:var(--acc);stroke-linecap:round;transition:stroke-dashoffset .25s ease}
+.progress-ring span{position:absolute;inset:0;display:grid;place-items:center;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
 .auth{position:fixed;inset:0;z-index:200;background:var(--bg);display:grid;place-items:center;padding:18px;overflow-y:auto}
 .auth-card{background:var(--card);border:1px solid var(--bdr);border-radius:20px;padding:24px;width:min(420px,100%);box-shadow:var(--sh2)}
 @media print{@page{margin:12mm}body{padding:0!important;background:#fff!important}.hdr,.bnav,.exbar,.no-print,.toast,.mbg,#tutorScreen,.auth{display:none!important}main{max-width:none;padding:0}.sheet{max-width:none;min-height:262mm;box-shadow:none;border:0;padding:10mm 8mm 18mm;page-break-after:always}}
@@ -343,9 +344,49 @@ function mdTableToHtml(block){
   return `<div class="tbl-wrap"><table class="tbl">${thead}${tbody}</table></div>`;
 }
 
-function progressRingHtml(pct, label){
-  const r=30, c=2*Math.PI*r, off=c-(Math.max(0,Math.min(100,pct))/100)*c;
-  return `<div class="progress-ring-wrap"><div class="progress-ring"><svg viewBox="0 0 76 76"><circle class="bg" cx="38" cy="38" r="${r}"/><circle class="fg" cx="38" cy="38" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg><span>${Math.round(pct)}%</span></div><div class="sm mut">${esc(label||'Processing…')}</div></div>`;
+function progressRingHtml(pct, label, id='liveRing'){
+  const r=30, c=2*Math.PI*r, clamped=Math.max(0,Math.min(100,pct));
+  const off=c-(clamped/100)*c;
+  return `<div class="progress-ring-wrap" id="${esc(id)}"><div class="progress-ring"><svg viewBox="0 0 76 76"><circle class="bg" cx="38" cy="38" r="${r}"/><circle class="fg" cx="38" cy="38" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg><span data-pct>${Math.round(clamped)}%</span></div><div class="sm mut" data-lbl>${esc(label||'Processing…')}</div></div>`;
+}
+
+function startLiveProgress(containerOrId, initialLabel, startPct=12){
+  let pct=startPct;
+  const r=30, c=2*Math.PI*r;
+  const paint=()=>{
+    const host=typeof containerOrId==='string'?$(containerOrId):containerOrId;
+    if(!host)return;
+    const ring=host.querySelector('.progress-ring-wrap')||host;
+    if(!ring.querySelector('.progress-ring')){
+      ring.innerHTML=progressRingHtml(pct,initialLabel,ring.id||'liveRing');
+    }
+    const fg=ring.querySelector('.fg');
+    const txt=ring.querySelector('[data-pct]');
+    if(fg)fg.setAttribute('stroke-dashoffset',(c-(pct/100)*c).toFixed(1));
+    if(txt)txt.textContent=`${Math.round(pct)}%`;
+  };
+  paint();
+  const timer=setInterval(()=>{
+    pct=pct<60?pct+7:pct<92?pct+2:92;
+    paint();
+  },220);
+  return {
+    set(nextPct,nextLabel){
+      pct=Math.max(pct,Math.min(100,nextPct));
+      const host=typeof containerOrId==='string'?$(containerOrId):containerOrId;
+      const lbl=host?.querySelector('[data-lbl]');
+      if(lbl&&nextLabel)lbl.textContent=nextLabel;
+      paint();
+    },
+    done(finalLabel='Complete'){
+      clearInterval(timer);
+      pct=100;
+      const host=typeof containerOrId==='string'?$(containerOrId):containerOrId;
+      const lbl=host?.querySelector('[data-lbl]');
+      if(lbl&&finalLabel)lbl.textContent=finalLabel;
+      paint();
+    }
+  };
 }
 
 function fmtTutor(s){
@@ -523,8 +564,7 @@ async function handleFiles(fl){
   for(let i=0;i<fl.length;i++){
     const f=fl[i];
     if(!f.type.startsWith('video/')&&!/\.(pdf|doc|docx|ppt|pptx)$/i.test(f.name)){toast('Only docs/videos allowed.');continue;}
-    const pct=Math.round(((i+0.3)/fl.length)*100);
-    prog.innerHTML=progressRingHtml(pct,`Naming & uploading ${f.name}…`);
+    const live=startLiveProgress(prog,`Naming & uploading ${f.name}…`,Math.round((i/fl.length)*100)+10);
     let canon=canonicalNameClient(f.name,hint);
     try{
       const cr=await fetch('/api/canonical-name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,topic:hint})});
@@ -537,7 +577,7 @@ async function handleFiles(fl){
     if(url){
       try{const fb=getFB();if(fb)await fb.set(fb.ref(fb.db,'sharedFiles/'+canon.filename.replace(/[^a-zA-Z0-9]/g,'_')),{name:canon.filename,topic:canon.topic,url,at:Date.now()});}catch{}
     }
-    prog.innerHTML=progressRingHtml(Math.round(((i+1)/fl.length)*100),`Saved as ${canon.filename}`);
+    live.done(`Saved as ${canon.filename}`);
   }
   setTimeout(()=>{prog.innerHTML='';},1200);
   $('fileInp').value='';renderFiles();save();
@@ -587,10 +627,11 @@ async function fetchExam(){
   if(!topic)return toast('Enter a topic.');
   const code=$('exCode').value.trim()||'AST 201',type=$('exType').value,sem=$('exSem').value,yr=$('exYr').value;
   tab('hall');hv('paper');
-  $('hp-paper').innerHTML=`<div class="card">${progressRingHtml(35,'Preparing Section A & B…')}</div>`;
+  $('hp-paper').innerHTML=`<div class="card" id="examLoaderHost">${progressRingHtml(12,'Preparing Section A & B…','examRing')}</div>`;
+  const prog=startLiveProgress('examLoaderHost','Preparing Section A & B…',12);
   try{
     const {questions,markingScheme}=await generateQuestionsAI({topic,code,type,sem,yr});
-    $('hp-paper').innerHTML=`<div class="card">${progressRingHtml(85,'Formatting examination paper…')}</div>`;
+    prog.done('Formatting examination paper…');
     const mins=120;
     S.act={topic,code,type,sem,yr,dur:mins,rem:mins*60,markingScheme,qs:questions.map((q,i)=>({...q,id:q.id||`Q${i+1}`,ans:''})),done:false};
     clearInterval(S.exInt);
@@ -603,6 +644,7 @@ async function fetchExam(){
     },1000);
     renderPaper();
   }catch(e){
+    prog.done('Failed');
     $('hp-paper').innerHTML=`<div class="card" style="text-align:center;padding:28px"><h3>Generation Failed</h3><p class="sm mut">${esc(e.message)}</p><button class="btn pri bs" style="margin-top:8px" onclick="hv('new')">Try Again</button></div>`;
   }
 }
@@ -613,7 +655,7 @@ function renderPaper(){
   const mx=ex.qs.reduce((a,q)=>a+q.m,0),mm=String(Math.floor(ex.rem/60)).padStart(2,'0'),ss=String(ex.rem%60).padStart(2,'0');
   const secA=ex.qs.filter(q=>q.section==='A');
   const secB=ex.qs.filter(q=>q.section!=='A');
-  const renderQ=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>[${q.m} marks]</strong></span></div><p class="qp">${fmtTutor(q.p)}</p><textarea class="qa" placeholder="Click a line to write..." data-qid="${q.id}" oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea></div>`;
+  const renderQ=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>[${q.m} marks]</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><textarea class="qa" placeholder="Click a line to write..." data-qid="${q.id}" oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea></div>`;
   $('hp-paper').innerHTML=`<div class="exbar no-print"><div class="row"><span class="tmr" id="tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div><div class="row"><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="window.print()">Print</button><button class="btn bs pri" onclick="submitExam()">Submit</button></div></div><article class="sheet"><div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Marks:</strong> ${mx}</div></div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderQ).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderQ).join('')}`:''}<footer class="sftr"><span>— END OF PAPER —</span><span>Total: ${mx} Marks</span></footer></article>`;
   renderMath($('hp-paper'));
 }
@@ -622,7 +664,8 @@ function setAns(id,v){const q=S.act?.qs.find(x=>x.id===id);if(q)q.ans=v;}
 function submitExam(){
   const ex=S.act;if(!ex||ex.done)return;
   ex.done=true;clearInterval(S.exInt);
-  $('hp-paper').innerHTML=`<div class="card">${progressRingHtml(75,'Verifying responses…')}</div>`;
+  $('hp-paper').innerHTML=`<div class="card" id="markLoaderHost">${progressRingHtml(20,'Verifying responses…','markRing')}</div>`;
+  const prog=startLiveProgress('markLoaderHost','Verifying responses…',20);
   setTimeout(()=>{
     let sc=0,mx=0;
     const qs=ex.qs.map(q=>{
@@ -637,6 +680,7 @@ function submitExam(){
     const pct=mx?Math.round(sc/mx*100):0,gr=pct>=70?'A':pct>=60?'B':pct>=50?'C':pct>=40?'D':'F';
     const rec={id:'r'+Date.now(),title:ex.topic,code:ex.code,type:ex.type,sem:ex.sem,yr:ex.yr,date:new Date().toISOString(),score:sc,max:mx,pct,gr,markingScheme:ex.markingScheme,qs};
     S.res.unshift(rec);S.act=null;save();
+    prog.done('Marked');
     viewScript(rec.id);
   },600);
 }
@@ -645,7 +689,7 @@ function viewScript(id){
   const r=S.res.find(x=>x.id===id);if(!r)return;
   tab('hall');hv('paper');
   const secA=r.qs.filter(q=>q.section==='A'),secB=r.qs.filter(q=>q.section!=='A');
-  const renderMarked=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>${q.aw}/${q.m}</strong></span></div><p class="qp">${fmtTutor(q.p)}</p><div class="qans"><strong>Your Answer:</strong>\n${esc(q.ans||'—')}</div><div class="qsol"><strong>Worked Solution:</strong>\n${fmtTutor(q.s)}</div></div>`;
+  const renderMarked=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>${q.aw}/${q.m}</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><div class="qans"><strong>Your Answer:</strong>\n${esc(q.ans||'—')}</div><div class="qsol"><strong>Worked Solution:</strong>\n${fmtTutor(q.s)}</div></div>`;
   $('hp-paper').innerHTML=`<div class="card btw no-print"><button class="btn bs" onclick="hv('res')">&larr; Results</button><button class="btn bs pri" onclick="window.print()">Print PDF</button></div><article class="sheet"><div class="shdr"><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(r.title)} — ${r.score}/${r.max} (${r.pct}%) · Grade ${r.gr}</div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderMarked).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderMarked).join('')}`:''}${r.markingScheme?`<div class="scheme-box"><strong>MARKING SCHEME</strong>\n${fmtTutor(r.markingScheme)}</div>`:''}</article>`;
   renderMath($('hp-paper'));
 }
@@ -664,15 +708,19 @@ function renderTutor(){
 }
 async function sendTutor(){
   const ta=$('tIn'),t=ta.value.trim();if(!t||S.tutorBusy)return;
-  S.tutorBusy=true;S.chat.push({r:'u',t});ta.value='';
-  S.chat.push({r:'f',h:progressRingHtml(50,'Mr Forge is thinking…')});renderTutor();
+  S.tutorBusy=true;S.chat.push({r:'u',t});ta.value='';ta.style.height='auto';
+  const loaderIdx=S.chat.length;
+  S.chat.push({r:'f',h:progressRingHtml(12,'Mr Forge is thinking…','tutorLiveRing')});
+  renderTutor();
+  const prog=startLiveProgress('tutorLiveRing','Mr Forge is thinking…',12);
   let html='';
   try{
     const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:t,mode:'fast'})});
     const j=await r.json().catch(()=>({}));
     if(r.ok&&j.text)html=fmtTutor(j.text);
   }catch{}
-  S.chat.pop();S.chat.push({r:'f',h:html||'<p>Unable to answer right now.</p>'});
+  finally{prog.done('Ready');}
+  S.chat[loaderIdx]={r:'f',h:html||'<p>Unable to answer right now.</p>'};
   S.tutorBusy=false;save();renderTutor();
 }
 function clrTutor(){S.chat=[];save();renderTutor();}
@@ -718,13 +766,15 @@ function renderPacks(){
 }
 async function aiPackSearch(){
   const q=$('pkQ').value.trim();if(!q)return;
-  $('pkAI').innerHTML=`<div class="card">${progressRingHtml(60,'Searching study packs…')}</div>`;
+  $('pkAI').innerHTML=`<div class="card" id="packLoaderHost">${progressRingHtml(15,'Searching study packs…','packRing')}</div>`;
+  const prog=startLiveProgress('packLoaderHost','Searching study packs…',15);
   try{
     const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:`Summarize key concepts and formulas for: ${q}`,mode:'fast'})});
     const j=await r.json();
+    prog.done('Ready');
     $('pkAI').innerHTML=`<div class="card"><div class="ey">Study Summary</div><div>${fmtTutor(j.text||'')}</div></div>`;
     renderMath($('pkAI'));
-  }catch{$('pkAI').innerHTML='';}
+  }catch{prog.done('Failed');$('pkAI').innerHTML='';}
 }
 function togRev(t){const i=S.rev.indexOf(t);if(i>=0)S.rev.splice(i,1);else S.rev.push(t);save();renderPacks();renderHome();}
 function addBookmark(){const t=prompt('Title:');if(!t)return;const b=prompt('Note:')||'';S.bm.unshift({id:'b'+Date.now(),t,b});save();renderPacks();}
