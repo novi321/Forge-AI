@@ -25,10 +25,6 @@ function cleanMath(text) {
   return String(text || '')
     .replace(/\r\n/g, '\n')
     .replace(/\u00a0/g, ' ')
-    .replace(/\\\[/g, '$$')
-    .replace(/\\\]/g, '$$')
-    .replace(/\\\(/g, '$')
-    .replace(/\\\)/g, '$')
     .trim();
 }
 function safeUrl(u) {
@@ -37,59 +33,57 @@ function safeUrl(u) {
     return (p.protocol === 'https:' || p.protocol === 'http:') ? p.toString() : '';
   } catch { return ''; }
 }
+function parseJsonLoose(s) {
+  let t = String(s || '').trim();
+  t = t.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a >= 0 && b > a) t = t.slice(a, b + 1);
+  return JSON.parse(t);
+}
+async function fetchTimeout(url, opts = {}, ms = 14000) {
+  const ctl = new AbortController();
+  const id = setTimeout(() => ctl.abort(), ms);
+  try {
+    return await fetch(url, { ...opts, signal: ctl.signal });
+  } finally {
+    clearTimeout(id);
+  }
+}
 
 /* ---------- GEMINI ---------- */
+async function geminiOnce(key, model, body, timeout = 14000) {
+  const r = await fetchTimeout(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
+    timeout
+  );
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error?.message || `Gemini HTTP ${r.status}`);
+  const cand = j.candidates?.[0];
+  const text = cand?.content?.parts?.map(p => p.text || '').join('') || '';
+  if (!text.trim()) throw new Error('Empty Gemini response');
+  return { text, model, provider: 'gemini', finish: cand?.finishReason };
+}
+
 async function callGemini(keys, { contents, systemInstruction = '', mode = 'auto', json = false, maxTokens = 8192 }) {
-  const preferredModel = mode === 'fast' ? 'gemini-2.0-flash' : 'gemini-2.5-flash';
-  const fallbackModel = 'gemini-2.0-flash';
-  const models = mode === 'fast' ? [preferredModel] : [preferredModel, fallbackModel];
+  if (!keys.length) throw new Error('No Gemini keys');
+  const models = mode === 'enhanced' ? ['gemini-2.5-flash', 'gemini-2.0-flash'] : ['gemini-2.0-flash'];
   let lastErr = null;
 
   for (const model of models) {
-    for (let i = 0; i < keys.length; i++) {
-      const key = keys[(rr++) % keys.length];
-      try {
-        const body = {
-          contents,
-          generationConfig: {
-            temperature: json ? 0.1 : 0.35,
-            maxOutputTokens: maxTokens
-          }
-        };
-        if (systemInstruction) body.systemInstruction = { parts: [{ text: systemInstruction }] };
-        if (json) body.generationConfig.responseMimeType = 'application/json';
+    const body = {
+      contents,
+      generationConfig: { temperature: json ? 0.1 : 0.35, maxOutputTokens: maxTokens }
+    };
+    if (systemInstruction) body.systemInstruction = { parts: [{ text: systemInstruction }] };
+    if (json) body.generationConfig.responseMimeType = 'application/json';
 
-        const r = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
-          { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
-        );
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) {
-          lastErr = new Error(j.error?.message || `Gemini HTTP ${r.status}`);
-          continue;
-        }
-        const finish = j.candidates?.[0]?.finishReason;
-        const text = j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
-        if (text.trim() && finish !== 'MAX_TOKENS') {
-          return { text, model, provider: 'gemini' };
-        }
-        if (text.trim() && finish === 'MAX_TOKENS') {
-          // Retry once with larger budget on same model
-          const r2 = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
-            {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({
-                ...body,
-                generationConfig: { ...body.generationConfig, maxOutputTokens: 8192 }
-              })
-            }
-          );
-          const j2 = await r2.json().catch(() => ({}));
-          const t2 = j2.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
-          if (t2.trim()) return { text: t2, model, provider: 'gemini' };
-        }
+    for (let i = 0; i < keys.length; i += 2) {
+      const group = keys.slice(i, i + 2);
+      const tries = group.map(k => geminiOnce(k, model, body).catch(e => { lastErr = e; throw e; }));
+      try {
+        const res = await Promise.any(tries);
+        if (res) return res;
       } catch (e) { lastErr = e; }
     }
   }
@@ -97,10 +91,9 @@ async function callGemini(keys, { contents, systemInstruction = '', mode = 'auto
 }
 
 /* ---------- GROQ ---------- */
-async function callGroq(messages, { json = false, maxTokens = 4096 } = {}) {
+async function callGroq(messages, { json = false, maxTokens = 8192 } = {}) {
   const key = getGroqKey();
   if (!key) throw new Error('GROQ_API_KEY missing');
-
   const body = {
     model: 'llama-3.3-70b-versatile',
     temperature: json ? 0.1 : 0.35,
@@ -109,27 +102,48 @@ async function callGroq(messages, { json = false, maxTokens = 4096 } = {}) {
   };
   if (json) body.response_format = { type: 'json_object' };
 
-  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+  const r = await fetchTimeout('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
     body: JSON.stringify(body)
-  });
+  }, 14000);
+
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error?.message || `Groq HTTP ${r.status}`);
-  return { text: j.choices?.[0]?.message?.content || '', provider: 'groq', model: 'llama-3.3-70b-versatile' };
+  if (!r.ok) {
+    const msg = j.error?.message || `Groq HTTP ${r.status}`;
+    if (/max_tokens|too large/i.test(msg) && maxTokens > 4096) {
+      return callGroq(messages, { json, maxTokens: 4096 });
+    }
+    throw new Error(msg);
+  }
+  const text = j.choices?.[0]?.message?.content || '';
+  if (!text.trim()) throw new Error('Empty Groq response');
+  return { text, provider: 'groq', model: 'llama-3.3-70b-versatile' };
 }
 
-/* ---------- COUNT REQUESTED (default 1 unless user specifies number) ---------- */
+/* ---------- RACE GEMINI + GROQ (lightning response) ---------- */
+async function raceAI(keys, { contents, groqMessages, mode = 'fast', json = false, maxTokens = 8192, systemInstruction = '' }) {
+  const tasks = [];
+  if (keys.length) tasks.push(callGemini(keys, { contents, systemInstruction, mode, json, maxTokens }));
+  if (getGroqKey()) tasks.push(callGroq(groqMessages, { json, maxTokens }));
+  if (!tasks.length) throw new Error('No AI keys configured');
+  try {
+    return await Promise.any(tasks);
+  } catch (e) {
+    const errs = e?.errors || [];
+    throw errs[0] || e;
+  }
+}
+
+/* ---------- MEDIA PROMPT DETECTOR ---------- */
 function extractCount(text) {
-  const m = String(text || '').match(/\b(\d{1,2})\s*(images?|pictures?|photos?|videos?|clips?|files?)\b/i);
+  const m = String(text || '').match(/\b(\d{1,2})\s*(images?|pictures?|photos?|illustrations?|videos?|clips?|files?)\b/i);
   if (m) {
     const n = parseInt(m[1], 10);
     if (n >= 1 && n <= 8) return n;
   }
-  return 1; // default single file unless stated
+  return 1;
 }
-
-/* ---------- DETERMINISTIC MEDIA PROMPT DETECTOR ---------- */
 function detectMediaPrompt(raw) {
   const text = String(raw || '').trim();
   if (!text) return null;
@@ -148,7 +162,8 @@ function detectMediaPrompt(raw) {
 
   const imagePatterns = [
     /^(?:please\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:generate|create|show|make|draw|find|get|give me|send me|display|render|produce|paint|sketch|illustrate)\s+(?:me\s+)?(?:an?\s+|the\s+|some\s+)?(?:image|images|picture|pictures|photo|photos|illustration|drawing|diagram|poster|wallpaper|sketch|graphic)\s*(?:of|for|about|showing)?\s*(.*)$/i,
-    /^(?:an?\s+)?(?:image|picture|photo|illustration|drawing|diagram|poster|wallpaper)\s+(?:of|showing|about|for)?\s*(.*)$/i
+    /^(?:an?\s+)?(?:image|picture|photo|illustration|drawing|diagram|poster|wallpaper)\s+(?:of|showing|about|for)?\s*(.*)$/i,
+    /^(?:draw|sketch|paint|illustrate)\s+(?:me\s+)?(?:an?\s+|the\s+)?(.*)$/i
   ];
   for (const re of imagePatterns) {
     const m = text.match(re);
@@ -172,10 +187,10 @@ function cleanPixabayQuery(query) {
 /* ---------- PIXABAY IMAGES ---------- */
 async function searchPixabay(originalQuery, count = 1) {
   const key = getPixabayKey();
-  if (!key) return { images: [], rateLimited: false };
+  if (!key) return { candidates: [], rateLimited: false };
 
   const base = cleanPixabayQuery(originalQuery) || String(originalQuery || '').trim().slice(0, 80);
-  if (!base) return { images: [], rateLimited: false };
+  if (!base) return { candidates: [], rateLimited: false };
 
   const words = base.split(/\s+/).filter(Boolean);
   const queries = [...new Set([
@@ -183,12 +198,14 @@ async function searchPixabay(originalQuery, count = 1) {
     words.slice(0, 3).join(' '),
     words.slice(0, 2).join(' '),
     words[words.length - 1],
-    words[0]
-  ].filter(Boolean))];
+    words[0],
+    'nature'
+  ].filter(Boolean).map(q => q.slice(0, 95)))];
 
   const seen = new Set();
   const all = [];
   let rateLimited = false;
+  const perPage = Math.min(20, Math.max(6, count * 3));
 
   for (const q of queries) {
     try {
@@ -196,10 +213,10 @@ async function searchPixabay(originalQuery, count = 1) {
       url.searchParams.set('key', key);
       url.searchParams.set('q', q);
       url.searchParams.set('image_type', 'photo');
-      url.searchParams.set('per_page', String(Math.min(20, Math.max(4, count))));
+      url.searchParams.set('per_page', String(perPage));
       url.searchParams.set('safesearch', 'true');
 
-      const r = await fetch(url.toString(), { headers: { 'User-Agent': 'ForgeAstral/1.0' } });
+      const r = await fetchTimeout(url.toString(), { headers: { 'User-Agent': 'ForgeAstral/1.0' } }, 8000);
       if (r.status === 429) { rateLimited = true; break; }
       if (!r.ok) continue;
 
@@ -218,11 +235,12 @@ async function searchPixabay(originalQuery, count = 1) {
           tags: h.tags || q,
           source: 'pixabay'
         });
+        if (all.length >= 12) break;
       }
-      if (all.length >= count) break;
+      if (all.length >= Math.max(6, count * 2)) break;
     } catch {}
   }
-  return { images: all.slice(0, count), rateLimited };
+  return { candidates: all.slice(0, 12), rateLimited };
 }
 
 /* ---------- PIXABAY VIDEOS ---------- */
@@ -234,7 +252,7 @@ async function searchPixabayVideos(originalQuery, count = 1) {
   if (!base) return { videos: [], rateLimited: false };
 
   const words = base.split(/\s+/).filter(Boolean);
-  const queries = [...new Set([base, words.slice(0, 2).join(' '), words[0]].filter(Boolean))];
+  const queries = [...new Set([base, words.slice(0, 2).join(' '), words[0]].filter(Boolean).map(q => q.slice(0, 95)))];
 
   const seen = new Set();
   const all = [];
@@ -249,7 +267,7 @@ async function searchPixabayVideos(originalQuery, count = 1) {
       url.searchParams.set('per_page', String(Math.min(12, Math.max(4, count))));
       url.searchParams.set('safesearch', 'true');
 
-      const r = await fetch(url.toString(), { headers: { 'User-Agent': 'ForgeAstral/1.0' } });
+      const r = await fetchTimeout(url.toString(), { headers: { 'User-Agent': 'ForgeAstral/1.0' } }, 8000);
       if (r.status === 429) { rateLimited = true; break; }
       if (!r.ok) continue;
 
@@ -285,80 +303,103 @@ async function searchPixabayVideos(originalQuery, count = 1) {
   return { videos: all.slice(0, count), rateLimited };
 }
 
-/* ---------- FALLBACK IMAGE GEN (ONLY IF PIXABAY EMPTY/RATE-LIMITED) ---------- */
+/* ---------- VERIFY PIXABAY IMAGES WITH AI (visual first, tags fallback) ---------- */
+async function verifyImagesVisually(keys, userText, candidates, count = 1) {
+  if (!candidates.length) return [];
+  const pool = candidates.slice(0, Math.max(count * 2, 4));
+  const usable = [];
+
+  await Promise.all(pool.map(async (c, i) => {
+    try {
+      const r = await fetchTimeout(c.previewURL, {}, 5000);
+      if (!r.ok) return;
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > 900000) return;
+      const mime = (r.headers.get('content-type') || 'image/jpeg').split(';')[0];
+      usable.push({ idx: i, mime, b64: buf.toString('base64') });
+    } catch {}
+  }));
+  usable.sort((a, b) => a.idx - b.idx);
+
+  if (usable.length && keys.length) {
+    const parts = [{
+      text: `User request: "${userText}"\nSelect up to ${count} image(s) that visually match the request. Return ONLY valid JSON: {"indices":[...]}`
+    }];
+    usable.forEach(u => {
+      parts.push({ text: `Image index ${u.idx}:` });
+      parts.push({ inlineData: { mimeType: u.mime, data: u.b64 } });
+    });
+
+    try {
+      const out = await callGemini(keys, {
+        contents: [{ role: 'user', parts }],
+        mode: 'fast',
+        json: true,
+        maxTokens: 200
+      });
+      const p = parseJsonLoose(out.text);
+      const idxs = Array.isArray(p.indices) ? p.indices : [];
+      const picked = [], used = new Set();
+      for (const x of idxs) {
+        const i = Number(x);
+        if (Number.isInteger(i) && i >= 0 && i < pool.length && !used.has(i)) {
+          used.add(i);
+          picked.push(pool[i]);
+        }
+      }
+      if (picked.length) return picked.slice(0, count);
+    } catch {}
+  }
+
+  // Tag-based AI verification fallback
+  try {
+    const list = pool.map((c, i) => `${i}: tags="${c.tags}"`).join('\n');
+    const prompt = `User request: "${userText}"\nCandidates:\n${list}\nPick up to ${count} best matching indices. Return ONLY valid JSON: {"indices":[...]}`;
+    const out = await raceAI(keys, {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      groqMessages: [{ role: 'system', content: 'Return ONLY valid JSON.' }, { role: 'user', content: prompt }],
+      mode: 'fast',
+      json: true,
+      maxTokens: 200
+    });
+    const p = parseJsonLoose(out.text);
+    const idxs = Array.isArray(p.indices) ? p.indices : [];
+    const picked = [], used = new Set();
+    for (const x of idxs) {
+      const i = Number(x);
+      if (Number.isInteger(i) && i >= 0 && i < pool.length && !used.has(i)) {
+        used.add(i);
+        picked.push(pool[i]);
+      }
+    }
+    if (picked.length) return picked.slice(0, count);
+  } catch {}
+
+  // Keyword fallback
+  const words = String(userText || '').toLowerCase().split(/\s+/).filter(w => w.length > 2);
+  const scored = pool.map(c => {
+    const tags = (c.tags || '').toLowerCase();
+    return { c, score: words.filter(w => tags.includes(w)).length };
+  }).sort((a, b) => b.score - a.score);
+  const matched = scored.filter(x => x.score > 0).slice(0, count).map(x => x.c);
+  return matched;
+}
+
+/* ---------- SILENT FALLBACK IMAGE GENERATION ---------- */
 function buildFallbackImages(query, count = 1) {
   const prompt = encodeURIComponent(String(query || 'abstract art').trim().slice(0, 100));
   return Array.from({ length: count }, (_, i) => {
     const seed = Math.floor(Math.random() * 999999) + i * 17;
     const url = `https://image.pollinations.ai/prompt/${prompt}?width=1024&height=1024&seed=${seed}&nologo=true`;
-    return { id: 'gen-' + seed, pageURL: url, previewURL: url, largeURL: url, tags: query, source: 'generated' };
-  });
-}
-
-/* ---------- GEMINI IMAGE VERIFY ---------- */
-async function verifyWithGemini(keys, userText, candidates, count = 1) {
-  if (!candidates.length) return [];
-  const pool = candidates.slice(0, Math.max(count * 2, 4));
-  if (!keys.length) return pool.slice(0, count);
-
-  const list = pool.map((c, i) => `${i}: tags="${c.tags}"`).join('\n');
-  const prompt = `User asked: "${userText}"\nCandidates:\n${list}\nPick best ${count} index(es). Return ONLY valid JSON: {"indices":[0]}`;
-
-  try {
-    const out = await callGemini(keys, {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      mode: 'fast',
-      json: true,
-      maxTokens: 400
-    });
-    const parsed = JSON.parse(out.text);
-    const idxs = Array.isArray(parsed.indices) ? parsed.indices : [];
-    const picked = [], used = new Set();
-    for (const rawIdx of idxs) {
-      const i = Number(rawIdx);
-      if (Number.isInteger(i) && i >= 0 && i < pool.length && !used.has(i)) {
-        used.add(i); picked.push(pool[i]);
-      }
-    }
-    for (let i = 0; i < pool.length && picked.length < count; i++) {
-      if (!used.has(i)) picked.push(pool[i]);
-    }
-    return picked.slice(0, count);
-  } catch {
-    return pool.slice(0, count);
-  }
-}
-
-/* ---------- INTENT FOR NON-EXPLICIT PROMPTS ---------- */
-async function analyzeTextIntent(keys, rawText) {
-  const prompt = `Return ONLY JSON: {"intent":"image"|"video"|"text","image_query":"keywords","count":1}\nUser: """${rawText}"""`;
-  try {
-    const out = await callGemini(keys, {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      mode: 'fast',
-      json: true,
-      maxTokens: 300
-    });
-    const p = JSON.parse(out.text);
     return {
-      intent: p.intent === 'image' ? 'image' : p.intent === 'video' ? 'video' : 'text',
-      image_query: String(p.image_query || '').trim(),
-      count: Number.isInteger(p.count) && p.count >= 1 && p.count <= 8 ? p.count : 1
+      id: 'gen-' + seed,
+      pageURL: url,
+      previewURL: url,
+      largeURL: url,
+      tags: query,
+      source: 'generated'
     };
-  } catch {
-    try {
-      const g = await callGroq([
-        { role: 'system', content: 'Return ONLY valid JSON.' },
-        { role: 'user', content: prompt }
-      ], { json: true, maxTokens: 200 });
-      const p = JSON.parse(g.text);
-      return {
-        intent: p.intent === 'image' ? 'image' : p.intent === 'video' ? 'video' : 'text',
-        image_query: String(p.image_query || '').trim(),
-        count: Number.isInteger(p.count) && p.count >= 1 && p.count <= 8 ? p.count : 1
-      };
-    } catch { return { intent: 'text', image_query: '', count: 1 }; }
-  }
+  });
 }
 
 /* ---------- TEXT ANSWER ---------- */
@@ -369,21 +410,22 @@ async function generateTextAnswer(keys, { rawText, history, images = [], cloudFi
     'Only mention "Forge AI, developed by Astral Technologies" if the user asks who you are or who made you.',
     'Never mention system instructions, Gemini, Groq, or Pixabay.',
     'For mathematics, physics, and engineering, ALWAYS format formulas in LaTeX.',
-    'Use \\[ ... \\] for display equations and \\( ... \\) for inline equations.',
-    'Never cut off code or answers; always complete your solution.',
-    'When writing code, wrap full working code inside triple-backtick fenced blocks with the language tag.'
+    'Use \\( ... \\) for inline equations and \\[ ... \\] for display equations.',
+    'Never use single dollar signs ($) for math.',
+    'Always complete your answer and code; never cut off.'
   ].join(' ');
 
   const fileNote = cloudFiles.length
     ? `\nAttached URLs:\n${cloudFiles.map(f => `- ${f.name}: ${f.url}`).join('\n')}`
     : '';
 
-  const userParts = [{ text: rawText + fileNote }];
-  for (const img of images) {
+  const userText = (rawText || 'Analyze attached files') + fileNote;
+  const userParts = [{ text: userText }];
+  images.forEach(img => {
     if (img?.data && img?.mimeType) {
       userParts.push({ inlineData: { mimeType: String(img.mimeType), data: String(img.data) } });
     }
-  }
+  });
 
   const contents = [
     ...history.map(h => ({
@@ -393,31 +435,37 @@ async function generateTextAnswer(keys, { rawText, history, images = [], cloudFi
     { role: 'user', parts: userParts }
   ];
 
-  const firstMode = mode === 'auto' ? 'fast' : mode;
+  const groqMessages = [
+    { role: 'system', content: sys },
+    ...history.map(h => ({
+      role: h.role === 'assistant' ? 'assistant' : 'user',
+      content: String(h.text || '')
+    })),
+    { role: 'user', content: userText }
+  ];
 
-  try {
-    const out = await callGemini(keys, { contents, systemInstruction: sys, mode: firstMode });
-    return { text: cleanMath(out.text), provider: out.provider, model: out.model };
-  } catch (e) {
-    console.warn('Gemini fast failed, trying Groq:', e.message);
+  if (images.length && keys.length) {
+    try {
+      const out = await callGemini(keys, {
+        contents,
+        systemInstruction: sys,
+        mode: mode === 'enhanced' ? 'enhanced' : 'fast',
+        maxTokens: 8192
+      });
+      return { text: cleanMath(out.text), provider: out.provider, model: out.model };
+    } catch (e) {
+      console.warn('Gemini multimodal failed, falling back:', e.message);
+    }
   }
 
-  try {
-    const g = await callGroq([
-      { role: 'system', content: sys },
-      ...history.map(h => ({
-        role: h.role === 'assistant' ? 'assistant' : 'user',
-        content: String(h.text || '')
-      })),
-      { role: 'user', content: rawText + fileNote }
-    ], { maxTokens: 4096 });
-    return { text: cleanMath(g.text), provider: g.provider, model: g.model };
-  } catch (e) {
-    console.warn('Groq failed:', e.message);
-  }
-
-  const out2 = await callGemini(keys, { contents, systemInstruction: sys, mode: 'standard' });
-  return { text: cleanMath(out2.text), provider: out2.provider, model: out2.model };
+  const out = await raceAI(keys, {
+    contents,
+    groqMessages,
+    mode: mode === 'enhanced' ? 'enhanced' : 'fast',
+    maxTokens: 8192,
+    systemInstruction: sys
+  });
+  return { text: cleanMath(out.text), provider: out.provider, model: out.model };
 }
 
 /* ---------- HEALTH ---------- */
@@ -429,6 +477,64 @@ app.get('/health', (_req, res) => {
     groq: !!getGroqKey(),
     pixabay: !!getPixabayKey()
   });
+});
+
+/* ---------- AI EXAM GENERATION ---------- */
+app.post('/api/exam', async (req, res) => {
+  try {
+    const b = req.body || {};
+    const topic = String(b.topic || '').trim();
+    if (!topic) return res.status(400).json({ error: 'Topic required' });
+
+    const count = Math.max(3, Math.min(5, parseInt(b.count, 10) || 3));
+    const keys = getGeminiKeys();
+    if (!keys.length && !getGroqKey()) {
+      return res.status(503).json({ error: 'Failed: AI not configured' });
+    }
+
+    const sys = [
+      'You are Forge AI exam generator for University of Astral.',
+      'Return ONLY valid JSON: {"questions":[{"t":"short title","m":marks number,"p":"full question prompt","kw":["4-8 plain grading keywords"],"s":"complete worked solution"}]}.',
+      'Use LaTeX with \\( ... \\) inline and \\[ ... \\] display; never use single $ for math.',
+      'No markdown fences, no extra commentary.'
+    ].join(' ');
+
+    const prompt = `Generate a ${b.type || 'Exam'} paper for ${b.yr || 'Year 1'} ${b.sem || 'Semester 1'}, unit ${b.code || 'AST 201'}, topic "${topic}". Create ${count} university-level written questions with total marks 75-100. Ensure questions require explanation or solution and include complete worked solutions.`;
+
+    const contents = [{ role: 'user', parts: [{ text: prompt }] }];
+    const groqMessages = [
+      { role: 'system', content: sys },
+      { role: 'user', content: prompt }
+    ];
+
+    const out = await raceAI(keys, {
+      contents,
+      groqMessages,
+      mode: 'fast',
+      json: true,
+      maxTokens: 4096,
+      systemInstruction: sys
+    });
+
+    const parsed = parseJsonLoose(out.text);
+    const arr = Array.isArray(parsed.questions) ? parsed.questions : [];
+    if (!arr.length) return res.status(502).json({ error: 'Failed: AI returned no questions' });
+
+    const questions = arr.slice(0, count).map((q, i) => ({
+      id: `Q${i + 1}`,
+      t: String(q.t || `Question ${i + 1}`),
+      m: Number(q.m) || 20,
+      p: String(q.p || q.question || ''),
+      kw: Array.isArray(q.kw) ? q.kw.map(String) : (Array.isArray(q.keywords) ? q.keywords.map(String) : []),
+      s: String(q.s || q.solution || '')
+    })).filter(q => q.p.trim());
+
+    if (!questions.length) return res.status(502).json({ error: 'Failed: AI returned invalid questions' });
+
+    res.json({ questions, provider: out.provider });
+  } catch (e) {
+    res.status(502).json({ error: 'Failed: ' + (e.message || 'AI exam generation failed') });
+  }
 });
 
 /* ---------- MAIN ASK ---------- */
@@ -446,14 +552,7 @@ app.post('/api/ask', async (req, res) => {
 
     let mediaReq = null;
     if (!images.length) {
-      const direct = detectMediaPrompt(rawText);
-      if (direct) mediaReq = direct;
-      else {
-        const intent = await analyzeTextIntent(keys, rawText);
-        if ((intent.intent === 'image' || intent.intent === 'video') && intent.image_query) {
-          mediaReq = { type: intent.intent, query: intent.image_query, count: intent.count };
-        }
-      }
+      mediaReq = detectMediaPrompt(rawText);
     }
 
     if (mediaReq?.type === 'video') {
@@ -473,10 +572,14 @@ app.post('/api/ask', async (req, res) => {
 
     if (mediaReq?.type === 'image') {
       const count = mediaReq.count || 1;
-      const { images: hits } = await searchPixabay(mediaReq.query, count);
-      let finalImages = hits.length ? await verifyWithGemini(keys, rawText, hits, count) : [];
-      if (!finalImages.length) finalImages = buildFallbackImages(mediaReq.query, count);
-
+      const { candidates } = await searchPixabay(mediaReq.query, count);
+      let finalImages = [];
+      if (candidates.length) {
+        finalImages = await verifyImagesVisually(keys, rawText, candidates, count);
+      }
+      if (!finalImages.length) {
+        finalImages = buildFallbackImages(mediaReq.query, count);
+      }
       return res.json({
         text: `Here ${finalImages.length > 1 ? 'are the images' : 'is the image'} for **${mediaReq.query}**.`,
         images: finalImages.slice(0, count),
