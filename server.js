@@ -106,32 +106,51 @@ async function callGemini(keys, { contents, systemInstruction = '', mode = 'auto
 async function callGroq(messages, { json = false, maxTokens = 4096 } = {}) {
   const key = getGroqKey();
   if (!key) throw new Error('GROQ_API_KEY missing');
-  const body = {
-    model: 'llama-3.3-70b-versatile',
-    temperature: json ? 0.1 : 0.35,
-    max_tokens: Math.min(maxTokens, 4096),
-    messages
-  };
-  if (json) body.response_format = { type: 'json_object' };
 
-  const r = await fetchTimeout('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-    body: JSON.stringify(body)
-  }, 14000);
+  const envModel = String(process.env.GROQ_MODEL || '').trim();
+  const models = [...new Set([
+    envModel || 'openai/gpt-oss-120b',
+    'openai/gpt-oss-120b',
+    'openai/gpt-oss-20b',
+    'llama-3.3-70b-versatile'
+  ].filter(Boolean))];
 
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    const msg = j.error?.message || `Groq HTTP ${r.status}`;
-    console.warn(`Groq failed (${r.status}): ${msg}`);
-    if (/max_tokens|too large|tokens/i.test(msg) && body.max_tokens > 2048) {
-      return callGroq(messages, { json, maxTokens: 2048 });
+  let lastErr = null;
+  for (const model of models) {
+    const body = {
+      model,
+      temperature: json ? 0.1 : 0.35,
+      max_tokens: Math.min(maxTokens, 4096),
+      messages
+    };
+    if (json) body.response_format = { type: 'json_object' };
+
+    const r = await fetchTimeout('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify(body)
+    }, 14000);
+
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = j.error?.message || `Groq HTTP ${r.status}`;
+      console.warn(`Groq [${model}] failed (${r.status}): ${msg}`);
+      if (/max_tokens|too large|tokens/i.test(msg) && body.max_tokens > 2048) {
+        return callGroq(messages, { json, maxTokens: 2048 });
+      }
+      lastErr = new Error(`Groq (${model}): ${msg}`);
+      if (r.status === 404 || /model|decommission|not found/i.test(msg)) continue;
+      throw lastErr;
     }
-    throw new Error(`Groq: ${msg}`);
+
+    const text = j.choices?.[0]?.message?.content || '';
+    if (!text.trim()) {
+      lastErr = new Error(`Empty Groq response (${model})`);
+      continue;
+    }
+    return { text, provider: 'groq', model };
   }
-  const text = j.choices?.[0]?.message?.content || '';
-  if (!text.trim()) throw new Error('Empty Groq response');
-  return { text, provider: 'groq', model: 'llama-3.3-70b-versatile' };
+  throw lastErr || new Error('All Groq models failed');
 }
 
 /* ---------- RACE GEMINI + GROQ (with clear error logging) ---------- */
@@ -498,6 +517,7 @@ app.get('/health', (_req, res) => {
     service: 'forge-astral',
     geminiKeys: getGeminiKeys().length,
     groq: !!getGroqKey(),
+    groqModel: String(process.env.GROQ_MODEL || 'openai/gpt-oss-120b').trim(),
     pixabay: !!getPixabayKey()
   });
 });
