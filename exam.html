@@ -84,7 +84,7 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .shdr{border:2px solid #2C241B;padding:12px;text-align:center;margin-bottom:16px}
 .smeta{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;text-align:left;border-top:1px solid #2C241B;border-bottom:1px solid #2C241B;padding:6px 4px;margin:8px 0 6px;font-size:11.5px}
 .srun{display:flex;justify-content:space-between;font-size:10px;font-weight:700;text-transform:uppercase;color:#625648;border-bottom:1px solid #D6CCC0;padding-bottom:6px;margin-bottom:14px}
-.qb{margin-bottom:18px}.qh{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}
+.qb{margin-bottom:18px}.qh{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;flex-wrap:wrap}
 .qp{font-family:"Source Serif 4",Georgia,serif;font-size:13.5px;line-height:1.55;margin-bottom:8px}
 .qa{width:100%;min-height:130px;border:1px solid #C8BFB0;border-radius:5px;padding:8px 11px;background:repeating-linear-gradient(#fff,#fff 25px,#EFEAE2 26px);font-size:13.5px;line-height:26px;color:#181410;cursor:text}
 .qa.full{position:fixed;inset:0;z-index:90;min-height:100dvh;border-radius:0;padding:20px;background:repeating-linear-gradient(#fff,#fff 25px,#EFEAE2 26px);font-size:16px;line-height:26px}
@@ -353,6 +353,12 @@ function fmtTutor(s){
   t=t.replace(/@@CODE(\d+)@@/g,(_,i)=>`<pre class="tcode"><code>${esc(codes[i].c)}</code></pre>`);
   return t;
 }
+function sourceBadge(q){
+  const s=String(q?.source||'ai').toLowerCase();
+  if(s==='uploaded')return `<span class="bdg gr" title="${esc(q.sourceTitle||'Uploaded File')}">Uploaded File</span>`;
+  if(s==='core')return `<span class="bdg" title="${esc(q.sourceTitle||'CORE OA')}">CORE OA</span>`;
+  return `<span class="bdg sd" title="${esc(q.sourceTitle||'Forge AI')}">AI Generated</span>`;
+}
 
 const ACC_KEY='fg3_acc';
 const allAccounts=()=>LS.g(ACC_KEY,{});
@@ -498,6 +504,17 @@ async function handleFiles(fl){
   }
   $('fileInp').value='';renderFiles();renderHome();save();
 }
+function getAllFileRefs(){
+  const local=S.files.map(f=>({name:f.n,url:f.url||''}));
+  const shared=S.sharedFiles.map(sf=>({name:sf.name||sf.n||'',url:sf.url||''}));
+  const seen=new Set();
+  return [...local,...shared].filter(x=>{
+    if(!x.name)return false;
+    const k=(x.url||x.name).toLowerCase();
+    if(seen.has(k))return false;
+    seen.add(k);return true;
+  }).slice(0,250);
+}
 function renderFiles(){
   const local=S.files.map((f,i)=>({...f,_local:i}));
   const shared=S.sharedFiles.filter(sf=>!S.files.some(f=>f.url&&f.url===sf.url));
@@ -536,7 +553,8 @@ function renderHome(){
 
 /* AI Exam Generation */
 async function generateQuestionsAI(payload){
-  const r=await fetch('/api/exam',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const body={...payload,files:getAllFileRefs()};
+  const r=await fetch('/api/exam',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
   if(!r.ok||!Array.isArray(j.questions)||!j.questions.length){
     throw new Error(j.error||'AI exam generation failed');
@@ -627,7 +645,7 @@ function renderPaper(){
   const tot=pgs.length,mx=ex.qs.reduce((a,q)=>a+q.m,0),mm=String(Math.floor(ex.rem/60)).padStart(2,'0'),ss=String(ex.rem%60).padStart(2,'0');
   $('hp-paper').innerHTML=`<div class="exbar no-print"><div class="row"><span class="tmr" id="tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div><div class="row"><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="window.print()">Print</button><button class="btn bs pri" onclick="submitExam()">Submit</button></div></div><div class="stack">${pgs.map((qs,pi)=>{
     const pn=pi+1;
-    return `<article class="sheet">${pn===1?`<div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><div style="display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#C87D28" stroke-width="1.6"><path d="M12 2L4 7v2h16V7l-8-5zM6 9v10M10 9v10M14 9v10M18 9v10M3 19h18v2H3z"/></svg><h2>${esc(S.prof.uni)}</h2></div><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}${ex.isRet?' [RETAKE]':''}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Time:</strong> ${ex.dur} Min</div><div><strong>Marks:</strong> ${mx}</div><div><strong>Standard:</strong> ${esc(ex.depth)}</div></div></div>`:`<div class="srun"><span>${esc(S.prof.uni)} · ${esc(ex.code)}</span><span>${esc(ex.topic)}</span></div>`}${qs.map(q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>[${q.m} marks]</strong></span></div><p class="qp">${esc(q.p)}</p><textarea class="qa" placeholder="Click a line to write..." data-qid="${q.id}" onclick="paperClick(event,this)" oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea><div class="row no-print" style="margin-top:7px"><button class="btn bs" data-fullscreen="${q.id}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Fullscreen</button><label class="cam-btn"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Camera<input type="file" accept="image/*" capture="environment" hidden data-snap="${q.id}" onchange="snapAns('${q.id}',this)"></label></div>${q.img?`<div style="margin-top:6px"><img src="${q.img}" style="max-height:120px;border-radius:8px;border:1px solid var(--bdr2)"></div>`:''}</div>`).join('')}<footer class="sftr"><span>${pn===tot?'— END —':'P.T.O.'}</span><span>Page ${pn}/${tot}</span></footer></article>`;
+    return `<article class="sheet">${pn===1?`<div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><div style="display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#C87D28" stroke-width="1.6"><path d="M12 2L4 7v2h16V7l-8-5zM6 9v10M10 9v10M14 9v10M18 9v10M3 19h18v2H3z"/></svg><h2>${esc(S.prof.uni)}</h2></div><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}${ex.isRet?' [RETAKE]':''}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Time:</strong> ${ex.dur} Min</div><div><strong>Marks:</strong> ${mx}</div><div><strong>Standard:</strong> ${esc(ex.depth)}</div></div></div>`:`<div class="srun"><span>${esc(S.prof.uni)} · ${esc(ex.code)}</span><span>${esc(ex.topic)}</span></div>`}${qs.map(q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><div class="row" style="gap:5px">${sourceBadge(q)}<span class="xs"><strong>[${q.m} marks]</strong></span></div></div><p class="qp">${esc(q.p)}</p><textarea class="qa" placeholder="Click a line to write..." data-qid="${q.id}" onclick="paperClick(event,this)" oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea><div class="row no-print" style="margin-top:7px"><button class="btn bs" data-fullscreen="${q.id}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Fullscreen</button><label class="cam-btn"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Camera<input type="file" accept="image/*" capture="environment" hidden data-snap="${q.id}" onchange="snapAns('${q.id}',this)"></label></div>${q.img?`<div style="margin-top:6px"><img src="${q.img}" style="max-height:120px;border-radius:8px;border:1px solid var(--bdr2)"></div>`:''}</div>`).join('')}<footer class="sftr"><span>${pn===tot?'— END —':'P.T.O.'}</span><span>Page ${pn}/${tot}</span></footer></article>`;
   }).join('')}</div>`;
   document.querySelectorAll('[data-fullscreen]').forEach(b=>b.onclick=()=>openFullComposer(b.dataset.fullscreen));
   renderMath($('hp-paper'));
@@ -683,7 +701,7 @@ function viewScript(id){
   const tot=pgs.length;
   $('hp-paper').innerHTML=`<div class="card btw no-print"><div class="row"><button class="btn bs" onclick="hv('res')">&larr; Results</button>${r.isRet?`<span class="bdg rt">Retake #${r.rn||1}</span>`:'<span class="bdg">First Attempt</span>'}<span class="bdg gr">Verified</span></div><div class="row"><button class="btn bs" onclick="window.print()">Print PDF</button><button class="btn bs pri" data-retake="${r.id}">Retake</button></div></div><div class="stack">${pgs.map((qs,pi)=>{
     const pn=pi+1;
-    return `<article class="sheet">${pn===1?`<div class="shdr"><div style="display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#C87D28" stroke-width="1.6"><path d="M12 2L4 7v2h16V7l-8-5zM6 9v10M10 9v10M14 9v10M18 9v10M3 19h18v2H3z"/></svg><h2>${esc(S.prof.uni)}</h2></div><div style="font-weight:800">${esc(r.title)}${r.isRet?' [RETAKE]':''}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Score:</strong> ${r.score}/${r.max} (${r.pct}%)</div><div><strong>Grade:</strong> ${r.gr}</div><div><strong>Verified:</strong> Mr Forge</div></div></div>`:`<div class="srun"><span>${esc(S.prof.uni)} · MARKED</span><span>${esc(r.code)}</span></div>`}${qs.map(q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>${q.aw}/${q.m}</strong></span></div><p class="qp">${esc(q.p)}</p><div class="qans"><strong>Your Answer:</strong>\n${esc(q.ans||'—')}</div><div class="qfb" style="margin-top:6px;padding:7px 10px;background:#FAF6EE;border:1px solid #E6DCCB;border-radius:6px;font-size:12px"><strong>Mr Forge:</strong> ${esc(q.fb)}</div><div class="qsol"><strong>Worked Solution:</strong>\n${esc(q.s)}</div></div>`).join('')}<footer class="sftr"><span>${pn===tot?'— END OF SCRIPT —':'P.T.O.'}</span><span>Page ${pn}/${tot}</span></footer></article>`;
+    return `<article class="sheet">${pn===1?`<div class="shdr"><div style="display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#C87D28" stroke-width="1.6"><path d="M12 2L4 7v2h16V7l-8-5zM6 9v10M10 9v10M14 9v10M18 9v10M3 19h18v2H3z"/></svg><h2>${esc(S.prof.uni)}</h2></div><div style="font-weight:800">${esc(r.title)}${r.isRet?' [RETAKE]':''}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Score:</strong> ${r.score}/${r.max} (${r.pct}%)</div><div><strong>Grade:</strong> ${r.gr}</div><div><strong>Verified:</strong> Mr Forge</div></div></div>`:`<div class="srun"><span>${esc(S.prof.uni)} · MARKED</span><span>${esc(r.code)}</span></div>`}${qs.map(q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><div class="row" style="gap:5px">${sourceBadge(q)}<span class="xs"><strong>${q.aw}/${q.m}</strong></span></div></div><p class="qp">${esc(q.p)}</p><div class="qans"><strong>Your Answer:</strong>\n${esc(q.ans||'—')}</div><div class="qfb" style="margin-top:6px;padding:7px 10px;background:#FAF6EE;border:1px solid #E6DCCB;border-radius:6px;font-size:12px"><strong>Mr Forge:</strong> ${esc(q.fb)}</div><div class="qsol"><strong>Worked Solution:</strong>\n${esc(q.s)}</div></div>`).join('')}<footer class="sftr"><span>${pn===tot?'— END OF SCRIPT —':'P.T.O.'}</span><span>Page ${pn}/${tot}</span></footer></article>`;
   }).join('')}</div>`;
   document.querySelectorAll('[data-retake]').forEach(b=>b.onclick=()=>retake(b.dataset.retake));
   renderMath($('hp-paper'));
