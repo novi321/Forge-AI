@@ -58,7 +58,11 @@ async function geminiOnce(key, model, body, timeout = 14000) {
     timeout
   );
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error?.message || `Gemini HTTP ${r.status}`);
+  if (!r.ok) {
+    const err = new Error(j.error?.message || `Gemini HTTP ${r.status}`);
+    err.status = r.status;
+    throw err;
+  }
   const cand = j.candidates?.[0];
   const text = cand?.content?.parts?.map(p => p.text || '').join('') || '';
   if (!text.trim()) throw new Error('Empty Gemini response');
@@ -78,26 +82,34 @@ async function callGemini(keys, { contents, systemInstruction = '', mode = 'auto
     if (systemInstruction) body.systemInstruction = { parts: [{ text: systemInstruction }] };
     if (json) body.generationConfig.responseMimeType = 'application/json';
 
-    for (let i = 0; i < keys.length; i += 2) {
-      const group = keys.slice(i, i + 2);
-      const tries = group.map(k => geminiOnce(k, model, body).catch(e => { lastErr = e; throw e; }));
+    const start = rr % keys.length;
+    rr = (rr + 1) % keys.length;
+
+    for (let offset = 0; offset < keys.length; offset++) {
+      const idx = (start + offset) % keys.length;
+      const k = keys[idx];
       try {
-        const res = await Promise.any(tries);
-        if (res) return res;
-      } catch (e) { lastErr = e; }
+        return await geminiOnce(k, model, body);
+      } catch (e) {
+        lastErr = e;
+        console.warn(`Gemini [${model}] key#${idx + 1} failed (${e.status || 'err'}): ${e.message}`);
+        if (e.status === 429 || /quota|rate[- ]?limit|exceeded/i.test(e.message)) {
+          break;
+        }
+      }
     }
   }
   throw lastErr || new Error('All Gemini keys failed');
 }
 
 /* ---------- GROQ ---------- */
-async function callGroq(messages, { json = false, maxTokens = 8192 } = {}) {
+async function callGroq(messages, { json = false, maxTokens = 4096 } = {}) {
   const key = getGroqKey();
   if (!key) throw new Error('GROQ_API_KEY missing');
   const body = {
     model: 'llama-3.3-70b-versatile',
     temperature: json ? 0.1 : 0.35,
-    max_tokens: maxTokens,
+    max_tokens: Math.min(maxTokens, 4096),
     messages
   };
   if (json) body.response_format = { type: 'json_object' };
@@ -111,27 +123,38 @@ async function callGroq(messages, { json = false, maxTokens = 8192 } = {}) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const msg = j.error?.message || `Groq HTTP ${r.status}`;
-    if (/max_tokens|too large/i.test(msg) && maxTokens > 4096) {
-      return callGroq(messages, { json, maxTokens: 4096 });
+    console.warn(`Groq failed (${r.status}): ${msg}`);
+    if (/max_tokens|too large|tokens/i.test(msg) && body.max_tokens > 2048) {
+      return callGroq(messages, { json, maxTokens: 2048 });
     }
-    throw new Error(msg);
+    throw new Error(`Groq: ${msg}`);
   }
   const text = j.choices?.[0]?.message?.content || '';
   if (!text.trim()) throw new Error('Empty Groq response');
   return { text, provider: 'groq', model: 'llama-3.3-70b-versatile' };
 }
 
-/* ---------- RACE GEMINI + GROQ (lightning response) ---------- */
+/* ---------- RACE GEMINI + GROQ (with clear error logging) ---------- */
 async function raceAI(keys, { contents, groqMessages, mode = 'fast', json = false, maxTokens = 8192, systemInstruction = '' }) {
   const tasks = [];
-  if (keys.length) tasks.push(callGemini(keys, { contents, systemInstruction, mode, json, maxTokens }));
-  if (getGroqKey()) tasks.push(callGroq(groqMessages, { json, maxTokens }));
+  if (keys.length) {
+    tasks.push(
+      callGemini(keys, { contents, systemInstruction, mode, json, maxTokens })
+        .catch(e => { console.warn('raceAI [Gemini] failed:', e.message); throw e; })
+    );
+  }
+  if (getGroqKey()) {
+    tasks.push(
+      callGroq(groqMessages, { json, maxTokens })
+        .catch(e => { console.warn('raceAI [Groq] failed:', e.message); throw e; })
+    );
+  }
   if (!tasks.length) throw new Error('No AI keys configured');
   try {
     return await Promise.any(tasks);
   } catch (e) {
-    const errs = e?.errors || [];
-    throw errs[0] || e;
+    const msgs = (e?.errors || [e]).map(err => err?.message || String(err));
+    throw new Error(msgs.join(' | '));
   }
 }
 
