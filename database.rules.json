@@ -20,6 +20,13 @@
       "$code": {
         ".validate": "newData.hasChildren(['code','host','topic','dt','peers'])"
       }
+    },
+    "sharedFiles": {
+      ".read": "auth != null",
+      "$fileId": {
+        ".write": "auth != null",
+        ".validate": "newData.hasChildren(['name','url'])"
+      }
     }
   }
 }
