@@ -136,24 +136,28 @@ main{max-width:860px;margin:0 auto;padding:14px}
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
   import { getDatabase, ref, set, get, onValue, update, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
   const firebaseConfig = {
-    apiKey:"AIzaSyB5dDxKU5yogpbrradvLJhqg7KRg8eBK_w",
-    authDomain:"astral-technologies.firebaseapp.com",
-    databaseURL:"https://astral-technologies-default-rtdb.firebaseio.com/",
-    projectId:"astral-technologies",
-    storageBucket:"astral-technologies.firebasestorage.app",
-    messagingSenderId:"830947170418",
-    appId:"1:830947170418:web:397bf5ad82cc799972caeb",
-    measurementId:"G-NZ00292F1D"
+    apiKey: "AIzaSyB5dDxKU5yogpbrradvLJhqg7KRg8eBK_w",
+    authDomain: "astral-technologies.firebaseapp.com",
+    databaseURL: "https://astral-technologies-default-rtdb.firebaseio.com/",
+    projectId: "astral-technologies",
+    storageBucket: "astral-technologies.firebasestorage.app",
+    messagingSenderId: "830947170418",
+    appId: "1:830947170418:web:397bf5ad82cc799972caeb",
+    measurementId: "G-NZ00292F1D"
   };
   const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getDatabase(app);
-  window.ForgeFirebase = { app, auth, db, ref, set, get, onValue, update, remove, onDisconnect, serverTimestamp };
+  const api = { app, auth, db, ref, set, get, onValue, update, remove, onDisconnect, serverTimestamp, uid: null, ready: false };
+  window.ForgeFirebase = api;
+  window.dispatchEvent(new CustomEvent('forge-firebase-ready', { detail: api }));
   signInAnonymously(auth).catch(console.error);
   onAuthStateChanged(auth, user => {
     if (user) {
-      window.ForgeFirebase.uid = user.uid;
+      api.uid = user.uid;
+      api.ready = true;
       const p = ref(db, 'presence/' + user.uid);
-      set(p, { online: true, at: serverTimestamp() });
-      onDisconnect(p).set({ online: false, at: serverTimestamp() });
+      set(p, { online: true, at: serverTimestamp() }).catch(console.error);
+      onDisconnect(p).set({ online: false, at: serverTimestamp() }).catch(console.error);
+      window.dispatchEvent(new CustomEvent('forge-firebase-auth', { detail: api }));
     }
   });
 </script>
@@ -318,6 +322,7 @@ main{max-width:860px;margin:0 auto;padding:14px}
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={g(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},s(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const CLOUDINARY={cloudName:'iiu9xncx',uploadPreset:'novi_uploads'};
 const THEMES=[{id:'parchment',n:'Parchment'},{id:'dark',n:'Dark'},{id:'midnight',n:'Midnight'},{id:'forest',n:'Forest'}];
 const PACKS=[
 {id:'med',f:'Medicine & Health',c:'ANA 112',t:'Human Anatomy & Physiology',topics:['Anatomical Terminology','Histology & Tissues','Skeletal & Muscular Systems','Cardiac Output & Circulation','Nervous System & Synapses']},
@@ -359,12 +364,16 @@ let S={
   gpa:[],plan:[],fac:'All',rFlt:'all',act:null,actLob:null,exInt:null,lobInt:null,lobRootUnsub:null,sharedUnsub:null,fsComposer:null,files:[],sharedFiles:[],tutorBusy:false,launched:new Set()
 };
 
+function getFB(){
+  const f=window.ForgeFirebase;
+  return (f&&f.db&&f.ref&&f.set&&f.get&&f.onValue&&f.update)?f:null;
+}
+
 async function uploadToCloudinary(file){
   const fd=new FormData();
   fd.append('file',file);
-  fd.append('upload_preset','novi_uploads');
-  fd.append('cloud_name','iiu9xncx');
-  const r=await fetch('https://api.cloudinary.com/v1_1/iiu9xncx/auto/upload',{method:'POST',body:fd});
+  fd.append('upload_preset',CLOUDINARY.uploadPreset);
+  const r=await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY.cloudName}/auto/upload`,{method:'POST',body:fd});
   if(!r.ok)throw new Error('Cloudinary upload failed');
   return r.json();
 }
@@ -372,8 +381,10 @@ const saveUser=async()=>{
   if(!S.prof)return;
   const payload={prof:S.prof,theme:S.theme,rev:S.rev,bm:S.bm,res:S.res,chat:S.chat,cards:S.cards,gpa:S.gpa,plan:S.plan,files:S.files};
   const a=allAccounts();a[S.prof.phone]=payload;saveAccounts(a);
-  try{const f=window.ForgeFirebase;if(f?.uid&&f?.db){await set(f.ref(f.db,'users/'+f.uid+'/examProfile'),payload);}}
-  catch(e){console.warn('Firebase sync unavailable',e);}
+  try{
+    const f=getFB();
+    if(f&&f.uid)await f.set(f.ref(f.db,'users/'+f.uid+'/examProfile'),payload);
+  }catch(e){console.warn('Firebase sync unavailable',e);}
 };
 const save=()=>{LS.s('fg2_th',S.theme);saveUser();};
 let tId;const toast=m=>{const e=$('toast');e.textContent=m;e.hidden=false;clearTimeout(tId);tId=setTimeout(()=>e.hidden=true,2400);};
@@ -433,21 +444,21 @@ function tv(v){['prof','acad','theme','data'].forEach(k=>$('tp-'+k).hidden=k!==v
 /* Shared Files + Realtime Lobbies */
 function watchSharedFiles(){
   try{
-    const f=window.ForgeFirebase;if(!f?.db)return;
+    const f=getFB();if(!f)return;
     if(S.sharedUnsub){try{S.sharedUnsub();}catch{}}
-    S.sharedUnsub=onValue(f.ref(f.db,'sharedFiles'),snap=>{
+    S.sharedUnsub=f.onValue(f.ref(f.db,'sharedFiles'),snap=>{
       const val=snap.val()||{};
       S.sharedFiles=Object.entries(val).map(([id,x])=>({id,...x})).sort((a,b)=>(b.at||0)-(a.at||0));
       renderFiles();
       if(!$('v-home').hidden)renderHome();
-    });
+    },err=>console.warn('sharedFiles watch',err));
   }catch(e){console.warn('sharedFiles',e);}
 }
 function watchLobbies(){
   try{
-    const f=window.ForgeFirebase;if(!f?.db)return;
+    const f=getFB();if(!f)return;
     if(S.lobRootUnsub){try{S.lobRootUnsub();}catch{}}
-    S.lobRootUnsub=onValue(f.ref(f.db,'lobbies'),snap=>{
+    S.lobRootUnsub=f.onValue(f.ref(f.db,'lobbies'),snap=>{
       const val=snap.val()||{};
       const remote=Object.values(val).filter(x=>x&&x.code);
       const map=new Map();
@@ -464,9 +475,12 @@ function watchLobbies(){
           }
         });
       }
-    });
+    },err=>console.warn('lobbies watch',err));
   }catch(e){console.warn('lobbies',e);}
 }
+window.addEventListener('forge-firebase-auth',()=>{
+  if(S.prof){watchSharedFiles();watchLobbies();saveUser();}
+});
 async function handleFiles(fl){
   for(const f of fl){
     if(f.type.startsWith('video/')||/\.(pdf|doc|docx|ppt|pptx)$/i.test(f.name)){
@@ -476,8 +490,8 @@ async function handleFiles(fl){
       S.files.unshift(rec);
       if(url){
         try{
-          const fb=window.ForgeFirebase;
-          if(fb?.db) await set(fb.ref(fb.db,'sharedFiles/'+Date.now().toString(36)),{name:f.name,url,by:S.prof?.name||'Student',at:Date.now()});
+          const fb=getFB();
+          if(fb)await fb.set(fb.ref(fb.db,'sharedFiles/'+Date.now().toString(36)),{name:f.name,url,by:S.prof?.name||'Student',at:Date.now()});
         }catch(e){console.warn('sharedFiles write',e);}
       }
     } else toast('Only documents/videos allowed.');
@@ -525,7 +539,7 @@ async function generateQuestionsAI(payload){
   const r=await fetch('/api/exam',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const j=await r.json().catch(()=>({}));
   if(!r.ok||!Array.isArray(j.questions)||!j.questions.length){
-    throw new Error(j.error||'Failed: AI exam generation failed');
+    throw new Error(j.error||'AI exam generation failed');
   }
   return j.questions;
 }
@@ -561,8 +575,8 @@ async function startExam(opts={}){
     try{
       questions=await generateQuestionsAI({topic,code,type,sem,yr,count});
     }catch(e){
-      $('hp-paper').innerHTML=failedCard(e.message||'Failed');
-      toast('Failed');
+      $('hp-paper').innerHTML=failedCard(e.message||'AI exam generation failed');
+      toast(e.message||'Failed');
       return;
     }
   }
@@ -750,8 +764,8 @@ async function publishMulti(){
   const lobby={code,host,topic,dt,peers:[host],started:false,createdAt:Date.now(),examQs:null};
   S.multi.unshift(lobby);S.actLob=code;save();
   try{
-    const f=window.ForgeFirebase;
-    if(f?.db)await set(f.ref(f.db,'lobbies/'+code),lobby);
+    const f=getFB();
+    if(f)await f.set(f.ref(f.db,'lobbies/'+code),lobby);
     else toast('Firebase not ready');
   }catch(e){toast('Sync failed: '+(e.message||''));}
   renderMulti();mv('lob');toast(`Published! ${code}`);
@@ -762,9 +776,9 @@ async function joinByCode(){
   let m=S.multi.find(x=>x.code===code);
   if(!m){
     try{
-      const f=window.ForgeFirebase;
-      if(f?.db){
-        const snap=await get(f.ref(f.db,'lobbies/'+code));
+      const f=getFB();
+      if(f){
+        const snap=await f.get(f.ref(f.db,'lobbies/'+code));
         if(snap.exists()){m=snap.val();S.multi.unshift(m);}
       }
     }catch(e){toast('Sync failed: '+(e.message||''));}
@@ -773,7 +787,10 @@ async function joinByCode(){
   if(!m.peers)m.peers=[];
   if(!m.peers.includes(name))m.peers.push(name);
   S.actLob=code;save();
-  try{const f=window.ForgeFirebase;if(f?.db)await update(f.ref(f.db,'lobbies/'+code),{peers:m.peers});}catch(e){toast('Join sync failed');}
+  try{
+    const f=getFB();
+    if(f)await f.update(f.ref(f.db,'lobbies/'+code),{peers:m.peers});
+  }catch(e){toast('Join sync failed');}
   mv('lob');toast(`Joined ${code}`);renderLobby();
 }
 function renderMulti(){
@@ -791,13 +808,13 @@ async function hostStartLobby(m){
   try{
     questions=await generateQuestionsAI({topic:m.topic,code:m.code,type:'Exam',sem:'Semester 1',yr:'Year 1',count:3});
   }catch(e){
-    toast('Failed: '+(e.message||'AI not configured'));
+    toast(e.message||'AI not configured');
     return;
   }
   S.launched.add(m.code);
   try{
-    const f=window.ForgeFirebase;
-    if(f?.db)await update(f.ref(f.db,'lobbies/'+m.code),{started:true,examQs:questions});
+    const f=getFB();
+    if(f)await f.update(f.ref(f.db,'lobbies/'+m.code),{started:true,examQs:questions});
   }catch(e){toast('Sync failed');}
   launchExamWithQs({...m,started:true,examQs:questions});
 }
