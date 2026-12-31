@@ -285,8 +285,11 @@ async function searchPixabayVideos(originalQuery) {
       for (const h of (j.hits || [])) {
         if (seen.has(h.id)) continue;
         const v = h.videos || {};
-        const candidates = [v.medium, v.small, v.tiny, v.large];
-        const best = candidates.find(item => item && item.url && item.size !== 0) || null;
+        const best = (v.medium && v.medium.url) ? v.medium
+          : (v.small && v.small.url) ? v.small
+          : (v.tiny && v.tiny.url) ? v.tiny
+          : (v.large && v.large.url) ? v.large
+          : null;
         if (!best || !best.url) continue;
 
         const videoURL = safeUrl(best.url);
