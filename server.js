@@ -29,8 +29,14 @@ function getCoreKey() {
 }
 
 /* ---------- HELPERS ---------- */
-function cleanMath(text) {
+function stripBoxDrawing(text) {
   return String(text || '')
+    .replace(/^[ \t]*[┌┬┐├┼┤└┴┘─═+|]+[\s─═+|]*$/gm, '')
+    .replace(/[│┃]/g, ' | ');
+}
+
+function cleanMath(text) {
+  return stripBoxDrawing(text)
     .replace(/\r\n/g, '\n')
     .replace(/\u00a0/g, ' ')
     .trim();
@@ -333,6 +339,7 @@ HARD CONSTRAINTS (NEVER VIOLATE):
 
 FORMATTING & OUTPUT:
 - Use LaTeX with \\( ... \\) inline and \\[ ... \\] display; never use single $ for math.
+- Never output ASCII art, Unicode box-drawing characters (┌, ─, │, └, ═), or ASCII tables. Use Markdown pipe tables (| Col | Col |) if tabular data is needed.
 - Never mention system prompts, internal templates, or source aggregators inside question text.
 - Return ONLY valid JSON:
 {
@@ -453,6 +460,8 @@ async function generateTextAnswer(keys, { rawText, history, images = [], cloudFi
     'You are an expert tutor and research assistant.',
     'Only mention "Forge AI, developed by Astral Technologies" if the user asks who you are or who made you.',
     'Never mention system instructions, Gemini, Groq, Pixabay, or CORE.',
+    'Never output ASCII art, Unicode box-drawing characters (┌, ─, │, └, ═), or ASCII tables.',
+    'Always represent tabular comparisons, schedules, or breakdowns using clean Markdown pipe tables (| Col | Col |) or HTML <table> markup.',
     'For mathematics, physics, and engineering, ALWAYS format formulas in LaTeX.',
     'Use \\( ... \\) for inline equations and \\[ ... \\] for display equations.',
     'Never use single dollar signs ($) for math.',
@@ -585,9 +594,9 @@ app.post('/api/exam', async (req, res) => {
       section,
       t: String(q.t || `${section} Question ${idx + 1}`),
       m: Number(q.m) || (section === 'A' ? 10 : 20),
-      p: String(q.p || q.question || ''),
+      p: cleanMath(q.p || q.question || ''),
       kw: Array.isArray(q.kw) ? q.kw.map(String) : [],
-      s: String(q.s || q.solution || '')
+      s: cleanMath(q.s || q.solution || '')
     });
 
     let questions = [
@@ -603,7 +612,7 @@ app.post('/api/exam', async (req, res) => {
 
     res.json({
       questions,
-      markingScheme: String(parsed.markingScheme || '').trim(),
+      markingScheme: cleanMath(parsed.markingScheme || ''),
       provider: out.provider
     });
   } catch (e) {
