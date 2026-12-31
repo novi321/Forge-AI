@@ -136,30 +136,44 @@ function cleanPixabayQuery(query) {
     .trim();
 }
 
-/* ---------- PIXABAY (PROGRESSIVE FALLBACK + LOGGING) ---------- */
+/* ---------- PIXABAY (100% SOURCE + PROGRESSIVE FALLBACK) ---------- */
 async function searchPixabay(originalQuery) {
   const key = getPixabayKey();
-  if (!key) return { images: [], rateLimited: false, error: 'PIXABAY_API_KEY missing' };
+  if (!key) return { images: [], rateLimited: false, error: 'PIXABAY_API_KEY missing', status: 0 };
 
-  const base = cleanPixabayQuery(originalQuery);
-  if (!base) return { images: [], rateLimited: false, error: 'Empty query' };
+  const base = cleanPixabayQuery(originalQuery) || String(originalQuery || '').trim().slice(0, 80);
+  if (!base) return { images: [], rateLimited: false, error: 'Empty query', status: 0 };
 
-  const words = base.split(' ').filter(Boolean);
-  const queries = [base];
-  if (words.length > 1) queries.push(words.slice(0, 2).join(' '));
-  if (words.length > 1) queries.push(words[words.length - 1]);
-  if (words.length > 1) queries.push(words[0]);
+  const words = base.split(/\s+/).filter(Boolean);
+  const queries = [
+    base,
+    words.slice(0, 3).join(' '),
+    words.slice(0, 2).join(' '),
+    words[words.length - 1],
+    words[0],
+    'nature'
+  ];
 
-  const uniqueQueries = [...new Set(queries.filter(Boolean))];
+  const uniqueQueries = [...new Set(queries.filter(Boolean).map(q => q.slice(0, 95)))];
   const seen = new Set();
   const all = [];
   let rateLimited = false;
   let lastError = '';
+  let lastStatus = 0;
 
   for (const q of uniqueQueries) {
     try {
-      const url = `https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&image_type=photo&per_page=12&safesearch=true`;
-      const r = await fetch(url);
+      const url = new URL('https://pixabay.com/api/');
+      url.searchParams.set('key', key);
+      url.searchParams.set('q', q);
+      url.searchParams.set('image_type', 'photo');
+      url.searchParams.set('per_page', '20');
+      url.searchParams.set('safesearch', 'true');
+
+      const r = await fetch(url.toString(), {
+        headers: { 'User-Agent': 'ForgeAstral/1.0' }
+      });
+      lastStatus = r.status;
 
       if (r.status === 429) {
         rateLimited = true;
@@ -167,18 +181,28 @@ async function searchPixabay(originalQuery) {
         console.warn('Pixabay rate limited on query:', q);
         break;
       }
+
+      const rawBody = await r.text().catch(() => '');
       if (!r.ok) {
-        const errBody = await r.text().catch(() => '');
-        lastError = `Pixabay ${r.status}: ${errBody.slice(0, 160)}`;
+        lastError = `Pixabay ${r.status}: ${rawBody.slice(0, 180)}`;
         console.warn('Pixabay error:', q, lastError);
+        // Invalid/rejected key won't magically succeed on another query
+        if (r.status === 400 || r.status === 401 || r.status === 403) break;
         continue;
       }
 
-      const j = await r.json();
+      let j = null;
+      try {
+        j = JSON.parse(rawBody);
+      } catch {
+        lastError = 'Pixabay returned non-JSON response';
+        continue;
+      }
+
       for (const h of (j.hits || [])) {
         if (seen.has(h.id)) continue;
-        const previewURL = safeUrl(h.webformatURL);
-        const largeURL = safeUrl(h.largeImageURL || h.webformatURL);
+        const previewURL = safeUrl(h.webformatURL || h.previewURL);
+        const largeURL = safeUrl(h.largeImageURL || h.webformatURL || h.previewURL);
         if (!previewURL) continue;
         seen.add(h.id);
         all.push({
@@ -190,43 +214,26 @@ async function searchPixabay(originalQuery) {
           source: 'pixabay'
         });
       }
-      if (all.length >= 8) break;
+
+      // Prefer topic-specific hits first; only use 'nature' if nothing matched above
+      if (q !== 'nature' && all.length >= 6) break;
+      if (q === 'nature' && all.length >= 4) break;
     } catch (e) {
       lastError = e.message || 'Pixabay fetch failed';
       console.warn('Pixabay network error:', q, lastError);
     }
   }
 
-  return { images: all.slice(0, 8), rateLimited, error: lastError };
-}
-
-/* ---------- POLLINATIONS (DEFAULT 1 GENERATED IMAGE) ---------- */
-function buildGeneratedImages(query, count = 1) {
-  const prompt = encodeURIComponent(String(query || 'abstract art').trim().slice(0, 100));
-  const n = Math.max(0, Math.min(4, Number(count) || 0));
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    const seed = Math.floor(Math.random() * 999999) + i * 17;
-    const url = `https://image.pollinations.ai/prompt/${prompt}?width=768&height=768&seed=${seed}&nologo=true`;
-    out.push({
-      id: 'gen-' + seed,
-      pageURL: url,
-      previewURL: url,
-      largeURL: url,
-      tags: query,
-      generated: true,
-      source: 'pollinations'
-    });
-  }
-  return out;
+  return { images: all, rateLimited, error: lastError, status: lastStatus };
 }
 
 /* ---------- GEMINI VERIFIES WHICH PIXABAY IMAGES MATCH ---------- */
 async function verifyWithGemini(keys, userText, candidates) {
   if (!candidates.length) return [];
-  if (!keys.length) return candidates.slice(0, 4);
+  const pool = candidates.slice(0, 12);
+  if (!keys.length) return pool.slice(0, 4);
 
-  const list = candidates.map((c, i) => `${i}: tags="${c.tags}"`).join('\n');
+  const list = pool.map((c, i) => `${i}: tags="${c.tags}"`).join('\n');
   const prompt = `User asked: "${userText}"
 Pixabay candidates:
 ${list}
@@ -242,12 +249,25 @@ Pick the best matching indices (up to 4). Return ONLY valid JSON:
     });
     const parsed = JSON.parse(out.text);
     const idxs = Array.isArray(parsed.indices) ? parsed.indices : [];
-    const picked = idxs.map(i => candidates[Number(i)]).filter(Boolean);
-    if (picked.length) return picked.slice(0, 4);
+    const picked = [];
+    const used = new Set();
+    for (const rawIdx of idxs) {
+      const i = Number(rawIdx);
+      if (Number.isInteger(i) && i >= 0 && i < pool.length && !used.has(i)) {
+        used.add(i);
+        picked.push(pool[i]);
+      }
+    }
+    if (picked.length) {
+      for (let i = 0; i < pool.length && picked.length < 4; i++) {
+        if (!used.has(i)) picked.push(pool[i]);
+      }
+      return picked.slice(0, 4);
+    }
   } catch (e) {
     console.warn('Gemini image verification fallback:', e.message);
   }
-  return candidates.slice(0, 4);
+  return pool.slice(0, 4);
 }
 
 /* ---------- GEMINI INTENT FOR NON-IMAGE TEXT ---------- */
@@ -331,7 +351,7 @@ async function generateTextAnswer(keys, { rawText, history, images = [], cloudFi
   return { text: cleanMath(g.text), provider: g.provider };
 }
 
-/* ---------- HEALTH ---------- */
+/* ---------- HEALTH & PIXABAY DIAGNOSTIC ---------- */
 app.get('/health', (_req, res) => {
   res.json({
     ok: true,
@@ -339,6 +359,19 @@ app.get('/health', (_req, res) => {
     geminiKeys: getGeminiKeys().length,
     groq: !!getGroqKey(),
     pixabay: !!getPixabayKey()
+  });
+});
+
+app.get('/api/pixabay-test', async (req, res) => {
+  const q = String(req.query.q || 'flower vase').trim();
+  const result = await searchPixabay(q);
+  res.json({
+    query: q,
+    count: result.images.length,
+    rateLimited: result.rateLimited,
+    status: result.status,
+    error: result.error || null,
+    sample: result.images.slice(0, 2)
   });
 });
 
@@ -368,43 +401,26 @@ app.post('/api/ask', async (req, res) => {
     }
 
     if (imageQuery) {
-      const { images: hits, rateLimited, error } = await searchPixabay(imageQuery);
-      const verifiedPixabay = hits.length
+      const { images: hits, rateLimited, error, status } = await searchPixabay(imageQuery);
+      const finalImages = hits.length
         ? await verifyWithGemini(keys, rawText, hits)
         : [];
 
-      const pixabayPicked = verifiedPixabay.slice(0, 3);
-      const pollinationsPicked = buildGeneratedImages(imageQuery, 1);
-
-      const finalImages = [...pixabayPicked, ...pollinationsPicked];
-      if (finalImages.length < 4 && verifiedPixabay.length > pixabayPicked.length) {
-        const usedIds = new Set(finalImages.map(x => x.id));
-        for (const item of verifiedPixabay) {
-          if (finalImages.length >= 4) break;
-          if (!usedIds.has(item.id)) {
-            finalImages.push({ ...item, source: 'pixabay' });
-            usedIds.add(item.id);
-          }
-        }
+      if (!finalImages.length) {
+        return res.json({
+          text: `No Pixabay images could be returned for **${imageQuery}**${error ? ` (${error})` : ''}.`,
+          images: [],
+          provider: 'pixabay-empty',
+          rateLimited,
+          status,
+          pixabayError: error || 'No hits returned'
+        });
       }
-      if (finalImages.length < 4) {
-        const extraGen = buildGeneratedImages(imageQuery, 4 - finalImages.length);
-        finalImages.push(...extraGen);
-      }
-
-      const pixabayCount = finalImages.filter(x => !x.generated).length;
-      const genCount = finalImages.filter(x => x.generated).length;
 
       return res.json({
-        text: `Here are images for **${imageQuery}**.`,
+        text: `Here are Pixabay images for **${imageQuery}**.`,
         images: finalImages.slice(0, 4),
-        provider:
-          pixabayCount === 3 && genCount === 1
-            ? 'pixabay+pollinations'
-            : rateLimited
-              ? 'pollinations-rate-limit'
-              : 'mixed-fallback',
-        pixabayError: hits.length ? undefined : (error || undefined)
+        provider: 'pixabay'
       });
     }
 
