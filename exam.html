@@ -120,7 +120,7 @@ main{max-width:860px;margin:0 auto;padding:14px}
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-  import { getDatabase, ref, set, get, onValue, update, remove, onDisconnect, serverTimestamp, push } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+  import { getDatabase, ref, set, get, onValue, update, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
   const firebaseConfig = {
     apiKey:"AIzaSyB5dDxKU5yogpbrradvLJhqg7KRg8eBK_w",
     authDomain:"astral-technologies.firebaseapp.com",
@@ -132,7 +132,7 @@ main{max-width:860px;margin:0 auto;padding:14px}
     measurementId:"G-NZ00292F1D"
   };
   const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getDatabase(app);
-  window.ForgeFirebase = { app, auth, db, ref, set, get, onValue, update, remove, onDisconnect, serverTimestamp, push };
+  window.ForgeFirebase = { app, auth, db, ref, set, get, onValue, update, remove, onDisconnect, serverTimestamp };
   signInAnonymously(auth).catch(console.error);
   onAuthStateChanged(auth, user => {
     if (user) {
@@ -311,32 +311,31 @@ const PACKS=[
 {id:'sci',f:'Pure Sciences',c:'PHY 208',t:'Physics, Chemistry & Statistics',topics:['Carnot Efficiency & Entropy','Sample Variance & SD','Organic Reaction Mechanisms','Electromagnetism & Maxwell','Probability Distributions']}];
 const NOTES={'Integration Techniques':{eq:'∫(3x²−4x+5)dx=x³−2x²+5x+C',ex:'Differentiate to verify.'},'Second-Order Linear ODEs':{eq:'y″−5y′+6y=0,y(0)=3,y′(0)=7⇒y=2e²ˣ+e³ˣ',ex:'r²−5r+6=0⇒r=2,3.'},'Eigenvalues & Matrices':{eq:'det(A−λI)=0,Av=λv',ex:'Eigenvector keeps direction.'},'Cardiac Output & Circulation':{eq:'CO=HR×SV',ex:'72×70=5040mL/min=5.04L/min.'},'Capital Structure & WACC':{eq:'WACC=(E/V)Re+(D/V)Rd(1−T)',ex:'E=60M,D=40M,Re=12%,Rd=6%,T=25%⇒9.0%.'},'Carnot Efficiency & Entropy':{eq:'η=1−(T_C/T_H)Kelvin',ex:'600K,300K⇒50%.'},'Sample Variance & SD':{eq:'s²=Σ(xᵢ−x̄)²/(n−1)',ex:'{4,6,8,10,12}:s²=10,s≈3.162.'}};
 
-/* ---------- NOTATION NORMALIZER FOR GRADING ---------- */
 function normMath(s){
   return String(s||'').toLowerCase()
     .replace(/\s+/g,'')
     .replace(/[²]/g,'^2').replace(/[³]/g,'^3').replace(/[ˣ]/g,'x')
     .replace(/−/g,'-').replace(/–/g,'-').replace(/×/g,'x')
     .replace(/∫/g,'integral').replace(/″/g,'').replace(/′/g,"'")
-    .replace(/⇒/g,'=>').replace(/=/g,'=');
+    .replace(/⇒/g,'=>');
 }
 
 function buildQs(topic,n){
   const t=(topic||'').toLowerCase();let pool;
-  if(/calc|ode|eigen|integral|math|calculus|algebra/.test(t))pool=[
+  if(/calculus|ode|eigen|integral|algebra|matrices/.test(t))pool=[
     {t:'Integration & Verification',m:20,p:'Evaluate ∫(3x²−4x+5)dx and verify by differentiation.',kw:['x^3','2x^2','5x','+c','3x^2-4x+5'],s:'x³−2x²+5x+C. Derivative: 3x²−4x+5.'},
     {t:'Second-Order Linear ODE',m:25,p:'Solve y″−5y′+6y=0 given y(0)=3,y′(0)=7.',kw:['r=2','r=3','2e','e^3','2e^2x','e^3x'],s:'r²−5r+6=0⇒r=2,3. y=2e²ˣ+e³ˣ.'},
     {t:'Eigenvalues & Characteristic Eq',m:20,p:'Define eigenvalues/eigenvectors and state characteristic equation.',kw:['det','av','λv','characteristic','a-λi'],s:'Av=λv with det(A−λI)=0.'},
     {t:'Mean Value Theorem',m:15,p:'State conditions and conclusion of MVT on [a,b].',kw:['continuous','differentiable','f(b)-f(a)','c'],s:'Continuous [a,b], differentiable (a,b)⇒∃c:f′(c)=[f(b)−f(a)]/(b−a).'}];
-  else if(/wacc|finance|econ|npv|corporate/.test(t))pool=[
+  else if(/wacc|finance|economics|npv|corporate/.test(t))pool=[
     {t:'WACC Computation',m:25,p:'E=60M(Re=12%),D=40M(Rd=6%),T=25%. Calculate WACC.',kw:['60','40','7.2','1.8','9%','9.0'],s:'(0.6)(12%)+(0.4)(6%)(0.75)=7.2%+1.8%=9.0%.'},
     {t:'NPV vs IRR',m:20,p:'Compare NPV and IRR for mutually exclusive projects.',kw:['discount','reinvestment','npv','scale','wacc'],s:'NPV assumes reinvestment at WACC.'},
     {t:'IS-LM Monetary Policy',m:20,p:'Explain expansionary monetary policy on output and interest rates.',kw:['lm','right','interest','gdp','output'],s:'LM shifts right→lower rates→higher investment and GDP.'}];
-  else if(/thermo|carnot|entropy|physics|variance|statistics|chemistry|organic/.test(t))pool=[
+  else if(/thermodynamics|carnot|entropy|physics|variance|statistics|chemistry|organic/.test(t))pool=[
     {t:'Carnot Efficiency',m:25,p:'Max efficiency of Carnot engine between 600K and 300K.',kw:['300','600','0.5','50%','kelvin'],s:'η=1−300/600=50%.'},
     {t:'Sample Variance & SD',m:20,p:'Compute mean, sample variance, SD of {4,6,8,10,12}.',kw:['8','10','3.16','n-1'],s:'Mean=8,s²=40/4=10,s≈3.162.'},
     {t:'Clausius & Entropy',m:20,p:'State Clausius statement and ΔS in irreversible adiabatic.',kw:['clausius','cold','hot','entropy','increase'],s:'Heat cannot flow cold→hot; ΔS>0.'}];
-  else if(/anat|physio|cardio|nervous|medicine|health/.test(t))pool=[
+  else if(/anatomy|physiology|cardio|nervous|medicine|health/.test(t))pool=[
     {t:'Cardiac Output',m:25,p:'Compute CO for HR=72,SV=70mL/beat in L/min and explain preload.',kw:['72','70','5040','5.04','preload'],s:'CO=72×70=5040mL/min=5.04L/min.'},
     {t:'Homeostasis Feedback',m:20,p:'Outline three components of negative feedback loop.',kw:['receptor','control','effector','negative'],s:'Receptor→Control Center→Effector.'},
     {t:'Synaptic Transmission',m:20,p:'Describe neurotransmitter release at chemical synapse.',kw:['calcium','vesicle','cleft','receptor'],s:'Ca²⁺ influx triggers exocytosis.'}];
@@ -347,7 +346,6 @@ function buildQs(topic,n){
   return pool.slice(0,n).map((q,i)=>({...q,id:`Q${i+1}`,ans:''}));
 }
 
-/* ---------- ACCOUNTS ---------- */
 const ACC_KEY='fg3_acc';
 const allAccounts=()=>LS.g(ACC_KEY,{});
 const saveAccounts=a=>LS.s(ACC_KEY,a);
@@ -355,7 +353,7 @@ const saveAccounts=a=>LS.s(ACC_KEY,a);
 let S={
   prof:null,theme:LS.g('fg2_th','parchment'),rev:[],bm:[],res:[],multi:[],chat:[],
   cards:[{q:'WACC Formula?',a:'(E/V)Re+(D/V)Rd(1−T)'},{q:'Carnot Efficiency?',a:'η=1−T_C/T_H (Kelvin)'},{q:'Cardiac Output?',a:'CO=HR×SV'}],
-  gpa:[],plan:[],fac:'All',rFlt:'all',act:null,actLob:null,exInt:null,lobInt:null,fsComposer:null,files:[],lobRef:null
+  gpa:[],plan:[],fac:'All',rFlt:'all',act:null,actLob:null,exInt:null,lobInt:null,lobUnsub:null,fsComposer:null,files:[],sharedFiles:[],tutorBusy:false
 };
 
 async function uploadToCloudinary(file){
@@ -370,18 +368,18 @@ async function uploadToCloudinary(file){
 
 const saveUser=async()=>{
   if(!S.prof)return;
-  const payload={prof:S.prof,rev:S.rev,bm:S.bm,res:S.res,chat:S.chat,cards:S.cards,gpa:S.gpa,plan:S.plan,files:S.files};
+  const payload={prof:S.prof,theme:S.theme,rev:S.rev,bm:S.bm,res:S.res,chat:S.chat,cards:S.cards,gpa:S.gpa,plan:S.plan,files:S.files};
   const a=allAccounts();a[S.prof.phone]=payload;saveAccounts(a);
-  try{const f=window.ForgeFirebase;if(f?.uid){await set(f.ref(f.db,'users/'+f.uid+'/examProfile'),payload);}}
+  try{const f=window.ForgeFirebase;if(f?.uid&&f?.db){await set(f.ref(f.db,'users/'+f.uid+'/examProfile'),payload);}}
   catch(e){console.warn('Firebase sync unavailable',e);}
 };
 const save=()=>{LS.s('fg2_th',S.theme);saveUser();};
 let tId;const toast=m=>{const e=$('toast');e.textContent=m;e.hidden=false;clearTimeout(tId);tId=setTimeout(()=>e.hidden=true,2400);};
 const cycleTheme=()=>{const i=THEMES.findIndex(t=>t.id===S.theme),n=THEMES[(i+1)%THEMES.length];S.theme=n.id;document.documentElement.dataset.theme=S.theme;save();toast('Theme: '+n.n);if(!$('v-settings').hidden)renderThemes();};
 
-/* ---------- AUTH ---------- */
+/* Auth */
 function authMode(m){$('auth-reg').hidden=m!=='reg';$('auth-log').hidden=m!=='log';$('as-reg').classList.toggle('on',m==='reg');$('as-log').classList.toggle('on',m==='log');}
-function normPhone(p){return String(p||'').replace(/[^\d]/g,'');}
+function normPhone(p){return String(p||'').replace(/\D/g,'');}
 function createAccount(){
   const n=$('aName').value.trim(),r=$('aReg').value.trim(),c=$('aCourse').value.trim(),p=normPhone($('aPhone').value);
   if(!n||!r||!c||!p)return toast('Fill all fields.');
@@ -389,20 +387,40 @@ function createAccount(){
   accs[p]={prof:{name:n,reg:r,prog:c,phone:p,uni:'UNIVERSITY OF ASTRAL',init:n.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase()},rev:[],bm:[],res:[],multi:[],chat:[],cards:S.cards,gpa:[],plan:[],files:[]};
   saveAccounts(accs);loadUser(p);enterApp();toast('Account created.');
 }
-function loginAccount(){
+async function loginAccount(){
   const p=normPhone($('lPhone').value);if(!p)return toast('Enter phone number.');
-  const accs=allAccounts();if(!accs[p])return toast('No account. Create one.');
+  let accs=allAccounts();
+  if(!accs[p]){
+    try{
+      const f=window.ForgeFirebase;
+      if(f?.uid&&f?.db){
+        const snap=await f.get(f.ref(f.db,'users/'+f.uid+'/examProfile'));
+        if(snap.exists()&&snap.val()?.prof?.phone===p){
+          accs[p]=snap.val();saveAccounts(accs);
+        }
+      }
+    }catch{}
+  }
+  if(!accs[p])return toast('No account. Create one.');
   loadUser(p);enterApp();toast('Welcome back.');
 }
 function loadUser(p){
   const a=allAccounts()[p];if(!a)return;
-  S.prof=a.prof;S.rev=a.rev||[];S.bm=a.bm||[];S.res=a.res||[];S.multi=a.multi||[];S.chat=a.chat||[];S.cards=a.cards||[];S.gpa=a.gpa||[];S.plan=a.plan||[];S.files=a.files||[];
+  S.prof=a.prof;S.rev=a.rev||[];S.bm=a.bm||[];S.res=a.res||[];S.multi=a.multi||[];
+  S.chat=a.chat||[];S.cards=a.cards||[];S.gpa=a.gpa||[];S.plan=a.plan||[];S.files=a.files||[];
+  if(a.theme){S.theme=a.theme;document.documentElement.dataset.theme=S.theme;}
   LS.s('fg3_last',p);
+  watchSharedFiles();
 }
-function enterApp(){$('authScreen').hidden=true;$('appHdr').hidden=false;$('bnav').hidden=false;$('appMain').hidden=false;renderHome();renderPacks();tab('home');}
-function logout(){saveUser();S.prof=null;LS.s('fg3_last',null);$('appMain').hidden=true;$('appHdr').hidden=true;$('bnav').hidden=true;$('authScreen').hidden=false;authMode('log');toast('Logged out');}
+function enterApp(){$('authScreen').hidden=true;$('appHdr').hidden=false;$('bnav').hidden=false;$('appMain').hidden=false;tab('home');renderPacks();}
+function logout(){
+  saveUser();S.prof=null;LS.s('fg3_last',null);
+  clearInterval(S.exInt);clearInterval(S.lobInt);
+  if(S.lobUnsub){try{S.lobUnsub();}catch{}S.lobUnsub=null;}
+  $('appMain').hidden=true;$('appHdr').hidden=true;$('bnav').hidden=true;$('authScreen').hidden=false;authMode('log');toast('Logged out');
+}
 
-/* ---------- TABS ---------- */
+/* Tabs */
 function tab(t){
   ['home','hall','tutor','multi','packs','settings'].forEach(k=>$('v-'+k).hidden=k!==t);
   document.querySelectorAll('#bnav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
@@ -417,27 +435,52 @@ function hv(v){['new','paper','res'].forEach(k=>{$('hp-'+k).hidden=k!==v;$('hs-'
 function mv(v){['pub','lob'].forEach(k=>{$('mp-'+k).hidden=k!==v;$('ms-'+k).classList.toggle('on',k===v)});if(v==='lob')renderLobby();}
 function tv(v){['prof','acad','theme','data'].forEach(k=>$('tp-'+k).hidden=k!==v);document.querySelectorAll('#tSeg button').forEach(b=>b.classList.toggle('on',b.dataset.tv===v));if(v==='acad'){renderGpa();renderCert();}if(v==='theme')renderThemes();}
 
-/* ---------- UPLOAD (Cloudinary) ---------- */
+/* Shared Files (Cloudinary + RTDB) */
+function watchSharedFiles(){
+  try{
+    const f=window.ForgeFirebase;
+    if(!f?.db)return;
+    onValue(f.ref(f.db,'sharedFiles'),snap=>{
+      const val=snap.val()||{};
+      S.sharedFiles=Object.entries(val).map(([id,x])=>({id,...x})).sort((a,b)=>(b.at||0)-(a.at||0));
+      renderFiles();
+    });
+  }catch{}
+}
+
+/* Upload (Cloudinary -> sharedFiles) */
 async function handleFiles(fl){
   for(const f of fl){
     if(f.type.startsWith('video/')||/\.(pdf|doc|docx|ppt|pptx)$/i.test(f.name)){
       let url='';
       try{const up=await uploadToCloudinary(f);url=up.secure_url||'';}catch(e){console.warn('Cloudinary upload failed',e);}
-      S.files.push({n:f.name,s:(f.size/1048576).toFixed(1),url});
+      const rec={n:f.name,s:(f.size/1048576).toFixed(1),url,by:S.prof?.name||'Student'};
+      S.files.unshift(rec);
+      if(url){
+        try{
+          const fb=window.ForgeFirebase;
+          if(fb?.db) await set(fb.ref(fb.db,'sharedFiles/'+Date.now().toString(36)),{name:f.name,url,by:S.prof?.name||'Student',at:Date.now()});
+        }catch{}
+      }
     } else toast('Only documents/videos allowed.');
   }
-  $('fileInp').value='';renderFiles();save();
+  $('fileInp').value='';renderFiles();renderHome();save();
 }
-function renderFiles(){$('fileList').innerHTML=S.files.map((f,i)=>`<div class="file-row"><div><div class="sm" style="font-weight:700">${esc(f.n)}</div><div class="xs mut">${f.s} MB${f.url?' · Cloud':''}</div></div><button class="btn bs" style="color:var(--red)" data-del-file="${i}">×</button></div>`).join('');}
+function renderFiles(){
+  const all=[...S.files.map((f,i)=>({...f,_local:i})),...S.sharedFiles.filter(sf=>!S.files.some(f=>f.url&&f.url===sf.url))];
+  $('fileList').innerHTML=all.slice(0,8).map(f=>`<div class="file-row"><div><div class="sm" style="font-weight:700">${esc(f.n)}</div><div class="xs mut">${f.s?f.s+' MB':'Shared'}${f.url?' · Cloud':''}</div></div><div class="row">${f.url?`<a class="btn bs" href="${esc(f.url)}" target="_blank" rel="noopener" download>Download</a>`:''}<button class="btn bs" style="color:var(--red)" data-del-file="${f._local}">×</button></div></div>`).join('')||'<p class="xs mut">No files yet.</p>';
+}
 document.addEventListener('click',e=>{
   const d=e.target.closest?.('[data-del-file]');
-  if(d){S.files.splice(+d.dataset.delFile,1);save();renderFiles();renderHome();}
+  if(d&&d.dataset.delFile!==''&&d.dataset.delFile!==undefined){
+    S.files.splice(+d.dataset.delFile,1);save();renderFiles();renderHome();
+  }
 });
 $('dropzone').addEventListener('dragover',e=>{e.preventDefault();$('dropzone').classList.add('drag');});
 $('dropzone').addEventListener('dragleave',()=>$('dropzone').classList.remove('drag'));
 $('dropzone').addEventListener('drop',e=>{e.preventDefault();$('dropzone').classList.remove('drag');handleFiles(e.dataTransfer.files);});
 
-/* ---------- HOME ---------- */
+/* Home */
 function renderHome(){
   if(!S.prof)return;
   $('hUni').textContent=S.prof.uni;$('hAv').textContent=S.prof.init;
@@ -449,14 +492,15 @@ function renderHome(){
   $('kLob').textContent=S.multi.length;
   $('kUsr').textContent=Math.max(1,new Set(S.multi.flatMap(m=>m.peers||[])).size);
   $('homeRes').innerHTML=S.files.length
-    ? S.files.slice(0,4).map((f,i)=>`<div class="btw" style="padding:7px 0;border-bottom:1px solid var(--bdr)"><div><strong class="sm">${esc(f.n)}</strong><div class="xs mut">${f.s} MB · Uploaded</div></div><button class="btn bs" data-del-file="${i}">Remove</button></div>`).join('')
+    ? S.files.slice(0,4).map((f,i)=>`<div class="btw" style="padding:7px 0;border-bottom:1px solid var(--bdr)"><div><strong class="sm">${esc(f.n)}</strong><div class="xs mut">${f.s} MB · Uploaded</div></div><div class="row">${f.url?`<a class="btn bs" href="${esc(f.url)}" target="_blank" rel="noopener" download>Download</a>`:''}<button class="btn bs" data-del-file="${i}">Remove</button></div></div>`).join('')
     : S.res.slice(0,3).map(r=>`<div class="btw" style="padding:7px 0;border-bottom:1px solid var(--bdr)"><div><div class="row" style="gap:5px"><strong class="sm">${esc(r.title)}</strong>${r.isRet?`<span class="bdg rt">Retake #${r.rn||1}</span>`:''}</div><div class="xs mut">${esc(r.code)} · Grade ${r.gr}</div></div><button class="btn bs" data-view-script="${r.id}">${r.pct}%</button></div>`).join('')
     || '<p class="xs mut">No recent files yet.</p>';
   renderFiles();
+  document.querySelectorAll('[data-view-script]').forEach(b=>b.onclick=()=>viewScript(b.dataset.viewScript));
 }
 
-/* ---------- EXAM ---------- */
-function fetchExam(){
+/* Exam */
+async function fetchExam(){
   const topic=$('exTopic').value.trim()||'Foundations of Education',type=$('exType').value,sem=$('exSem').value,yr=$('exYr').value,code=$('exCode').value.trim()||'AST 201';
   $('hp-new').innerHTML=`<div class="card" style="text-align:center;padding:40px"><div class="circ"><svg viewBox="0 0 84 84"><circle class="bgc" cx="42" cy="42" r="34"/><circle class="fgc" cx="42" cy="42" r="34" stroke-dasharray="213.6" stroke-dashoffset="213.6" id="circF"/></svg><span id="circT">0%</span></div><h3>Fetching ${esc(type)} paper…</h3><p class="sm mut">${esc(code)} · ${esc(sem)} · ${esc(yr)}</p></div>`;
   let p=0;
@@ -468,7 +512,7 @@ function fetchExam(){
 }
 function launchExam(opts={}){
   const topic=(opts.topic||$('exTopic').value||'Foundations of Education').trim();
-  const heavy=/calc|ode|eigen|integral|math|wacc|npv|thermo|carnot|entropy|physics|algorithm|dynamic|variance|statistics|mechanics|fluid|chemistry/.test(topic.toLowerCase());
+  const heavy=/calculus|ode|eigen|integral|algebra|wacc|npv|thermodynamics|carnot|entropy|physics|algorithm|dynamic|variance|statistics|mechanics|fluid|chemistry/.test(topic.toLowerCase());
   const qCount=heavy?4:3,mins=heavy?120:75;
   S.act={
     topic,code:opts.code||'AST 201',type:opts.type||'Exam',sem:opts.sem||'Semester 1',yr:opts.yr||'Year 1',
@@ -495,11 +539,12 @@ function renderPaper(){
     const pn=pi+1;
     return `<article class="sheet">${pn===1?`<div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><div style="display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#C87D28" stroke-width="1.6"><path d="M12 2L4 7v2h16V7l-8-5zM6 9v10M10 9v10M14 9v10M18 9v10M3 19h18v2H3z"/></svg><h2>${esc(S.prof.uni)}</h2></div><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}${ex.isRet?' [RETAKE]':''}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Time:</strong> ${ex.dur} Min</div><div><strong>Marks:</strong> ${mx}</div><div><strong>Standard:</strong> ${esc(ex.depth)}</div></div></div>`:`<div class="srun"><span>${esc(S.prof.uni)} · ${esc(ex.code)}</span><span>${esc(ex.topic)}</span></div>`}${qs.map(q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>[${q.m} marks]</strong></span></div><p class="qp">${esc(q.p)}</p><textarea class="qa" placeholder="Write your full solution..." data-qid="${q.id}" oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea><div class="row no-print" style="margin-top:7px"><button class="btn bs" data-fullscreen="${q.id}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Fullscreen</button><label class="cam-btn"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Camera<input type="file" accept="image/*" capture="environment" hidden data-snap="${q.id}" onchange="snapAns('${q.id}',this)"></label></div>${q.img?`<div style="margin-top:6px"><img src="${q.img}" style="max-height:120px;border-radius:8px;border:1px solid var(--bdr2)"></div>`:''}</div>`).join('')}<footer class="sftr"><span>${pn===tot?'— END —':'P.T.O.'}</span><span>Page ${pn}/${tot}</span></footer></article>`;
   }).join('')}</div>`;
+  document.querySelectorAll('[data-fullscreen]').forEach(b=>b.onclick=()=>openFullComposer(b.dataset.fullscreen));
 }
 function setAns(id,v){const q=S.act?.qs.find(x=>x.id===id);if(q)q.ans=v;}
 function openFullComposer(id){
   const q=S.act?.qs.find(x=>x.id===id);if(!q)return;
-  if($('fsTa'))closeFs();
+  document.querySelectorAll('.qa.full,.exit-fs').forEach(x=>x.remove());
   S.fsComposer={id};
   document.body.insertAdjacentHTML('beforeend',`<textarea class="qa full" id="fsTa">${esc(q.ans)}</textarea><button class="exit-fs" onclick="closeFs()"><svg viewBox="0 0 24 24"><path d="M9 21H3v-6M21 9V3h-6M3 21l7-7M21 3l-7 7"/></svg></button>`);
   $('fsTa').oninput=e=>{
@@ -508,7 +553,7 @@ function openFullComposer(id){
     if(t)t.value=e.target.value;
   };
 }
-function closeFs(){$('fsTa')?.remove();document.querySelector('.exit-fs')?.remove();S.fsComposer=null;}
+function closeFs(){document.querySelectorAll('.qa.full,.exit-fs').forEach(x=>x.remove());S.fsComposer=null;}
 function snapAns(id,inp){
   const f=inp.files&&inp.files[0];if(!f)return;
   const q=S.act?.qs.find(x=>x.id===id);if(!q)return;
@@ -517,21 +562,19 @@ function snapAns(id,inp){
     q.img=e.target.result;
     renderPaper();
     toast(`Photo attached to ${id}`);
-    try{const up=await uploadToCloudinary(f);q.imgUrl=up.secure_url||'';toast(`Photo saved to Cloud`);}catch{}
+    try{const up=await uploadToCloudinary(f);q.imgUrl=up.secure_url||'';}catch{}
   };
   r.readAsDataURL(f);
 }
-function submitExam(){
+async function submitExam(){
   const ex=S.act;if(!ex||ex.done)return;
-  ex.done=true;clearInterval(S.exInt);
-  closeFs();
+  ex.done=true;clearInterval(S.exInt);closeFs();
   $('hp-paper').innerHTML=`<div class="card" style="text-align:center;padding:36px"><div class="spin"></div><h3>Mr Forge is verifying…</h3></div>`;
   setTimeout(async ()=>{
     let sc=0,mx=0;
     const qs=ex.qs.map(q=>{
       mx+=q.m;
-      const raw=(q.ans||'');
-      const t=normMath(raw);
+      const raw=(q.ans||'');const t=normMath(raw);
       const wc=t.trim()?t.trim().split(/\s+/).length:0;
       const hits=q.kw.filter(k=>t.includes(normMath(k))).length;
       const rat=wc===0?0:Math.min(1,(q.kw.length?hits/q.kw.length:0.4)*0.8+Math.min(0.25,wc/80*0.25));
@@ -572,7 +615,7 @@ function renderRes(el){
   document.querySelectorAll('[data-retake]').forEach(b=>b.onclick=()=>retake(b.dataset.retake));
 }
 
-/* ---------- TUTOR ---------- */
+/* Tutor (wired to /api/ask with fallback) */
 const tEl=$('tMsgs');
 function scrollLatest(sm=false){requestAnimationFrame(()=>{tEl.scrollTo({top:tEl.scrollHeight,behavior:sm?'smooth':'auto'});});}
 function openTutor(pre){tab('tutor');if(pre){$('tIn').value=pre;sendTutor();}else setTimeout(()=>$('tIn').focus(),60);}
@@ -586,10 +629,24 @@ function renderTutor(){
   w.innerHTML=S.chat.map(m=>m.r==='u'?`<div class="tm u"><div class="tb">${esc(m.t)}</div></div>`:`<div class="tm f"><div class="tb">${m.h}</div></div>`).join('');
   scrollLatest();
 }
-function sendTutor(){
-  const ta=$('tIn'),t=ta.value.trim();if(!t)return;
+async function sendTutor(){
+  const ta=$('tIn'),t=ta.value.trim();if(!t||S.tutorBusy)return;
+  S.tutorBusy=true;
   S.chat.push({r:'u',t});ta.value='';ta.style.height='auto';renderTutor();scrollLatest(true);
-  S.chat.push({r:'f',h:reply(t)});save();renderTutor();scrollLatest(true);
+  S.chat.push({r:'f',h:`<span style="opacity:.7">Mr Forge is thinking…</span>`});renderTutor();scrollLatest(true);
+  let answerHtml='';
+  try{
+    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:t,mode:'fast'})});
+    const j=await r.json();
+    const txt=String(j.text||'').trim();
+    if(txt){
+      answerHtml=txt.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+    }
+  }catch{}
+  if(!answerHtml)answerHtml=reply(t);
+  S.chat.pop();
+  S.chat.push({r:'f',h:answerHtml});
+  S.tutorBusy=false;save();renderTutor();scrollLatest(true);
 }
 function clrTutor(){S.chat=[];save();renderTutor();toast('Chat cleared');}
 function expTutor(){
@@ -615,13 +672,19 @@ function reply(q){
 }
 $('tIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendTutor();}});
 
-/* ---------- MULTI-USER EXAMS (Firebase synced) ---------- */
-function genCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
+/* Multi-User Exams (Realtime DB synced) */
+function genCode(){
+  const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s='',tries=0;
+  do{s='';for(let i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];tries++;}
+  while(S.multi.some(m=>m.code===s)&&tries<20);
+  return s;
+}
 async function publishMulti(){
   const host=S.prof.name,topic=$('muTopic').value.trim(),d=$('muDate').value,tm=$('muTime').value;
   if(!topic||!d||!tm)return toast('Enter topic, date, time.');
   const code=genCode(),dt=`${d}T${tm}`;
-  const lobby={code,host,topic,dt,peers:[host],cfg:{qCount:3,mins:75},started:false,createdAt:Date.now()};
+  const lobby={code,host,topic,dt,peers:[host],started:false,createdAt:Date.now()};
   S.multi.unshift(lobby);S.actLob=code;save();
   try{
     const f=window.ForgeFirebase;
@@ -637,12 +700,13 @@ async function joinByCode(){
     try{
       const f=window.ForgeFirebase;
       if(f?.db){
-        const snap=await f.get(f.ref(f.db,'lobbies/'+code));
+        const snap=await get(f.ref(f.db,'lobbies/'+code));
         if(snap.exists()){m=snap.val();S.multi.unshift(m);}
       }
     }catch(e){}
   }
   if(!m)return toast('Code not found.');
+  if(!m.peers)m.peers=[];
   if(!m.peers.includes(name))m.peers.push(name);
   S.actLob=code;save();
   try{const f=window.ForgeFirebase;if(f?.db){await update(f.ref(f.db,'lobbies/'+code),{peers:m.peers});}}catch{}
@@ -652,26 +716,21 @@ async function joinByCode(){
 function renderMulti(){
   if(!S.prof)return;
   if(!$('muDate').value)$('muDate').value=new Date(Date.now()+864e5).toISOString().slice(0,10);
-  const now=Date.now();
-  S.multi=S.multi.filter(m=>{
-    const st=new Date(m.dt).getTime();
-    if(st+120000<now&&(m.peers||[]).includes(S.prof.name)&&!m.started)return false;
-    return true;
-  });
   save();
-  $('pubList').innerHTML=S.multi.map(m=>`<div class="card"><div class="btw"><div><div class="row" style="gap:5px"><span class="bdg am">${esc(m.code)}</span><span class="bdg sd">${(m.peers||[]).length} joined</span></div><h3 style="margin-top:4px">${esc(m.topic)}</h3><div class="xs mut">Host: ${esc(m.host)} · ${esc(String(m.dt).replace('T',' '))}</div></div><button class="btn bs pri" data-open-lobby="${m.code}">Open Lobby</button></div></div>`).join('')||'<div class="card"><p class="xs mut">No scheduled exams.</p></div>';
+  $('pubList').innerHTML=S.multi.map(m=>`<div class="card"><div class="btw"><div><div class="row" style="gap:5px"><span class="bdg am">${esc(m.code)}</span><span class="bdg sd">${(m.peers||[]).length} joined</span></div><h3 style="margin-top:4px">${esc(m.topic)}</h3><div class="xs mut">Host: ${esc(m.host)} · ${esc(String(m.dt).replace('T',' '))}</div></div><button class="btn bs pri" data-open-lobby="${esc(m.code)}">Open Lobby</button></div></div>`).join('')||'<div class="card"><p class="xs mut">No scheduled exams.</p></div>';
   document.querySelectorAll('[data-open-lobby]').forEach(b=>b.onclick=()=>{S.actLob=b.dataset.openLobby;mv('lob');watchLobby(S.actLob);});
 }
 function watchLobby(code){
-  try{const f=window.ForgeFirebase;if(!f?.db)return;
-    if(S.lobRef){f.onValue(S.lobRef,()=>{});S.lobRef=null;}
-    S.lobRef=f.ref(f.db,'lobbies/'+code);
-    f.onValue(S.lobRef,snap=>{
+  try{
+    const f=window.ForgeFirebase;if(!f?.db)return;
+    if(S.lobUnsub){try{S.lobUnsub();}catch{}S.lobUnsub=null;}
+    S.lobUnsub=onValue(f.ref(f.db,'lobbies/'+code),snap=>{
       if(!snap.exists())return;
       const m=snap.val();
       const i=S.multi.findIndex(x=>x.code===code);
       if(i>=0)S.multi[i]=m;else S.multi.unshift(m);
       save();renderMulti();
+      if(!$('mp-lob').hidden)renderLobby();
     });
   }catch(e){}
 }
@@ -685,7 +744,7 @@ function renderLobby(){
     if(eBtn){eBtn.disabled=!ready;eBtn.style.opacity=ready?'1':'.5';}
     if(ready&&!m.notified){m.notified=true;toast('Exam is ready!');}
   };
-  $('mp-lob').innerHTML=`<div class="card"><div class="btw"><span class="ey">WAITING LOBBY</span><button class="btn bs" onclick="mv('pub')">← All Exams</button></div><h2 style="margin-top:4px">${esc(m.topic)}</h2><div class="xs mut">Host: ${esc(m.host)} · ${esc(String(m.dt).replace('T',' '))}</div><div class="lobby-code">${esc(m.code)}</div><div class="row" style="justify-content:center;margin-bottom:10px"><button class="btn bs" data-copy-code="${m.code}">Copy Code</button></div><div class="xs mut" style="text-align:center;font-weight:700">TIME UNTIL EXAM</div><div class="lobby-tmr" id="lobTmr">--</div><div style="margin:12px 0"><div class="xs mut" style="font-weight:700;margin-bottom:6px">JOINED (${(m.peers||[]).length})</div><div class="chips">${(m.peers||[]).map((p,i)=>`<span class="pill">${esc(p)}${i===0?' · Host':''}</span>`).join('')}</div></div><button class="btn pri full" id="lobGo" disabled style="opacity:.5" data-enter-exam="${m.code}">Enter Exam Hall</button></div>`;
+  $('mp-lob').innerHTML=`<div class="card"><div class="btw"><span class="ey">WAITING LOBBY</span><button class="btn bs" onclick="mv('pub')">← All Exams</button></div><h2 style="margin-top:4px">${esc(m.topic)}</h2><div class="xs mut">Host: ${esc(m.host)} · ${esc(String(m.dt).replace('T',' '))}</div><div class="lobby-code">${esc(m.code)}</div><div class="row" style="justify-content:center;margin-bottom:10px"><button class="btn bs" data-copy-code="${esc(m.code)}">Copy Code</button></div><div class="xs mut" style="text-align:center;font-weight:700">TIME UNTIL EXAM</div><div class="lobby-tmr" id="lobTmr">--</div><div style="margin:12px 0"><div class="xs mut" style="font-weight:700;margin-bottom:6px">JOINED (${(m.peers||[]).length})</div><div class="chips">${(m.peers||[]).map((p,i)=>`<span class="pill">${esc(p)}${i===0?' · Host':''}</span>`).join('')}</div></div><button class="btn pri full" id="lobGo" disabled style="opacity:.5" data-enter-exam="${esc(m.code)}">Enter Exam Hall</button></div>`;
   tick();S.lobInt=setInterval(tick,1000);
   document.querySelector('[data-copy-code]')?.addEventListener('click',e=>{const c=e.target.dataset.copyCode;navigator.clipboard?.writeText(c);toast('Copied '+c);});
   document.querySelector('[data-enter-exam]')?.addEventListener('click',()=>{
@@ -695,7 +754,7 @@ function renderLobby(){
   });
 }
 
-/* ---------- PACKS ---------- */
+/* Packs */
 function aiSuggest(q){const s=q.trim().toLowerCase();if(!s)return[];const out=[];PACKS.forEach(p=>p.topics.forEach(t=>{if(t.toLowerCase().includes(s))out.push({t,p:p.t,c:p.c,f:p.f});}));return out.slice(0,6);}
 function renderPacks(){
   $('pkBdg').textContent=`${S.rev.length} Mastered`;
@@ -722,7 +781,7 @@ function openNotes(t,p,c){
 }
 function togRev(t,p,c){const i=S.rev.indexOf(t);if(i>=0)S.rev.splice(i,1);else S.rev.push(t);save();renderPacks();renderHome();openNotes(t,p,c);}
 
-/* ---------- SETTINGS ---------- */
+/* Settings */
 function renderProf(){if(!S.prof)return;$('pN').value=S.prof.name;$('pR').value=S.prof.reg;$('pCourse').value=S.prof.prog;$('pPhone').value=S.prof.phone;$('pU').value=S.prof.uni;}
 function saveProf(){
   const np=normPhone($('pPhone').value);
@@ -772,8 +831,8 @@ function resetAll(){
   }
 }
 
-/* ---------- PROTECTION (exam paper only) ---------- */
-function inExamPaper(e){return S.act&&!$('hp-paper').hidden&&!e.target.closest?.('input,textarea,select');}
+/* Protection limited to exam paper (not inputs) */
+function inExamPaper(e){return S.act&&!$('hp-paper').hidden&&!e.target.closest?.('input,textarea,select,button');}
 document.addEventListener('contextmenu',e=>{if(inExamPaper(e))e.preventDefault();});
 document.addEventListener('copy',e=>{if(inExamPaper(e))e.preventDefault();});
 document.addEventListener('cut',e=>{if(inExamPaper(e))e.preventDefault();});
@@ -783,7 +842,7 @@ document.addEventListener('keydown',e=>{if(inExamPaper(e)&&(e.key==='PrintScreen
 
 document.documentElement.dataset.theme=S.theme;
 
-/* ---------- BOOT ---------- */
+/* Boot */
 const lastPhone=LS.g('fg3_last',null);
 if(lastPhone&&allAccounts()[lastPhone]){loadUser(lastPhone);enterApp();}
 </script>
