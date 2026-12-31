@@ -106,21 +106,32 @@ async function callGroq(messages, { json = false, maxTokens = 2000 } = {}) {
   return { text, provider: 'groq', model: 'llama-3.3-70b-versatile' };
 }
 
-/* ---------- DETERMINISTIC IMAGE-PROMPT DETECTOR ---------- */
-function detectImagePrompt(raw) {
+/* ---------- DETERMINISTIC MEDIA-PROMPT DETECTOR (IMAGES + VIDEOS) ---------- */
+function detectMediaPrompt(raw) {
   const text = String(raw || '').trim();
   if (!text) return null;
 
-  const patterns = [
-    /^(?:please\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:generate|create|show|make|draw|find|get|give me|send me|display|render|produce|paint|sketch|illustrate)\s+(?:me\s+)?(?:an?\s+|the\s+|some\s+)?(?:image|images|picture|pictures|photo|photos|illustration|drawing|diagram|poster|wallpaper|sketch|graphic)\s*(?:of|for|about|showing)?\s*(.*)$/i,
-    /^(?:an?\s+)?(?:image|picture|photo|illustration|drawing|diagram|poster|wallpaper)\s+(?:of|showing|about|for)?\s*(.*)$/i
+  const videoPatterns = [
+    /^(?:please\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:generate|create|show|make|find|get|give me|send me|display|search|play|fetch)\s+(?:me\s+)?(?:a\s+|the\s+|some\s+)?(?:video|videos|clip|clips|footage|animation|animations|movie|movies)\s*(?:of|for|about|showing)?\s*(.*)$/i,
+    /^(?:a\s+|some\s+)?(?:video|videos|clip|clips|footage|animation)\s+(?:of|showing|about|for)\s+(.*)$/i
   ];
-
-  for (const re of patterns) {
+  for (const re of videoPatterns) {
     const m = text.match(re);
     if (m) {
       const q = (m[1] || '').replace(/[?.!]+$/g, '').replace(/\s+/g, ' ').trim();
-      if (q) return { query: q, original: text };
+      if (q) return { type: 'video', query: q, original: text };
+    }
+  }
+
+  const imagePatterns = [
+    /^(?:please\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:generate|create|show|make|draw|find|get|give me|send me|display|render|produce|paint|sketch|illustrate)\s+(?:me\s+)?(?:an?\s+|the\s+|some\s+)?(?:image|images|picture|pictures|photo|photos|illustration|drawing|diagram|poster|wallpaper|sketch|graphic)\s*(?:of|for|about|showing)?\s*(.*)$/i,
+    /^(?:an?\s+)?(?:image|picture|photo|illustration|drawing|diagram|poster|wallpaper)\s+(?:of|showing|about|for)?\s*(.*)$/i
+  ];
+  for (const re of imagePatterns) {
+    const m = text.match(re);
+    if (m) {
+      const q = (m[1] || '').replace(/[?.!]+$/g, '').replace(/\s+/g, ' ').trim();
+      if (q) return { type: 'image', query: q, original: text };
     }
   }
   return null;
@@ -131,12 +142,12 @@ function cleanPixabayQuery(query) {
   return String(query || '')
     .toLowerCase()
     .replace(/[^\w\s-]/g, ' ')
-    .replace(/\b(a|an|the|of|for|with|showing|photo|picture|image|please|me|some|very|really|nice|good|beautiful|cute)\b/g, ' ')
+    .replace(/\b(a|an|the|of|for|with|showing|photo|picture|image|video|clip|footage|please|me|some|very|really|nice|good|beautiful|cute)\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-/* ---------- PIXABAY (100% SOURCE + PROGRESSIVE FALLBACK) ---------- */
+/* ---------- PIXABAY IMAGES ---------- */
 async function searchPixabay(originalQuery) {
   const key = getPixabayKey();
   if (!key) return { images: [], rateLimited: false, error: 'PIXABAY_API_KEY missing', status: 0 };
@@ -186,7 +197,6 @@ async function searchPixabay(originalQuery) {
       if (!r.ok) {
         lastError = `Pixabay ${r.status}: ${rawBody.slice(0, 180)}`;
         console.warn('Pixabay error:', q, lastError);
-        // Invalid/rejected key won't magically succeed on another query
         if (r.status === 400 || r.status === 401 || r.status === 403) break;
         continue;
       }
@@ -215,7 +225,6 @@ async function searchPixabay(originalQuery) {
         });
       }
 
-      // Prefer topic-specific hits first; only use 'nature' if nothing matched above
       if (q !== 'nature' && all.length >= 6) break;
       if (q === 'nature' && all.length >= 4) break;
     } catch (e) {
@@ -225,6 +234,89 @@ async function searchPixabay(originalQuery) {
   }
 
   return { images: all, rateLimited, error: lastError, status: lastStatus };
+}
+
+/* ---------- PIXABAY VIDEOS ---------- */
+async function searchPixabayVideos(originalQuery) {
+  const key = getPixabayKey();
+  if (!key) return { videos: [], rateLimited: false, error: 'PIXABAY_API_KEY missing', status: 0 };
+
+  const base = cleanPixabayQuery(originalQuery) || String(originalQuery || '').trim().slice(0, 95);
+  if (!base) return { videos: [], rateLimited: false, error: 'Empty query', status: 0 };
+
+  const words = base.split(/\s+/).filter(Boolean);
+  const queries = [base, words.slice(0, 2).join(' '), words[0]];
+  const uniqueQueries = [...new Set(queries.filter(Boolean).map(q => q.slice(0, 95)))];
+
+  const seen = new Set();
+  const all = [];
+  let rateLimited = false;
+  let lastError = '';
+  let lastStatus = 0;
+
+  for (const q of uniqueQueries) {
+    try {
+      const url = new URL('https://pixabay.com/api/videos/');
+      url.searchParams.set('key', key);
+      url.searchParams.set('q', q);
+      url.searchParams.set('video_type', 'all');
+      url.searchParams.set('per_page', '12');
+      url.searchParams.set('safesearch', 'true');
+
+      const r = await fetch(url.toString(), {
+        headers: { 'User-Agent': 'ForgeAstral/1.0' }
+      });
+      lastStatus = r.status;
+
+      if (r.status === 429) {
+        rateLimited = true;
+        lastError = 'Pixabay 429 rate limit';
+        break;
+      }
+
+      const rawBody = await r.text().catch(() => '');
+      if (!r.ok) {
+        lastError = `Pixabay Video ${r.status}: ${rawBody.slice(0, 180)}`;
+        if (r.status === 400 || r.status === 401 || r.status === 403) break;
+        continue;
+      }
+
+      const j = JSON.parse(rawBody);
+      for (const h of (j.hits || [])) {
+        if (seen.has(h.id)) continue;
+        const v = h.videos || {};
+        const best = (v.medium && v.medium.url) ? v.medium
+          : (v.small && v.small.url) ? v.small
+          : (v.tiny && v.tiny.url) ? v.tiny
+          : (v.large && v.large.url) ? v.large
+          : null;
+        if (!best || !best.url) continue;
+
+        const videoURL = safeUrl(best.url);
+        if (!videoURL) continue;
+        const dlURL = videoURL + (videoURL.includes('?') ? '&' : '?') + 'download=1';
+
+        seen.add(h.id);
+        all.push({
+          id: h.id,
+          pageURL: safeUrl(h.pageURL),
+          videoURL,
+          downloadURL: dlURL,
+          thumbnail: safeUrl(best.thumbnail || v.tiny?.thumbnail || ''),
+          width: best.width || 0,
+          height: best.height || 0,
+          duration: h.duration || 0,
+          tags: h.tags || q,
+          source: 'pixabay-video'
+        });
+      }
+      if (all.length >= 4) break;
+    } catch (e) {
+      lastError = e.message || 'Pixabay video fetch failed';
+    }
+  }
+
+  return { videos: all.slice(0, 4), rateLimited, error: lastError, status: lastStatus };
 }
 
 /* ---------- GEMINI VERIFIES WHICH PIXABAY IMAGES MATCH ---------- */
@@ -270,9 +362,9 @@ Pick the best matching indices (up to 4). Return ONLY valid JSON:
   return pool.slice(0, 4);
 }
 
-/* ---------- GEMINI INTENT FOR NON-IMAGE TEXT ---------- */
+/* ---------- GEMINI INTENT FOR NON-EXPLICIT PROMPTS ---------- */
 async function analyzeTextIntent(keys, rawText) {
-  const prompt = `Return ONLY JSON: {"intent":"image"|"text","image_query":"keywords"}\nUser: """${rawText}"""`;
+  const prompt = `Return ONLY JSON: {"intent":"image"|"video"|"text","image_query":"keywords"}\nUser: """${rawText}"""`;
   try {
     const out = await callGemini(keys, {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -281,7 +373,7 @@ async function analyzeTextIntent(keys, rawText) {
     });
     const p = JSON.parse(out.text);
     return {
-      intent: p.intent === 'image' ? 'image' : 'text',
+      intent: p.intent === 'image' ? 'image' : p.intent === 'video' ? 'video' : 'text',
       image_query: String(p.image_query || '').trim()
     };
   } catch {
@@ -292,7 +384,7 @@ async function analyzeTextIntent(keys, rawText) {
       ], { json: true, maxTokens: 200 });
       const p = JSON.parse(g.text);
       return {
-        intent: p.intent === 'image' ? 'image' : 'text',
+        intent: p.intent === 'image' ? 'image' : p.intent === 'video' ? 'video' : 'text',
         image_query: String(p.image_query || '').trim()
       };
     } catch {
@@ -301,7 +393,7 @@ async function analyzeTextIntent(keys, rawText) {
   }
 }
 
-/* ---------- TEXT / MULTIMODAL ANSWER (GEMINI + GROQ ACTIVE) ---------- */
+/* ---------- TEXT / MULTIMODAL ANSWER ---------- */
 async function generateTextAnswer(keys, { rawText, history, images = [], cloudFiles = [] }) {
   const sys = [
     'You are Forge AI.',
@@ -351,7 +443,7 @@ async function generateTextAnswer(keys, { rawText, history, images = [], cloudFi
   return { text: cleanMath(g.text), provider: g.provider };
 }
 
-/* ---------- HEALTH & PIXABAY DIAGNOSTIC ---------- */
+/* ---------- HEALTH & DIAGNOSTICS ---------- */
 app.get('/health', (_req, res) => {
   res.json({
     ok: true,
@@ -375,6 +467,19 @@ app.get('/api/pixabay-test', async (req, res) => {
   });
 });
 
+app.get('/api/pixabay-video-test', async (req, res) => {
+  const q = String(req.query.q || 'lion').trim();
+  const result = await searchPixabayVideos(q);
+  res.json({
+    query: q,
+    count: result.videos.length,
+    rateLimited: result.rateLimited,
+    status: result.status,
+    error: result.error || null,
+    sample: result.videos.slice(0, 2)
+  });
+});
+
 /* ---------- MAIN ASK ---------- */
 app.post('/api/ask', async (req, res) => {
   try {
@@ -387,29 +492,50 @@ app.post('/api/ask', async (req, res) => {
     const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
     const keys = getGeminiKeys();
 
-    let imageQuery = null;
+    let mediaReq = null;
     if (!images.length) {
-      const direct = detectImagePrompt(rawText);
+      const direct = detectMediaPrompt(rawText);
       if (direct) {
-        imageQuery = direct.query;
+        mediaReq = direct;
       } else {
         const intent = await analyzeTextIntent(keys, rawText);
-        if (intent.intent === 'image' && intent.image_query) {
-          imageQuery = intent.image_query;
+        if ((intent.intent === 'image' || intent.intent === 'video') && intent.image_query) {
+          mediaReq = { type: intent.intent, query: intent.image_query };
         }
       }
     }
 
-    if (imageQuery) {
-      const { images: hits, rateLimited, error, status } = await searchPixabay(imageQuery);
+    if (mediaReq?.type === 'video') {
+      const { videos, rateLimited, error, status } = await searchPixabayVideos(mediaReq.query);
+      if (!videos.length) {
+        return res.json({
+          text: `No Pixabay videos found for **${mediaReq.query}**${error ? ` (${error})` : ''}.`,
+          images: [],
+          videos: [],
+          provider: 'pixabay-video-empty',
+          rateLimited,
+          status
+        });
+      }
+      return res.json({
+        text: `Here are Pixabay videos for **${mediaReq.query}**.`,
+        images: [],
+        videos,
+        provider: 'pixabay-video'
+      });
+    }
+
+    if (mediaReq?.type === 'image') {
+      const { images: hits, rateLimited, error, status } = await searchPixabay(mediaReq.query);
       const finalImages = hits.length
         ? await verifyWithGemini(keys, rawText, hits)
         : [];
 
       if (!finalImages.length) {
         return res.json({
-          text: `No Pixabay images could be returned for **${imageQuery}**${error ? ` (${error})` : ''}.`,
+          text: `No Pixabay images could be returned for **${mediaReq.query}**${error ? ` (${error})` : ''}.`,
           images: [],
+          videos: [],
           provider: 'pixabay-empty',
           rateLimited,
           status,
@@ -418,8 +544,9 @@ app.post('/api/ask', async (req, res) => {
       }
 
       return res.json({
-        text: `Here are Pixabay images for **${imageQuery}**.`,
+        text: `Here are Pixabay images for **${mediaReq.query}**.`,
         images: finalImages.slice(0, 4),
+        videos: [],
         provider: 'pixabay'
       });
     }
@@ -433,6 +560,7 @@ app.post('/api/ask', async (req, res) => {
     res.json({
       text: out.text,
       images: [],
+      videos: [],
       provider: out.provider
     });
   } catch (e) {
