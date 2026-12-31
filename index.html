@@ -109,6 +109,7 @@ nav button.mid-new:hover{filter:brightness(1.08)}
 .img-slider{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:8px 2px 12px;margin-top:8px;scrollbar-width:thin;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory}
 .img-slide{flex:0 0 auto;width:210px;scroll-snap-align:start;display:flex;flex-direction:column;gap:6px}
 .img-slide img{width:210px;height:150px;object-fit:cover;border-radius:10px;display:block;cursor:pointer;background:#1f1f27}
+.img-slide video{width:240px;height:150px;object-fit:cover;border-radius:10px;display:block;background:#0b0b0f}
 .img-dl{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.09);color:var(--f1);text-decoration:none;border:1px solid var(--ln)}
 .img-dl:hover{background:rgba(255,255,255,.16)}
 </style>
@@ -338,6 +339,20 @@ async function go(ov){
           <a class="img-dl" href="${full}" download="forge-image-${idx+1}.jpg" target="_blank" rel="noopener">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Download
+          </a>
+        </div>`;
+      }).join('')}</div>`;
+    }
+    if(Array.isArray(res.videos)&&res.videos.length){
+      html+=`<div class="img-slider">${res.videos.map((v,idx)=>{
+        const src=safeHref(v.videoURL);
+        const dl=safeHref(v.downloadURL||v.videoURL);
+        const poster=v.thumbnail?safeHref(v.thumbnail):'';
+        return `<div class="img-slide" style="width:240px">
+          <video src="${src}" ${poster?`poster="${poster}"`:''} controls preload="metadata" playsinline></video>
+          <a class="img-dl" href="${dl}" download="forge-video-${idx+1}.mp4" target="_blank" rel="noopener">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download${v.duration?` (${v.duration}s)`:''}
           </a>
         </div>`;
       }).join('')}</div>`;
