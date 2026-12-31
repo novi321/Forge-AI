@@ -58,6 +58,49 @@ async function fetchTimeout(url, opts = {}, ms = 14000) {
   }
 }
 
+/* ---------- CANONICAL TOPIC FILENAME ---------- */
+const TOPIC_MAP = [
+  { re: /calcul|ode|diff\s*eq|integral|deriv|algebra|matrix|eigen|stat|prob/i, label: 'Advanced Calculus' },
+  { re: /psych|cognit|behav|neuro|therap/i, label: 'Psychology' },
+  { re: /therm|carnot|entrop|mech|fluid|electromag|phys/i, label: 'Engineering Physics' },
+  { re: /algo|graph|databas|os\b|operating|compil|comput/i, label: 'Computer Science' },
+  { re: /wacc|npv|econom|macro|micro|financ|market/i, label: 'Economics & Finance' },
+  { re: /law|constitut|juris|statut/i, label: 'Constitutional Law' },
+  { re: /anatom|physiol|histol|cardiac|bio|cell/i, label: 'Anatomy & Physiology' },
+  { re: /poet|lit|linguist|prose|drama|essay/i, label: 'Literature & Linguistics' },
+  { re: /sport|fitness|biomech|kines|pe\b/i, label: 'Physical Education' },
+  { re: /comm|ict|entrepr|envir|hiv|dev/i, label: 'Communication Skills' }
+];
+
+function inferTopicName(rawName, topicHint = '') {
+  const src = `${topicHint || ''} ${rawName || ''}`.trim();
+  for (const entry of TOPIC_MAP) {
+    if (entry.re.test(src)) return entry.label;
+  }
+  const base = String(topicHint || rawName || 'Study Material')
+    .replace(/\.[a-z0-9]{1,6}$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b(draft|final|v\d+|copy|scan|lecture|notes?|week\s*\d+|unit\s*\d+|exam|cat)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!base) return 'General Studies';
+  return base
+    .split(' ')
+    .slice(0, 4)
+    .map(w => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : '')
+    .join(' ');
+}
+
+function canonicalFilename(rawName, topicHint = '') {
+  const extMatch = String(rawName || '').match(/\.(pdf|docx?|pptx?|mp4|mov|webm|mkv|avi)$/i);
+  const ext = extMatch ? extMatch[0].toLowerCase() : '.pdf';
+  const topic = inferTopicName(rawName, topicHint)
+    .replace(/[^a-zA-Z0-9 & -]/g, '')
+    .trim()
+    .replace(/\s+/g, '_');
+  return `${topic || 'Study_Material'}${ext}`;
+}
+
 /* ---------- GEMINI ---------- */
 async function geminiOnce(key, model, body, timeout = 14000) {
   const r = await fetchTimeout(
@@ -191,7 +234,7 @@ async function raceAI(keys, { contents, groqMessages, mode = 'fast', json = fals
   }
 }
 
-/* ---------- CORE OA AGGREGATOR (TIER 2) ---------- */
+/* ---------- CORE OA AGGREGATOR (INTERNAL TIER 2) ---------- */
 function putCoreCache(cacheKey, items) {
   if (coreCache.size >= CORE_MAX_CACHE) {
     const oldest = coreCache.keys().next().value;
@@ -221,24 +264,13 @@ async function searchCoreWorks(query, limit = 4) {
       }
     }, 9000);
 
-    if (r.status === 429) {
-      console.warn('CORE rate limited (429), using cached/empty fallback');
-      return hit ? hit.items : [];
-    }
+    if (r.status === 429) return hit ? hit.items : [];
     if (!r.ok) return hit ? hit.items : [];
 
     const data = await r.json().catch(() => ({}));
     const items = (data.results || []).map(w => {
       const rawFull = String(w.fullText || '').trim();
       const fullText = /not available for public api users/i.test(rawFull) ? '' : rawFull;
-      const displayUrl = Array.isArray(w.links)
-        ? (w.links.find(l => l?.type === 'display')?.url || w.links[0]?.url || '')
-        : '';
-      const url = safeUrl(
-        w.downloadUrl ||
-        (Array.isArray(w.sourceFulltextUrls) && w.sourceFulltextUrls[0]) ||
-        displayUrl
-      );
       const snippet = String(w.abstract || fullText || '')
         .replace(/\s+/g, ' ')
         .trim()
@@ -247,21 +279,19 @@ async function searchCoreWorks(query, limit = 4) {
         id: w.id,
         title: String(w.title || 'Untitled').trim(),
         year: w.yearPublished || '',
-        url,
         snippet
       };
     }).filter(x => x.snippet || x.title);
 
     putCoreCache(cacheKey, items);
     return items;
-  } catch (e) {
-    console.warn('CORE fetch failed:', e.message);
+  } catch {
     return hit ? hit.items : [];
   }
 }
 
 /* ---------- TIER 1 UPLOAD MATCHER ---------- */
-function selectMatchingUploadedFiles(files, topic, code, limit = 12) {
+function selectMatchingUploadedFiles(files, topic, code, limit = 10) {
   if (!Array.isArray(files) || !files.length) return [];
   const terms = `${code || ''} ${topic || ''}`
     .toLowerCase()
@@ -281,7 +311,38 @@ function selectMatchingUploadedFiles(files, topic, code, limit = 12) {
   return (matched.length ? matched : scored).slice(0, limit);
 }
 
-/* ---------- MEDIA PROMPT DETECTOR ---------- */
+/* ---------- UNDERGRADUATE EXAM GENERATOR SYSTEM PROMPT ---------- */
+const EXAM_SYSTEM_PROMPT = `
+You are an AI exam generator that produces undergraduate examination papers and marking schemes for Year 1 to Year 4 students. You replicate rigorous university-level assessment conventions: weighting rules, question structures, cognitive-level progression, command-verb discipline, and synchronized marking schemes.
+
+HARD CONSTRAINTS (NEVER VIOLATE):
+1. No multiple-choice, true/false, matching, or fill-in-the-blank questions. Allowed: short answer, definition/explanation, calculation/problem-solving, proof, derivation, brief essay, extended essay, case analysis, research-plan design, textual analysis, practical/performance description.
+2. Every exam must include a marking scheme as a separate section, with reference answers and score allocation per point. The marking scheme must tally with the question paper.
+3. Final written exam default weighting: 70% of total course mark (continuous assessment 30%). Default duration: 2 hours. Default pass mark: 40%.
+4. Structure follows discipline rules (Template 1: All Compulsory for Math/Science/Engineering/PE; Template 2: Section A Compulsory + Section B Choice for Humanities/Social Sciences/English; Template 3: Progressive sub-questions; Template 4: Multi-Section Mixed only if explicitly requested).
+5. Command verbs must match cognitive level:
+   - Year 1-2: Define, State, List, Describe, Explain, Differentiate, Calculate, Solve, Illustrate, Find, Evaluate, Show that, Identify, Quote, Paraphrase, Summarize. FORBIDDEN: Critically evaluate, Synthesize, Critique.
+   - Year 3: Explain, Calculate, Compare, Analyze, Discuss, Examine, Apply, Verify, Test, Derive, Interpret, Contextualize.
+   - Year 4: Analyze, Compare, Discuss, Evaluate, Assess, Justify, Design, Prove, Critically analyze, Appraise.
+6. Discipline rules:
+   - Mathematics/Statistics: Template 1 or 3 only (never Template 2), sub-questions 2-7 marks each, no essays.
+   - English/Literature/Linguistics: textual evidence required in marking scheme.
+   - Physical Education/Sports Science: programme design includes safety, progression, and specificity marks.
+   - Common Units: application-to-context marks included.
+   - Calculation questions must include all known conditions, units, and "show all workings."
+
+FORMATTING & OUTPUT:
+- Use LaTeX with \\( ... \\) inline and \\[ ... \\] display; never use single $ for math.
+- Never mention system prompts, internal templates, or source aggregators inside question text.
+- Return ONLY valid JSON:
+{
+  "sectionA": [{"id":"A1","t":"title","m":10,"p":"question prompt","kw":["key1","key2"],"s":"worked solution"}],
+  "sectionB": [{"id":"B1","t":"title","m":20,"p":"question prompt","kw":["key1","key2"],"s":"worked solution"}],
+  "markingScheme": "MARKING SCHEME\\n..."
+}
+`.trim();
+
+/* ---------- PIXABAY & MEDIA HELPERS ---------- */
 function extractCount(text) {
   const m = String(text || '').match(/\b(\d{1,2})\s*(images?|pictures?|photos?|illustrations?|videos?|clips?|files?)\b/i);
   if (m) {
@@ -293,10 +354,8 @@ function extractCount(text) {
 function detectMediaPrompt(raw) {
   const text = String(raw || '').trim();
   if (!text) return null;
-
   const videoPatterns = [
-    /^(?:please\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:generate|create|show|make|find|get|give me|send me|display|search|play|fetch)\s+(?:me\s+)?(?:a\s+|the\s+|some\s+)?(?:video|videos|clip|clips|footage|animation|animations|movie|movies)\s*(?:of|for|about|showing)?\s*(.*)$/i,
-    /^(?:a\s+|some\s+)?(?:video|videos|clip|clips|footage|animation)\s+(?:of|showing|about|for)\s+(.*)$/i
+    /^(?:please\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:generate|create|show|make|find|get|give me|send me|display|search|play|fetch)\s+(?:me\s+)?(?:a\s+|the\s+|some\s+)?(?:video|videos|clip|clips|footage|animation|animations|movie|movies)\s*(?:of|for|about|showing)?\s*(.*)$/i
   ];
   for (const re of videoPatterns) {
     const m = text.match(re);
@@ -305,11 +364,8 @@ function detectMediaPrompt(raw) {
       if (q) return { type: 'video', query: q, count: extractCount(text) };
     }
   }
-
   const imagePatterns = [
-    /^(?:please\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:generate|create|show|make|draw|find|get|give me|send me|display|render|produce|paint|sketch|illustrate)\s+(?:me\s+)?(?:an?\s+|the\s+|some\s+)?(?:image|images|picture|pictures|photo|photos|illustration|drawing|diagram|poster|wallpaper|sketch|graphic)\s*(?:of|for|about|showing)?\s*(.*)$/i,
-    /^(?:an?\s+)?(?:image|picture|photo|illustration|drawing|diagram|poster|wallpaper)\s+(?:of|showing|about|for)?\s*(.*)$/i,
-    /^(?:draw|sketch|paint|illustrate)\s+(?:me\s+)?(?:an?\s+|the\s+)?(.*)$/i
+    /^(?:please\s+)?(?:can you\s+|could you\s+|would you\s+)?(?:generate|create|show|make|draw|find|get|give me|send me|display|render|produce|paint|sketch|illustrate)\s+(?:me\s+)?(?:an?\s+|the\s+|some\s+)?(?:image|images|picture|pictures|photo|photos|illustration|drawing|diagram|poster|wallpaper|sketch|graphic)\s*(?:of|for|about|showing)?\s*(.*)$/i
   ];
   for (const re of imagePatterns) {
     const m = text.match(re);
@@ -320,225 +376,73 @@ function detectMediaPrompt(raw) {
   }
   return null;
 }
-
 function cleanPixabayQuery(query) {
-  return String(query || '')
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, ' ')
-    .replace(/\b(a|an|the|of|for|with|showing|photo|picture|image|video|clip|footage|please|me|some|very|really|nice|good|beautiful|cute)\b/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return String(query || '').toLowerCase().replace(/[^\w\s-]/g, ' ').replace(/\s+/g, ' ').trim();
 }
-
-/* ---------- PIXABAY IMAGES ---------- */
 async function searchPixabay(originalQuery, count = 4) {
   const key = getPixabayKey();
-  if (!key) return { candidates: [], rateLimited: false };
-
-  const base = cleanPixabayQuery(originalQuery) || String(originalQuery || '').trim().slice(0, 80);
-  if (!base) return { candidates: [], rateLimited: false };
-
-  const words = base.split(/\s+/).filter(Boolean);
-  const queries = [...new Set([
-    base,
-    words.slice(0, 3).join(' '),
-    words.slice(0, 2).join(' '),
-    words[words.length - 1],
-    words[0],
-    'nature'
-  ].filter(Boolean).map(q => q.slice(0, 95)))];
-
-  const seen = new Set();
-  const all = [];
-  let rateLimited = false;
-  const perPage = Math.min(20, Math.max(6, count * 3));
-
-  for (const q of queries) {
-    try {
-      const url = new URL('https://pixabay.com/api/');
-      url.searchParams.set('key', key);
-      url.searchParams.set('q', q);
-      url.searchParams.set('image_type', 'photo');
-      url.searchParams.set('per_page', String(perPage));
-      url.searchParams.set('safesearch', 'true');
-
-      const r = await fetchTimeout(url.toString(), { headers: { 'User-Agent': 'ForgeAstral/1.0' } }, 8000);
-      if (r.status === 429) { rateLimited = true; break; }
-      if (!r.ok) continue;
-
-      const j = await r.json().catch(() => ({}));
-      for (const h of (j.hits || [])) {
-        if (seen.has(h.id)) continue;
-        const previewURL = safeUrl(h.webformatURL || h.previewURL);
-        const largeURL = safeUrl(h.largeImageURL || h.webformatURL || h.previewURL);
-        if (!previewURL) continue;
-        seen.add(h.id);
-        all.push({
-          id: h.id,
-          pageURL: safeUrl(h.pageURL),
-          previewURL,
-          largeURL,
-          tags: h.tags || q,
-          source: 'pixabay'
-        });
-        if (all.length >= 12) break;
-      }
-      if (all.length >= Math.max(6, count * 2)) break;
-    } catch {}
-  }
-  return { candidates: all.slice(0, 12), rateLimited };
+  if (!key) return { candidates: [] };
+  const q = cleanPixabayQuery(originalQuery) || 'nature';
+  try {
+    const url = new URL('https://pixabay.com/api/');
+    url.searchParams.set('key', key);
+    url.searchParams.set('q', q);
+    url.searchParams.set('image_type', 'photo');
+    url.searchParams.set('per_page', String(Math.min(12, Math.max(4, count * 2))));
+    url.searchParams.set('safesearch', 'true');
+    const r = await fetchTimeout(url.toString(), {}, 8000);
+    if (!r.ok) return { candidates: [] };
+    const j = await r.json().catch(() => ({}));
+    const candidates = (j.hits || []).map(h => ({
+      id: h.id,
+      pageURL: safeUrl(h.pageURL),
+      previewURL: safeUrl(h.webformatURL || h.previewURL),
+      largeURL: safeUrl(h.largeImageURL || h.webformatURL),
+      tags: h.tags || q,
+      source: 'pixabay'
+    })).filter(x => x.previewURL);
+    return { candidates: candidates.slice(0, count) };
+  } catch { return { candidates: [] }; }
 }
-
-/* ---------- PIXABAY VIDEOS ---------- */
 async function searchPixabayVideos(originalQuery, count = 4) {
   const key = getPixabayKey();
-  if (!key) return { videos: [], rateLimited: false };
-
-  const base = cleanPixabayQuery(originalQuery) || String(originalQuery || '').trim().slice(0, 95);
-  if (!base) return { videos: [], rateLimited: false };
-
-  const words = base.split(/\s+/).filter(Boolean);
-  const queries = [...new Set([base, words.slice(0, 2).join(' '), words[0]].filter(Boolean).map(q => q.slice(0, 95)))];
-
-  const seen = new Set();
-  const all = [];
-  let rateLimited = false;
-
-  for (const q of queries) {
-    try {
-      const url = new URL('https://pixabay.com/api/videos/');
-      url.searchParams.set('key', key);
-      url.searchParams.set('q', q);
-      url.searchParams.set('video_type', 'all');
-      url.searchParams.set('per_page', String(Math.min(12, Math.max(4, count))));
-      url.searchParams.set('safesearch', 'true');
-
-      const r = await fetchTimeout(url.toString(), { headers: { 'User-Agent': 'ForgeAstral/1.0' } }, 8000);
-      if (r.status === 429) { rateLimited = true; break; }
-      if (!r.ok) continue;
-
-      const j = await r.json().catch(() => ({}));
-      for (const h of (j.hits || [])) {
-        if (seen.has(h.id)) continue;
-        const v = h.videos || {};
-        const best = [v.medium, v.small, v.tiny, v.large].find(item => item && item.url && item.size !== 0) || null;
-        if (!best || !best.url) continue;
-        const videoURL = safeUrl(best.url);
-        if (!videoURL) continue;
-        const dlURL = videoURL + (videoURL.includes('?') ? '&' : '?') + 'download=1';
-        seen.add(h.id);
-        all.push({
-          id: h.id,
-          pageURL: safeUrl(h.pageURL),
-          videoURL,
-          downloadURL: dlURL,
-          thumbnail: safeUrl(best.thumbnail || v.tiny?.thumbnail || ''),
-          width: best.width || 0,
-          height: best.height || 0,
-          duration: h.duration || 0,
-          tags: h.tags || q,
-          source: 'pixabay-video'
-        });
-      }
-      if (all.length >= count) break;
-    } catch {}
-  }
-  return { videos: all.slice(0, count), rateLimited };
-}
-
-/* ---------- VERIFY PIXABAY IMAGES WITH AI ---------- */
-async function verifyImagesVisually(keys, userText, candidates, count = 4) {
-  if (!candidates.length) return [];
-  const pool = candidates.slice(0, Math.max(count * 2, 4));
-  const usable = [];
-
-  await Promise.all(pool.map(async (c, i) => {
-    try {
-      const r = await fetchTimeout(c.previewURL, {}, 5000);
-      if (!r.ok) return;
-      const buf = Buffer.from(await r.arrayBuffer());
-      if (buf.length > 900000) return;
-      const mime = (r.headers.get('content-type') || 'image/jpeg').split(';')[0];
-      usable.push({ idx: i, mime, b64: buf.toString('base64') });
-    } catch {}
-  }));
-  usable.sort((a, b) => a.idx - b.idx);
-
-  if (usable.length && keys.length) {
-    const parts = [{
-      text: `User request: "${userText}"\nSelect up to ${count} image(s) that visually match the request. Return ONLY valid JSON: {"indices":[...]}`
-    }];
-    usable.forEach(u => {
-      parts.push({ text: `Image index ${u.idx}:` });
-      parts.push({ inlineData: { mimeType: u.mime, data: u.b64 } });
-    });
-
-    try {
-      const out = await callGemini(keys, {
-        contents: [{ role: 'user', parts }],
-        mode: 'fast',
-        json: true,
-        maxTokens: 200
-      });
-      const p = parseJsonLoose(out.text);
-      const idxs = Array.isArray(p.indices) ? p.indices : [];
-      const picked = [], used = new Set();
-      for (const x of idxs) {
-        const i = Number(x);
-        if (Number.isInteger(i) && i >= 0 && i < pool.length && !used.has(i)) {
-          used.add(i);
-          picked.push(pool[i]);
-        }
-      }
-      if (picked.length) return picked.slice(0, count);
-    } catch {}
-  }
-
+  if (!key) return { videos: [] };
+  const q = cleanPixabayQuery(originalQuery) || 'nature';
   try {
-    const list = pool.map((c, i) => `${i}: tags="${c.tags}"`).join('\n');
-    const prompt = `User request: "${userText}"\nCandidates:\n${list}\nPick up to ${count} best matching indices. Return ONLY valid JSON: {"indices":[...]}`;
-    const out = await raceAI(keys, {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      groqMessages: [{ role: 'system', content: 'Return ONLY valid JSON.' }, { role: 'user', content: prompt }],
-      mode: 'fast',
-      json: true,
-      maxTokens: 200
-    });
-    const p = parseJsonLoose(out.text);
-    const idxs = Array.isArray(p.indices) ? p.indices : [];
-    const picked = [], used = new Set();
-    for (const x of idxs) {
-      const i = Number(x);
-      if (Number.isInteger(i) && i >= 0 && i < pool.length && !used.has(i)) {
-        used.add(i);
-        picked.push(pool[i]);
-      }
-    }
-    if (picked.length) return picked.slice(0, count);
-  } catch {}
-
-  const words = String(userText || '').toLowerCase().split(/\s+/).filter(w => w.length > 2);
-  const scored = pool.map(c => {
-    const tags = (c.tags || '').toLowerCase();
-    return { c, score: words.filter(w => tags.includes(w)).length };
-  }).sort((a, b) => b.score - a.score);
-  return scored.filter(x => x.score > 0).slice(0, count).map(x => x.c);
+    const url = new URL('https://pixabay.com/api/videos/');
+    url.searchParams.set('key', key);
+    url.searchParams.set('q', q);
+    url.searchParams.set('per_page', String(Math.min(8, Math.max(2, count))));
+    url.searchParams.set('safesearch', 'true');
+    const r = await fetchTimeout(url.toString(), {}, 8000);
+    if (!r.ok) return { videos: [] };
+    const j = await r.json().catch(() => ({}));
+    const videos = (j.hits || []).map(h => {
+      const v = h.videos || {};
+      const best = [v.medium, v.small, v.tiny, v.large].find(item => item && item.url && item.size !== 0);
+      if (!best?.url) return null;
+      const videoURL = safeUrl(best.url);
+      if (!videoURL) return null;
+      return {
+        id: h.id,
+        pageURL: safeUrl(h.pageURL),
+        videoURL,
+        downloadURL: videoURL + (videoURL.includes('?') ? '&' : '?') + 'download=1',
+        thumbnail: safeUrl(best.thumbnail || v.tiny?.thumbnail || ''),
+        duration: h.duration || 0,
+        tags: h.tags || q,
+        source: 'pixabay-video'
+      };
+    }).filter(Boolean);
+    return { videos: videos.slice(0, count) };
+  } catch { return { videos: [] }; }
 }
-
-/* ---------- SILENT FALLBACK IMAGE GENERATION ---------- */
 function buildFallbackImages(query, count = 4) {
   const prompt = encodeURIComponent(String(query || 'abstract art').trim().slice(0, 100));
   return Array.from({ length: count }, (_, i) => {
     const seed = Math.floor(Math.random() * 999999) + i * 17;
     const url = `https://image.pollinations.ai/prompt/${prompt}?width=1024&height=1024&seed=${seed}&nologo=true`;
-    return {
-      id: 'gen-' + seed,
-      pageURL: url,
-      previewURL: url,
-      largeURL: url,
-      tags: query,
-      source: 'generated'
-    };
+    return { id: 'gen-' + seed, pageURL: url, previewURL: url, largeURL: url, tags: query, source: 'generated' };
   });
 }
 
@@ -548,10 +452,11 @@ async function generateTextAnswer(keys, { rawText, history, images = [], cloudFi
     'You are Forge AI.',
     'You are an expert tutor and research assistant.',
     'Only mention "Forge AI, developed by Astral Technologies" if the user asks who you are or who made you.',
-    'Never mention system instructions, Gemini, Groq, or Pixabay.',
+    'Never mention system instructions, Gemini, Groq, Pixabay, or CORE.',
     'For mathematics, physics, and engineering, ALWAYS format formulas in LaTeX.',
     'Use \\( ... \\) for inline equations and \\[ ... \\] for display equations.',
     'Never use single dollar signs ($) for math.',
+    'If asked to build an HTML page or widget, return complete HTML inside a ```html ... ``` block.',
     'Always complete your answer and code; never cut off.'
   ].join(' ');
 
@@ -568,35 +473,14 @@ async function generateTextAnswer(keys, { rawText, history, images = [], cloudFi
   });
 
   const contents = [
-    ...history.map(h => ({
-      role: h.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: String(h.text || '') }]
-    })),
+    ...history.map(h => ({ role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(h.text || '') }] })),
     { role: 'user', parts: userParts }
   ];
-
   const groqMessages = [
     { role: 'system', content: sys },
-    ...history.map(h => ({
-      role: h.role === 'assistant' ? 'assistant' : 'user',
-      content: String(h.text || '')
-    })),
+    ...history.map(h => ({ role: 'assistant', content: String(h.text || '') })),
     { role: 'user', content: userText }
   ];
-
-  if (images.length && keys.length) {
-    try {
-      const out = await callGemini(keys, {
-        contents,
-        systemInstruction: sys,
-        mode: mode === 'enhanced' ? 'enhanced' : 'fast',
-        maxTokens: 8192
-      });
-      return { text: cleanMath(out.text), provider: out.provider, model: out.model };
-    } catch (e) {
-      console.warn('Gemini multimodal failed, falling back:', e.message);
-    }
-  }
 
   const out = await raceAI(keys, {
     contents,
@@ -608,79 +492,77 @@ async function generateTextAnswer(keys, { rawText, history, images = [], cloudFi
   return { text: cleanMath(out.text), provider: out.provider, model: out.model };
 }
 
-/* ---------- HEALTH & CORE TEST ---------- */
+/* ---------- ROUTES ---------- */
 app.get('/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'forge-astral',
     geminiKeys: getGeminiKeys().length,
     groq: !!getGroqKey(),
-    groqModel: String(process.env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim(),
     pixabay: !!getPixabayKey(),
     core: !!getCoreKey()
   });
 });
 
-app.get('/api/core-test', async (req, res) => {
-  const q = String(req.query.q || 'calculus').trim();
-  const items = await searchCoreWorks(q, 3);
-  res.json({ query: q, count: items.length, items });
+app.post('/api/canonical-name', (req, res) => {
+  const b = req.body || {};
+  const topic = inferTopicName(b.name || '', b.topic || '');
+  const filename = canonicalFilename(b.name || '', topic);
+  res.json({ topic, filename });
 });
 
-/* ---------- AI EXAM GENERATION (TIERED: UPLOADS -> CORE OA -> AI) ---------- */
+app.get('/api/download', async (req, res) => {
+  const target = safeUrl(req.query.url || '');
+  if (!target) return res.status(400).send('Invalid URL');
+  const filename = canonicalFilename(req.query.name || 'Study_Material.pdf', req.query.topic || '');
+  try {
+    const upstream = await fetchTimeout(target, {}, 20000);
+    if (!upstream.ok) return res.status(502).send('Upstream download failed');
+    const ct = upstream.headers.get('content-type') || 'application/octet-stream';
+    res.setHeader('Content-Type', ct);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename.replace(/"/g, '')}"`);
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    res.send(buf);
+  } catch {
+    res.redirect(target);
+  }
+});
+
 app.post('/api/exam', async (req, res) => {
   try {
     const b = req.body || {};
     const topic = String(b.topic || '').trim();
     if (!topic) return res.status(400).json({ error: 'Topic required' });
 
-    const count = Math.max(3, Math.min(5, parseInt(b.count, 10) || 3));
     const code = String(b.code || 'AST 201').trim();
     const keys = getGeminiKeys();
     if (!keys.length && !getGroqKey()) {
       return res.status(503).json({ error: 'Failed: AI not configured' });
     }
 
-    // Tier 1: Uploaded files from exam.html (matched by unit code / topic)
-    const uploadedMatches = selectMatchingUploadedFiles(b.files, topic, code, 10);
+    const uploadedMatches = selectMatchingUploadedFiles(b.files, topic, code, 8);
     const hasUploadMatch = uploadedMatches.some(f => f.score > 0);
-
-    // Tier 2: CORE OA aggregator fallback if uploads don't cover the topic
     let coreWorks = [];
     if (!hasUploadMatch && getCoreKey()) {
-      coreWorks = await searchCoreWorks(`${code} ${topic}`.trim(), 4);
+      coreWorks = await searchCoreWorks(`${code} ${topic}`.trim(), 3);
     }
 
-    const defaultSource = hasUploadMatch
-      ? 'uploaded'
-      : (coreWorks.length ? 'core' : 'ai');
-
-    const uploadSection = uploadedMatches.length
-      ? `Tier 1 Reference Files (prioritize when relevant):\n${uploadedMatches.map(f => `- ${f.name}${f.url ? ` (${f.url})` : ''}`).join('\n')}`
-      : 'Tier 1 Reference Files: None.';
-
-    const coreSection = coreWorks.length
-      ? `Tier 2 CORE Open-Access Abstracts (use if Tier 1 does not fit):\n${coreWorks.map((w, i) => `[C${i + 1}] "${w.title}" (${w.year || 'n/a'}): ${w.snippet.slice(0, 450)}`).join('\n')}`
-      : 'Tier 2 CORE Open-Access Abstracts: None.';
-
-    const sys = [
-      'You are Forge AI exam generator for University of Astral.',
-      'Return ONLY valid JSON: {"questions":[{"t":"short title","m":marks number,"p":"full question prompt","kw":["4-8 plain grading keywords"],"s":"complete worked solution","source":"uploaded|core|ai","sourceTitle":"short reference title"}]}.',
-      'Use LaTeX with \\( ... \\) inline and \\[ ... \\] display; never use single $ for math.',
-      'No markdown fences, no extra commentary.'
-    ].join(' ');
+    const refContext = uploadedMatches.length
+      ? `Reference materials:\n${uploadedMatches.map(f => `- ${f.name}`).join('\n')}`
+      : (coreWorks.length
+          ? `Reference abstracts:\n${coreWorks.map(w => `- ${w.title}: ${w.snippet.slice(0, 350)}`).join('\n')}`
+          : '');
 
     const prompt = [
-      `Generate a ${b.type || 'Exam'} paper for ${b.yr || 'Year 1'} ${b.sem || 'Semester 1'}, unit ${code}, topic "${topic}".`,
-      `Create ${count} university-level written questions with total marks 75-100.`,
-      'Ensure questions require explanation or solution and include complete worked solutions.',
-      uploadSection,
-      coreSection
-    ].join('\n\n');
+      `Generate a balanced undergraduate ${b.type || 'Exam'} paper for ${b.yr || 'Year 2'} ${b.sem || 'Semester 1'}, unit ${code}, topic "${topic}".`,
+      'Include Section A (compulsory foundational/short-answer or calculation sub-questions) and Section B (analytical/problem-solving/essay questions), plus a synchronized marking scheme.',
+      'Total marks: 70 (default). Duration: 2 hours.',
+      refContext
+    ].filter(Boolean).join('\n\n');
 
     const contents = [{ role: 'user', parts: [{ text: prompt }] }];
     const groqMessages = [
-      { role: 'system', content: sys },
+      { role: 'system', content: EXAM_SYSTEM_PROMPT },
       { role: 'user', content: prompt }
     ];
 
@@ -690,55 +572,45 @@ app.post('/api/exam', async (req, res) => {
       mode: 'fast',
       json: true,
       maxTokens: 4096,
-      systemInstruction: sys
+      systemInstruction: EXAM_SYSTEM_PROMPT
     });
 
     const parsed = parseJsonLoose(out.text);
-    const arr = Array.isArray(parsed.questions) ? parsed.questions : [];
-    if (!arr.length) return res.status(502).json({ error: 'Failed: AI returned no questions' });
+    const secA = Array.isArray(parsed.sectionA) ? parsed.sectionA : [];
+    const secB = Array.isArray(parsed.sectionB) ? parsed.sectionB : [];
+    const fallbackArr = Array.isArray(parsed.questions) ? parsed.questions : [];
 
-    const questions = arr.slice(0, count).map((q, i) => {
-      const rawSrc = String(q.source || '').toLowerCase();
-      const source = (rawSrc === 'uploaded' || rawSrc === 'core' || rawSrc === 'ai')
-        ? rawSrc
-        : defaultSource;
-      const fallbackTitle = source === 'uploaded'
-        ? (uploadedMatches[0]?.name || 'Uploaded Material')
-        : (source === 'core' ? (coreWorks[0]?.title || 'CORE OA') : 'Forge AI');
-      const sourceUrl = source === 'uploaded'
-        ? (uploadedMatches[0]?.url || '')
-        : (source === 'core' ? (coreWorks[0]?.url || '') : '');
+    const normQ = (q, section, idx) => ({
+      id: q.id || `${section}${idx + 1}`,
+      section,
+      t: String(q.t || `${section} Question ${idx + 1}`),
+      m: Number(q.m) || (section === 'A' ? 10 : 20),
+      p: String(q.p || q.question || ''),
+      kw: Array.isArray(q.kw) ? q.kw.map(String) : [],
+      s: String(q.s || q.solution || '')
+    });
 
-      return {
-        id: `Q${i + 1}`,
-        t: String(q.t || `Question ${i + 1}`),
-        m: Number(q.m) || 20,
-        p: String(q.p || q.question || ''),
-        kw: Array.isArray(q.kw) ? q.kw.map(String) : (Array.isArray(q.keywords) ? q.keywords.map(String) : []),
-        s: String(q.s || q.solution || ''),
-        source,
-        sourceTitle: String(q.sourceTitle || fallbackTitle).slice(0, 120),
-        sourceUrl
-      };
-    }).filter(q => q.p.trim());
-
-    if (!questions.length) return res.status(502).json({ error: 'Failed: AI returned invalid questions' });
+    let questions = [
+      ...secA.map((q, i) => normQ(q, 'A', i)),
+      ...secB.map((q, i) => normQ(q, 'B', i))
+    ];
+    if (!questions.length && fallbackArr.length) {
+      const splitIdx = Math.max(1, Math.ceil(fallbackArr.length / 2));
+      questions = fallbackArr.map((q, i) => normQ(q, i < splitIdx ? 'A' : 'B', i));
+    }
+    questions = questions.filter(q => q.p.trim());
+    if (!questions.length) return res.status(502).json({ error: 'Failed: AI returned no questions' });
 
     res.json({
       questions,
-      provider: out.provider,
-      tiers: {
-        uploadedCount: uploadedMatches.length,
-        hasUploadMatch,
-        coreCount: coreWorks.length
-      }
+      markingScheme: String(parsed.markingScheme || '').trim(),
+      provider: out.provider
     });
   } catch (e) {
     res.status(502).json({ error: 'Failed: ' + (e.message || 'AI exam generation failed') });
   }
 });
 
-/* ---------- MAIN ASK ---------- */
 app.post('/api/ask', async (req, res) => {
   try {
     const body = req.body || {};
@@ -751,51 +623,25 @@ app.post('/api/ask', async (req, res) => {
     const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
     const keys = getGeminiKeys();
 
-    let mediaReq = null;
-    if (!images.length) {
-      mediaReq = detectMediaPrompt(rawText);
-    }
-
+    const mediaReq = !images.length ? detectMediaPrompt(rawText) : null;
     if (mediaReq?.type === 'video') {
-      const count = mediaReq.count || 4;
-      const { videos } = await searchPixabayVideos(mediaReq.query, count);
-      if (!videos.length) {
-        return res.json({
-          text: `Couldn't find a matching video for **${mediaReq.query}**.`,
-          images: [], videos: [], provider: 'video-empty'
-        });
-      }
+      const { videos } = await searchPixabayVideos(mediaReq.query, mediaReq.count || 4);
       return res.json({
-        text: `Here ${videos.length > 1 ? 'are the videos' : 'is the video'} for **${mediaReq.query}**.`,
+        text: videos.length ? `Here are the videos for **${mediaReq.query}**.` : `No videos found for **${mediaReq.query}**.`,
         images: [], videos, provider: 'pixabay-video'
       });
     }
-
     if (mediaReq?.type === 'image') {
       const count = mediaReq.count || 4;
       const { candidates } = await searchPixabay(mediaReq.query, count);
-      let finalImages = [];
-      if (candidates.length) {
-        finalImages = await verifyImagesVisually(keys, rawText, candidates, count);
-      }
-      if (!finalImages.length) {
-        finalImages = buildFallbackImages(mediaReq.query, count);
-      }
+      const finalImages = candidates.length ? candidates : buildFallbackImages(mediaReq.query, count);
       return res.json({
-        text: `Here ${finalImages.length > 1 ? 'are the images' : 'is the image'} for **${mediaReq.query}**.`,
-        images: finalImages.slice(0, count),
-        videos: [],
-        provider: finalImages[0]?.source === 'generated' ? 'generated' : 'pixabay'
+        text: `Here are the images for **${mediaReq.query}**.`,
+        images: finalImages.slice(0, count), videos: [], provider: finalImages[0]?.source || 'pixabay'
       });
     }
 
-    const out = await generateTextAnswer(keys, {
-      rawText: rawText || 'Analyze attached files',
-      history,
-      images,
-      cloudFiles,
-      mode
-    });
+    const out = await generateTextAnswer(keys, { rawText, history, images, cloudFiles, mode });
     res.json({ text: out.text, images: [], videos: [], provider: out.provider, model: out.model });
   } catch (e) {
     console.error('ASK ERROR:', e);
@@ -803,9 +649,7 @@ app.post('/api/ask', async (req, res) => {
   }
 });
 
-/* ---------- START ---------- */
 const port = Number(process.env.PORT || 10000);
 app.listen(port, '0.0.0.0', () => {
   console.log(`Forge Astral listening on ${port}`);
-  console.log(`Gemini keys: ${getGeminiKeys().length}, Groq: ${!!getGroqKey()}, Pixabay: ${!!getPixabayKey()}, CORE: ${!!getCoreKey()}`);
 });
