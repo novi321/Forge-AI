@@ -79,14 +79,9 @@ main{max-width:860px;margin:0 auto;padding:14px}
 @media(min-width:680px){.sheet{padding:34px 38px 62px}}
 .shdr{border:2px solid #2C241B;padding:12px;text-align:center;margin-bottom:16px}
 .smeta{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;text-align:left;border-top:1px solid #2C241B;border-bottom:1px solid #2C241B;padding:6px 4px;margin:8px 0 6px;font-size:11.5px}
-.srun{display:flex;justify-content:space-between;font-size:10px;font-weight:700;text-transform:uppercase;color:#625648;border-bottom:1px solid #D6CCC0;padding-bottom:6px;margin-bottom:14px}
 .qb{margin-bottom:18px}.qh{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;flex-wrap:wrap}
 .qp{font-family:"Source Serif 4",Georgia,serif;font-size:13.5px;line-height:1.55;margin-bottom:8px}
 .qa{width:100%;min-height:130px;border:1px solid #C8BFB0;border-radius:5px;padding:8px 11px;background:repeating-linear-gradient(#fff,#fff 25px,#EFEAE2 26px);font-size:13.5px;line-height:26px;color:#181410;cursor:text}
-.qa.full{position:fixed;inset:0;z-index:90;min-height:100dvh;border-radius:0;padding:20px;background:repeating-linear-gradient(#fff,#fff 25px,#EFEAE2 26px);font-size:16px;line-height:26px}
-.exit-fs{position:fixed;top:12px;right:12px;z-index:95;width:36px;height:36px;border-radius:50%;background:#2C241B;color:#fff;display:grid;place-items:center}
-.cam-btn{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:9px;background:var(--accs);border:1px solid var(--accb);color:var(--acc2);font-family:"Plus Jakarta Sans",sans-serif;font-size:11.5px;font-weight:700;cursor:pointer;flex:none}
-.cam-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
 .qans{margin-top:6px;padding:8px 10px;border-radius:6px;background:#F9F8F6;border:1px dashed #CBC3B6;font-size:12.5px;white-space:pre-wrap}
 .qsol{margin-top:7px;padding:9px 11px;border-radius:6px;background:#F1F8F4;border-left:3px solid #1C6D46;font-size:12.5px;color:#183326;white-space:pre-wrap}
 .scheme-box{margin-top:16px;padding:14px;border-radius:8px;background:#FAF6EE;border:1px solid #D8CFC2;font-size:12.5px;white-space:pre-wrap}
@@ -100,6 +95,10 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .tm.u .tb{background:var(--acc);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
 .tm.f .tb{background:var(--card);border:1px solid var(--bdr);border-bottom-left-radius:4px;box-shadow:var(--sh)}
 .tcode{background:var(--soft);border:1px solid var(--bdr);border-radius:8px;padding:8px;overflow:auto;font:12px ui-monospace,monospace}
+.tbl-wrap{overflow-x:auto;margin:8px 0;border-radius:10px;border:1px solid var(--bdr)}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th,.tbl td{padding:7px 9px;border-bottom:1px solid var(--bdr);text-align:left;vertical-align:top}
+.tbl th{background:var(--soft);font-family:"Plus Jakarta Sans",sans-serif;font-size:11px;text-transform:uppercase;color:var(--mut);letter-spacing:.04em}
 .html-preview-wrap{margin:8px 0;border:1px solid var(--bdr2);border-radius:12px;overflow:hidden;background:var(--soft)}
 .html-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:var(--bg2);border-bottom:1px solid var(--bdr)}
 .html-frame{width:100%;min-height:240px;border:0;background:#fff;display:block}
@@ -107,6 +106,8 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .cbox{max-width:740px;margin:0 auto;display:flex;align-items:flex-end;gap:8px;background:var(--soft);border:1.5px solid var(--bdr2);border-radius:16px;padding:5px 7px 5px 10px}
 .cbox textarea{flex:1;border:0;background:transparent;padding:6px 4px;min-height:24px;max-height:120px;resize:none;box-shadow:none!important}
 .sbtn{width:35px;height:35px;border-radius:10px;background:var(--acc);color:#fff;display:grid;place-items:center;flex:none}
+.cam-btn{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:9px;background:var(--accs);border:1px solid var(--accb);color:var(--acc2);font-family:"Plus Jakarta Sans",sans-serif;font-size:11.5px;font-weight:700;cursor:pointer;flex:none}
+.cam-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
 .mbg{position:fixed;inset:0;z-index:120;background:rgba(20,16,12,.55);backdrop-filter:blur(4px);display:grid;place-items:center;padding:14px}
 .mdl{background:var(--card);border:1px solid var(--bdr);border-radius:18px;width:min(620px,100%);max-height:86dvh;overflow-y:auto;padding:18px;box-shadow:var(--sh2)}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav) + 14px);transform:translateX(-50%);background:#2C241B;color:#fff;padding:8px 16px;border-radius:99px;font-size:12.5px;font-weight:600;z-index:150;box-shadow:var(--sh2);white-space:nowrap}
@@ -119,7 +120,6 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .progress-ring span{position:absolute;inset:0;display:grid;place-items:center;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:14px}
 .auth{position:fixed;inset:0;z-index:200;background:var(--bg);display:grid;place-items:center;padding:18px;overflow-y:auto}
 .auth-card{background:var(--card);border:1px solid var(--bdr);border-radius:20px;padding:24px;width:min(420px,100%);box-shadow:var(--sh2)}
-.tbl{width:100%;border-collapse:collapse;font-size:12.5px}.tbl th,.tbl td{padding:7px 6px;border-bottom:1px solid var(--bdr);text-align:left}
 @media print{@page{margin:12mm}body{padding:0!important;background:#fff!important}.hdr,.bnav,.exbar,.no-print,.toast,.mbg,#tutorScreen,.auth{display:none!important}main{max-width:none;padding:0}.sheet{max-width:none;min-height:262mm;box-shadow:none;border:0;padding:10mm 8mm 18mm;page-break-after:always}}
 </style>
 <script type="module">
@@ -320,7 +320,28 @@ const PACKS=[
 ];
 
 const HTML_BLOCKS=[];
+const TABLES=[];
+
 function renderMath(el){if(window.MathJax?.typesetPromise&&el)MathJax.typesetPromise([el]).catch(()=>{});}
+
+function stripBoxDrawing(s){
+  return String(s||'')
+    .replace(/^[ \t]*[┌┬┐├┼┤└┴┘─═+|]+[\s─═+|]*$/gm,'')
+    .replace(/[│┃]/g,' | ');
+}
+
+function mdTableToHtml(block){
+  const lines=block.trim().split('\n').map(l=>l.trim()).filter(Boolean);
+  if(lines.length<2)return block;
+  const splitRow=line=>line.replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim());
+  const isSep=line=>/^\|?[\s:-]+(?:\|[\s:-]+)+\|?$/.test(line);
+  const headers=splitRow(lines[0]);
+  const startIdx=isSep(lines[1])?2:1;
+  const rows=lines.slice(startIdx).filter(l=>!isSep(l)).map(splitRow);
+  const thead=`<thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>`;
+  const tbody=`<tbody>${rows.map(r=>`<tr>${headers.map((_,i)=>`<td>${esc(r[i]??'')}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  return `<div class="tbl-wrap"><table class="tbl">${thead}${tbody}</table></div>`;
+}
 
 function progressRingHtml(pct, label){
   const r=30, c=2*Math.PI*r, off=c-(Math.max(0,Math.min(100,pct))/100)*c;
@@ -328,18 +349,44 @@ function progressRingHtml(pct, label){
 }
 
 function fmtTutor(s){
+  TABLES.length=0;
   const codes=[];
-  let t=String(s||'').replace(/```(html)\n?([\s\S]*?)```/gi,(_,__,code)=>{
-    const id=HTML_BLOCKS.length;
-    HTML_BLOCKS.push(code.trim());
+  const htmlBlocks=[];
+  let t=stripBoxDrawing(String(s||''));
+
+  t=t.replace(/```(html)\n?([\s\S]*?)```/gi,(_,__,code)=>{
+    const id=htmlBlocks.length;
+    htmlBlocks.push(code.trim());
     return `@@HTML${id}@@`;
   });
-  t=t.replace(/```([\w+-]*)\n?([\s\S]*?)```/g,(_,l,c)=>{codes.push({l,c:c.trim()});return `@@CODE${codes.length-1}@@`;});
-  t=esc(t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\n/g,'<br>');
+
+  t=t.replace(/```([\w+-]*)\n?([\s\S]*?)```/g,(_,l,c)=>{
+    const body=stripBoxDrawing(c).trim();
+    if(/^\|.+\|\s*\n\|?[\s:-]+\|/m.test(body)){
+      const tid=TABLES.length;
+      TABLES.push(mdTableToHtml(body));
+      return `@@TBL${tid}@@`;
+    }
+    codes.push({l,c:body});
+    return `@@CODE${codes.length-1}@@`;
+  });
+
+  t=t.replace(/(?:^|\n)((?:\|[^\n]+\|\n?){2,})/g,(full,block)=>{
+    const tid=TABLES.length;
+    TABLES.push(mdTableToHtml(block));
+    return `\n@@TBL${tid}@@\n`;
+  });
+
+  t=esc(t)
+    .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+    .replace(/`([^`]+)`/g,'<code>$1</code>')
+    .replace(/\n/g,'<br>');
+
   t=t.replace(/@@CODE(\d+)@@/g,(_,i)=>`<pre class="tcode"><code>${esc(codes[i].c)}</code></pre>`);
+  t=t.replace(/@@TBL(\d+)@@/g,(_,i)=>TABLES[Number(i)]||'');
   t=t.replace(/@@HTML(\d+)@@/g,(_,i)=>{
     const idx=Number(i);
-    return `<div class="html-preview-wrap"><div class="html-toolbar"><span class="xs" style="font-weight:700">HTML Preview</span><div class="row" style="gap:6px"><button class="btn bs" onclick="copyHtmlBlock(${idx})" title="Copy Source">Copy</button><button class="btn bs" onclick="openHtmlBlock(${idx})" title="Open in New Tab">Preview</button><button class="btn bs pri" onclick="publishHtmlBlock(${idx})" title="Publish to deed.page">Publish</button></div></div><iframe class="html-frame" sandbox="allow-scripts" srcdoc="${esc(HTML_BLOCKS[idx])}"></iframe></div>`;
+    return `<div class="html-preview-wrap"><div class="html-toolbar"><span class="xs" style="font-weight:700">HTML Preview</span><div class="row" style="gap:6px"><button class="btn bs" onclick="copyHtmlBlock(${idx})" title="Copy Source">Copy</button><button class="btn bs" onclick="openHtmlBlock(${idx})" title="Open in New Tab">Preview</button><button class="btn bs pri" onclick="publishHtmlBlock(${idx})" title="Publish to deed.page">Publish</button></div></div><iframe class="html-frame" sandbox="allow-scripts" srcdoc="${esc(htmlBlocks[idx])}"></iframe></div>`;
   });
   return t;
 }
@@ -566,7 +613,7 @@ function renderPaper(){
   const mx=ex.qs.reduce((a,q)=>a+q.m,0),mm=String(Math.floor(ex.rem/60)).padStart(2,'0'),ss=String(ex.rem%60).padStart(2,'0');
   const secA=ex.qs.filter(q=>q.section==='A');
   const secB=ex.qs.filter(q=>q.section!=='A');
-  const renderQ=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>[${q.m} marks]</strong></span></div><p class="qp">${esc(q.p)}</p><textarea class="qa" placeholder="Click a line to write..." data-qid="${q.id}" oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea></div>`;
+  const renderQ=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>[${q.m} marks]</strong></span></div><p class="qp">${fmtTutor(q.p)}</p><textarea class="qa" placeholder="Click a line to write..." data-qid="${q.id}" oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea></div>`;
   $('hp-paper').innerHTML=`<div class="exbar no-print"><div class="row"><span class="tmr" id="tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div><div class="row"><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="window.print()">Print</button><button class="btn bs pri" onclick="submitExam()">Submit</button></div></div><article class="sheet"><div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Marks:</strong> ${mx}</div></div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderQ).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderQ).join('')}`:''}<footer class="sftr"><span>— END OF PAPER —</span><span>Total: ${mx} Marks</span></footer></article>`;
   renderMath($('hp-paper'));
 }
@@ -598,8 +645,8 @@ function viewScript(id){
   const r=S.res.find(x=>x.id===id);if(!r)return;
   tab('hall');hv('paper');
   const secA=r.qs.filter(q=>q.section==='A'),secB=r.qs.filter(q=>q.section!=='A');
-  const renderMarked=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>${q.aw}/${q.m}</strong></span></div><p class="qp">${esc(q.p)}</p><div class="qans"><strong>Your Answer:</strong>\n${esc(q.ans||'—')}</div><div class="qsol"><strong>Worked Solution:</strong>\n${esc(q.s)}</div></div>`;
-  $('hp-paper').innerHTML=`<div class="card btw no-print"><button class="btn bs" onclick="hv('res')">&larr; Results</button><button class="btn bs pri" onclick="window.print()">Print PDF</button></div><article class="sheet"><div class="shdr"><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(r.title)} — ${r.score}/${r.max} (${r.pct}%) · Grade ${r.gr}</div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderMarked).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderMarked).join('')}`:''}${r.markingScheme?`<div class="scheme-box"><strong>MARKING SCHEME</strong>\n${esc(r.markingScheme)}</div>`:''}</article>`;
+  const renderMarked=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>${q.aw}/${q.m}</strong></span></div><p class="qp">${fmtTutor(q.p)}</p><div class="qans"><strong>Your Answer:</strong>\n${esc(q.ans||'—')}</div><div class="qsol"><strong>Worked Solution:</strong>\n${fmtTutor(q.s)}</div></div>`;
+  $('hp-paper').innerHTML=`<div class="card btw no-print"><button class="btn bs" onclick="hv('res')">&larr; Results</button><button class="btn bs pri" onclick="window.print()">Print PDF</button></div><article class="sheet"><div class="shdr"><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(r.title)} — ${r.score}/${r.max} (${r.pct}%) · Grade ${r.gr}</div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderMarked).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderMarked).join('')}`:''}${r.markingScheme?`<div class="scheme-box"><strong>MARKING SCHEME</strong>\n${fmtTutor(r.markingScheme)}</div>`:''}</article>`;
   renderMath($('hp-paper'));
 }
 
@@ -611,7 +658,7 @@ function openTutor(pre){tab('tutor');if(pre){$('tIn').value=pre;sendTutor();}}
 function closeTutor(){tab('home');}
 function renderTutor(){
   const w=$('tWrap');
-  w.innerHTML=S.chat.map(m=>m.r==='u'?`<div class="tm u"><div class="tb">${esc(m.t)}</div></div>`:`<div class="tm f"><div class="tb">${m.h}</div></div>`).join('')||'<div style="text-align:center;padding:24px"><h2>Mr Forge</h2><p class="xs mut">Ask questions or request an HTML page to preview & publish.</p></div>';
+  w.innerHTML=S.chat.map(m=>m.r==='u'?`<div class="tm u"><div class="tb">${esc(m.t)}</div></div>`:`<div class="tm f"><div class="tb">${m.h}</div></div>`).join('')||'<div style="text-align:center;padding:24px"><h2>Mr Forge</h2><p class="xs mut">Ask questions, request real tables, or build an HTML page.</p></div>';
   renderMath(w);
   $('tMsgs').scrollTop=$('tMsgs').scrollHeight;
 }
