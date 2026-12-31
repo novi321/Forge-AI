@@ -67,7 +67,7 @@ async function geminiOnce(key, model, body, timeout = 14000) {
 
 async function callGemini(keys, { contents, systemInstruction = '', mode = 'auto', json = false, maxTokens = 8192 }) {
   if (!keys.length) throw new Error('No Gemini keys');
-  const models = mode === 'enhanced' ? ['gemini-2.5-flash', 'gemini-2.0-flash'] : ['gemini-2.0-flash'];
+  const models = mode === 'enhanced' ? ['gemini-3.8-flash', 'gemini-2.5-flash'] : ['gemini-3.8-flash'];
   let lastErr = null;
 
   for (const model of models) {
