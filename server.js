@@ -12,6 +12,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const OPEN_MIT_SEARCH_API = 'https://open.mit.edu/api/v0/search/';
 
 app.use(express.json({ limit: '16mb' }));
 app.use(express.static(__dirname));
@@ -275,6 +276,103 @@ async function verifyPdfCandidate(pdfUrl) {
   }
 }
 
+async function mapWithConcurrency(items, concurrency, fn) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      results[idx] = await fn(items[idx], idx);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+async function searchOpenMitOer(query, limit = 5) {
+  try {
+    const url = new URL(OPEN_MIT_SEARCH_API);
+    url.searchParams.set('q', query);
+    url.searchParams.set('type', 'resourcefile');
+    url.searchParams.set('offered_by', 'OCW');
+
+    const r = await fetchWithTimeout(url.toString(), {}, 6500);
+    if (!r.ok) return [];
+    const data = await r.json().catch(() => null);
+    const hits = Array.isArray(data?.hits?.hits) ? data.hits.hits : [];
+
+    const candidates = [];
+    for (const hit of hits) {
+      const src = hit?._source || {};
+      const candidateUrl = String(src.url || src.file_url || '');
+      if (!candidateUrl || !isAllowedOcwUrl(candidateUrl)) continue;
+      if (!candidateUrl.toLowerCase().includes('.pdf')) continue;
+      candidates.push({ hit, src, candidateUrl });
+      if (candidates.length >= limit * 2) break;
+    }
+
+    const checked = await mapWithConcurrency(candidates, 3, async ({ hit, src, candidateUrl }, idx) => {
+      const verifiedPdf = await verifyPdfCandidate(candidateUrl);
+      return {
+        id: `mit-${src.id || hit?._id || idx}`,
+        title: src.title || src.coursenum || query,
+        provider: 'MIT OpenCourseWare',
+        license: src.license || 'CC BY-NC-SA 4.0',
+        courseUrl: src.course_url || candidateUrl,
+        pdfUrl: verifiedPdf ? candidateUrl : '',
+        verifiedPdf,
+        summary: [
+          src.coursenum ? `Course ${src.coursenum}` : '',
+          src.resource_type || '',
+          String(src.description || '').slice(0, 160)
+        ].filter(Boolean).join(' · ') || 'MIT OpenCourseWare PDF resource.',
+        topics: Array.isArray(src.topics) ? src.topics.slice(0, 4) : [query]
+      };
+    });
+
+    return checked.slice(0, limit);
+  } catch {
+    return [];
+  }
+}
+
+async function searchWikipediaRefs(query, limit = 4) {
+  try {
+    const url = new URL('https://en.wikipedia.org/w/api.php');
+    url.searchParams.set('action', 'query');
+    url.searchParams.set('list', 'search');
+    url.searchParams.set('srsearch', query);
+    url.searchParams.set('format', 'json');
+    url.searchParams.set('origin', '*');
+
+    const r = await fetchWithTimeout(url.toString(), {}, 6000);
+    if (!r.ok) return [];
+    const data = await r.json().catch(() => null);
+    const items = Array.isArray(data?.query?.search) ? data.query.search : [];
+
+    return items.slice(0, limit).map((item, idx) => {
+      const title = item.title || query;
+      const cleanSnippet = String(item.snippet || '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return {
+        id: `wiki-${item.pageid || idx}`,
+        title,
+        provider: 'Wikipedia Reference',
+        license: 'CC BY-SA',
+        courseUrl: `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`,
+        pdfUrl: '',
+        verifiedPdf: false,
+        summary: cleanSnippet || 'Encyclopedia reference for study-pack generation.',
+        topics: [query]
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
 function parseDataUrl(dataUrl = '') {
   const match = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
   if (!match) return null;
@@ -324,14 +422,18 @@ async function callGemini({ systemInstruction, contents, responseMimeType = 'tex
     contents,
     generationConfig: { responseMimeType }
   };
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': GEMINI_API_KEY
+  const resp = await fetchWithTimeout(
+    url,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': GEMINI_API_KEY
+      },
+      body: JSON.stringify(body)
     },
-    body: JSON.stringify(body)
-  });
+    25000
+  );
   if (!resp.ok) {
     const errText = await resp.text().catch(() => '');
     throw new Error(`Gemini API error (${resp.status}): ${errText.slice(0, 300)}`);
@@ -433,6 +535,7 @@ app.post('/api/ocr-answer', async (req, res) => {
       analysis: String(data.analysis || '').trim()
     });
   } catch (err) {
+    console.error('POST /api/ocr-answer failed:', err);
     res.status(500).json({ error: err.message || 'OCR transcription failed.' });
   }
 });
@@ -468,6 +571,7 @@ app.post('/api/ask', async (req, res) => {
     const text = await callGemini({ systemInstruction, contents });
     res.json({ text });
   } catch (err) {
+    console.error('POST /api/ask failed:', err);
     res.status(500).json({ error: err.message || 'Tutor request failed.' });
   }
 });
@@ -535,6 +639,7 @@ app.post('/api/exam', async (req, res) => {
       markDistribution: Array.isArray(parsed.markDistribution) ? parsed.markDistribution : []
     });
   } catch (err) {
+    console.error('POST /api/exam failed:', err);
     res.status(500).json({ error: err.message || 'Exam generation failed.' });
   }
 });
@@ -603,6 +708,7 @@ app.post('/api/mark-exam', async (req, res) => {
       examinerStatement: parsed.examinerStatement || ''
     });
   } catch (err) {
+    console.error('POST /api/mark-exam failed:', err);
     res.status(500).json({ error: err.message || 'Exam marking failed.' });
   }
 });
@@ -626,7 +732,7 @@ app.post('/api/canonical-name', (req, res) => {
 
 app.post('/api/ocw-search', async (req, res) => {
   const query = String(req.body?.query || '').trim();
-  const limit = Math.min(8, Math.max(1, Number(req.body?.limit) || 6));
+  const limit = Math.min(12, Math.max(1, Number(req.body?.limit) || 6));
   if (!query) return res.json({ results: [] });
 
   const cacheKey = `${query.toLowerCase()}::${limit}`;
@@ -637,30 +743,47 @@ app.post('/api/ocw-search', async (req, res) => {
 
   const qLow = query.toLowerCase();
   const results = [];
+  const seen = new Set();
 
+  const pushUnique = item => {
+    const key = String(item.pdfUrl || item.courseUrl || item.title || '').toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    results.push(item);
+  };
+
+  // 1. Live MIT Open / OCW search (best-effort, never blocks fallback)
+  const mitHits = await searchOpenMitOer(query, limit);
+  mitHits.forEach(pushUnique);
+
+  // 2. Curated OCW / OER catalog matches
   for (const item of OCW_CURATED_CATALOG) {
     const hay = `${item.title} ${item.summary} ${item.topics.join(' ')}`.toLowerCase();
     if (hay.includes(qLow) || qLow.split(/\s+/).some(w => w.length > 2 && hay.includes(w))) {
-      results.push({ ...item, verifiedPdf: false });
+      pushUnique({ ...item, verifiedPdf: false });
     }
   }
 
+  // 3. Open Library + Internet Archive PDF candidates (preserve candidatePdf, keep verifiedPdf honest)
   try {
-    const olUrl = `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=${limit}`;
+    const olUrl = `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=${Math.min(20, limit * 3)}`;
     const r = await fetchWithTimeout(olUrl, {}, 6500);
     if (r.ok) {
       const data = await r.json();
-      for (const doc of (data.docs || []).slice(0, limit)) {
+      const docs = (data.docs || []).slice(0, limit * 2);
+      const olItems = await mapWithConcurrency(docs, 3, async (doc, idx) => {
         const iaId = Array.isArray(doc.ia) ? doc.ia[0] : '';
-        const candidatePdf = iaId ? `https://archive.org/download/${encodeURIComponent(iaId)}/${encodeURIComponent(iaId)}.pdf` : '';
+        const candidatePdf = iaId
+          ? `https://archive.org/download/${encodeURIComponent(iaId)}/${encodeURIComponent(iaId)}.pdf`
+          : '';
         const verifiedPdf = candidatePdf ? await verifyPdfCandidate(candidatePdf) : false;
-        results.push({
-          id: `ol-${doc.key || iaId || results.length}`,
+        return {
+          id: `ol-${doc.key || iaId || idx}`,
           title: doc.title || query,
           provider: 'Open Library / OER',
           license: 'Public Domain / Open Catalog',
           courseUrl: doc.key ? `https://openlibrary.org${doc.key}` : 'https://openlibrary.org',
-          pdfUrl: verifiedPdf ? candidatePdf : '',
+          pdfUrl: candidatePdf,
           verifiedPdf,
           summary: [
             Array.isArray(doc.author_name) ? doc.author_name.slice(0, 2).join(', ') : '',
@@ -668,11 +791,18 @@ app.post('/api/ocw-search', async (req, res) => {
             Array.isArray(doc.subject) ? doc.subject.slice(0, 4).join(', ') : ''
           ].filter(Boolean).join(' · ') || 'Open catalog course reference.',
           topics: Array.isArray(doc.subject) ? doc.subject.slice(0, 4) : [query]
-        });
-      }
+        };
+      });
+      olItems.forEach(pushUnique);
     }
   } catch {
-    // Keep curated results if catalog request times out
+    // Keep MIT + curated results if catalog request times out
+  }
+
+  // 4. Wikipedia reference fallback for regional/humanities queries
+  if (results.length < limit) {
+    const wikiItems = await searchWikipediaRefs(query, limit - results.length);
+    wikiItems.forEach(pushUnique);
   }
 
   const finalResults = results.slice(0, limit);
