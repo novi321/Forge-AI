@@ -81,7 +81,7 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .dropzone{border:2px dashed var(--bdr2);border-radius:14px;padding:22px;text-align:center;background:var(--soft);cursor:pointer;transition:.15s}
 .dropzone.drag{border-color:var(--acc);background:var(--accs)}
 .dropzone svg{width:32px;height:32px;stroke:var(--acc);fill:none;stroke-width:1.8;margin-bottom:6px}
-.file-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bdr);gap:8px}
+.file-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bdr);gap:8px;flex-wrap:wrap}
 .exbar{position:sticky;top:calc(var(--hdr) + 8px);z-index:28;background:#2C241B;color:#fff;border-radius:13px;padding:9px 12px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;box-shadow:var(--sh2)}
 .tmr{font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;padding:3px 10px;border-radius:8px;background:rgba(255,255,255,.15);color:#FDE2A8}.tmr.urg{background:#A93226;color:#fff}
 .sec-banner{background:#F3ECE0;border-left:4px solid #C87D28;padding:8px 12px;margin:14px 0 10px;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#2C241B}
@@ -125,7 +125,7 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .cam-btn{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:9px;background:var(--accs);border:1px solid var(--accb);color:var(--acc2);font-family:"Plus Jakarta Sans",sans-serif;font-size:11.5px;font-weight:700;cursor:pointer;flex:none}
 .cam-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
 .mbg{position:fixed;inset:0;z-index:120;background:rgba(20,16,12,.55);backdrop-filter:blur(4px);display:grid;place-items:center;padding:14px}
-.mdl{background:var(--card);border:1px solid var(--bdr);border-radius:18px;width:min(620px,100%);max-height:86dvh;overflow-y:auto;padding:18px;box-shadow:var(--sh2)}
+.mdl{background:var(--card);border:1px solid var(--bdr);border-radius:18px;width:min(760px,100%);max-height:88dvh;overflow-y:auto;padding:18px;box-shadow:var(--sh2)}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav) + 14px);transform:translateX(-50%);background:#2C241B;color:#fff;padding:8px 16px;border-radius:99px;font-size:12.5px;font-weight:600;z-index:150;box-shadow:var(--sh2);white-space:nowrap}
 @keyframes forgeSpin{to{transform:rotate(360deg)}}
 .progress-ring-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px}
@@ -391,7 +391,7 @@ const EXAM_SYSTEM_PROMPTS = Object.freeze({
     'P1-ROLE: Kenyan public university exam setter & strict marker (UoN, KU, JKUAT, MMUST, Meru, Chuka, Alupe). No tutor prose.',
     'P2-CONVENTIONS: 70% exam / 30% CA (60/40 non-classified), 2h standard, pass 40% (50% non-classified), grading A>=70, B 60-69, C 50-59, D 40-49, E<40. Q1 compulsory 30m breadth, remaining 20m depth, END OF EXAMINATION, mark table, marking scheme (FOR EXAMINER USE ONLY).',
     'P3-P9-GRADE-MIX: Scale cognitive demand by Year 1-4; enforce subject templates (STEM, BIOSCI, COMMERCE, LANG_EN, LANG_SW, GEO, HUM, ICT, PRACTICAL, LAW, EDU) and Kenyan/African contexts.',
-    'P11-PROHIBITIONS: No answers in candidate paper, no out-of-syllabus/ambiguous items, no mis-summed marks, no sympathy marks.'
+    'P11-PROHIBITIONS: No answers embedded in candidate paper, no out-of-syllabus/ambiguous items, no mis-summed marks, no sympathy marks.'
   ].join(' '),
   marking: [
     'P5-P7-P10-P13-P16-MARKING: Mark strictly what is written; zero inference or sympathy marks; apply stage-based calculation checks, language bands, practical brief rules, itemised lost-mark reasons, full model answers, summary table, PASS/FAIL, and 3-5 sentence Examiner Statement.'
@@ -408,6 +408,12 @@ let lastRenderedChatLen=0;
 let activeCamQid=null;
 let ocwTimer=null;
 let lastOcwResults=[];
+let lastPackSummary={query:'',text:''};
+
+function isInvalidQuery(q){
+  const s=String(q||'').trim();
+  return !s || s.length<2 || /^#?pkq$/i.test(s);
+}
 
 function renderMath(el){
   if(!window.MathJax?.typesetPromise||!el)return;
@@ -559,6 +565,17 @@ function writePdfDocument(title, subtitle, sections, filename){
   }
 
   doc.save(`${(filename||'forge-document').toLowerCase().replace(/[^a-z0-9-_]+/g,'-')}.pdf`);
+}
+
+function downloadSummaryPdf(){
+  if(!lastPackSummary.text)return toast('No study summary to export yet.');
+  writePdfDocument(
+    `${lastPackSummary.query} — Study Summary`,
+    'Forge Exam Hub | AI Study Pack Export',
+    [{heading:'Key Concepts & Formulas',body:lastPackSummary.text}],
+    `${lastPackSummary.query}-study-summary`
+  );
+  toast('Study Summary PDF downloaded');
 }
 
 function getMarkingSchemeText(recordOrExam){
@@ -1225,7 +1242,7 @@ function renderPacks(){
 $('pkQ')?.addEventListener('input',()=>{
   clearTimeout(ocwTimer);
   const q=$('pkQ').value.trim();
-  if(q.length<2){
+  if(isInvalidQuery(q)){
     $('ocwStatus').textContent='Type a course name';
     $('ocwResults').innerHTML='<p class="xs mut">Start typing a course (e.g., Linear Algebra, Phonology, Calculus) to auto-search.</p>';
     return;
@@ -1234,6 +1251,7 @@ $('pkQ')?.addEventListener('input',()=>{
 });
 
 async function searchOcwPacks(query){
+  if(isInvalidQuery(query))return;
   $('ocwStatus').textContent='Searching…';
   try{
     const r=await fetch('/api/ocw-search',{
@@ -1243,7 +1261,7 @@ async function searchOcwPacks(query){
     });
     const j=await r.json().catch(()=>({}));
     lastOcwResults=Array.isArray(j.results)?j.results:[];
-    $('ocwStatus').textContent=`${lastOcwResults.length} matched`;
+    $('ocwStatus').textContent=`${lastOcwResults.length} matched${j.cached?' · cached':''}`;
     renderOcwResults();
   }catch{
     $('ocwStatus').textContent='Offline / fallback';
@@ -1266,12 +1284,20 @@ function renderOcwResults(){
         <div class="xs mut">${esc((item.summary||'').slice(0,140))}</div>
       </div>
       <div class="row">
-        ${item.verifiedPdf&&item.pdfUrl?`<button class="btn bs pri" onclick="downloadOcwPdfDirect(${idx})">Download PDF</button>`:''}
+        ${item.verifiedPdf&&item.pdfUrl?`<button class="btn bs" onclick="previewOcwPdf(${idx})">Preview PDF</button><button class="btn bs pri" onclick="downloadOcwPdfDirect(${idx})">Download PDF</button>`:''}
         <button class="btn bs" onclick="generateOcwPackPdf(${idx})">Pack PDF</button>
         <button class="btn bs dk" onclick="attachOcwToContext(${idx})">Use in AI</button>
       </div>
     </div>
   `).join('');
+}
+
+function previewOcwPdf(idx){
+  const item=lastOcwResults[idx];
+  if(!item?.pdfUrl)return toast('No verified direct PDF available to preview.');
+  const streamUrl=`/api/ocw-stream?url=${encodeURIComponent(item.pdfUrl)}`;
+  $('mdl').innerHTML=`<div class="btw"><h3>${esc(item.title)}</h3><button class="ibtn" onclick="$('mbg').hidden=true">✕</button></div><div class="xs mut" style="margin:4px 0 10px">${esc(item.provider)} · ${esc(item.license)}</div><iframe src="${streamUrl}" style="width:100%;height:68vh;border:1px solid var(--bdr);border-radius:10px;background:#fff"></iframe><div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn bs pri" onclick="downloadOcwPdfDirect(${idx})">Download PDF</button></div>`;
+  $('mbg').hidden=false;
 }
 
 async function downloadOcwPdfDirect(idx){
@@ -1338,7 +1364,8 @@ async function attachOcwToContext(idx){
 }
 
 async function aiPackSearch(){
-  const q=$('pkQ').value.trim();if(!q)return;
+  const q=$('pkQ').value.trim();
+  if(isInvalidQuery(q))return toast('Type a course or topic name first.');
   searchOcwPacks(q);
   $('pkAI').innerHTML=`<div class="card no-math" id="packLoaderHost">${progressRingHtml(15,'Searching study packs…','packRing')}</div>`;
   const prog=startLiveProgress('packLoaderHost','Searching study packs…',15);
@@ -1346,7 +1373,8 @@ async function aiPackSearch(){
     const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:`Summarize key concepts and formulas for: ${q}`,fileContexts:getFileContexts(),mode:'fast'})});
     const j=await r.json();
     prog.done('Ready');
-    $('pkAI').innerHTML=`<div class="card no-math"><div class="ey">Study Summary</div><div>${fmtTutor(j.text||'')}</div></div>`;
+    lastPackSummary={query:q,text:j.text||''};
+    $('pkAI').innerHTML=`<div class="card no-math"><div class="btw" style="margin-bottom:6px"><div class="ey" style="margin:0">Study Summary</div><button class="btn bs" onclick="downloadSummaryPdf()">${SVG_DL} Summary PDF</button></div><div>${fmtTutor(j.text||'')}</div></div>`;
   }catch{prog.done('Failed');$('pkAI').innerHTML='';}
 }
 function togRev(t){const i=S.rev.indexOf(t);if(i>=0)S.rev.splice(i,1);else S.rev.push(t);save();renderPacks();renderHome();}
