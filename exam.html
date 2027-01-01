@@ -100,7 +100,7 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .thdr{height:54px;background:var(--card);border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;padding:0 12px;flex-shrink:0}
 #tMsgs{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 14px 22px;display:flex;flex-direction:column;gap:12px}
 .twrap{max-width:740px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:12px;min-width:0}
-.tm{display:flex;gap:8px;align-items:flex-start;min-width:0}.tm.u{justify-content:flex-end}
+.tm{display:flex;gap:8px;align-items:flex-start;min-width:0;content-visibility:auto;contain-intrinsic-size:160px}.tm.u{justify-content:flex-end}
 .tb{max-width:100%;min-width:0;flex:1 1 auto;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
 .tm.u .tb{flex:0 1 auto;max-width:88%;background:var(--acc);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
 .tm.f .tb{background:var(--card);border:1px solid var(--bdr);border-bottom-left-radius:4px;box-shadow:var(--sh)}
@@ -345,10 +345,11 @@ const SVG_PRINT = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" s
 
 const HTML_BLOCKS=[];
 const TABLES=[];
+let lastRenderedChatLen=0;
 
 function renderMath(el){
   if(!window.MathJax?.typesetPromise||!el)return;
-  if(el.closest?.('.no-math,.tbl-wrap'))return;
+  if(el.closest?.('.no-math'))return;
   MathJax.typesetPromise([el]).catch(()=>{});
 }
 
@@ -358,7 +359,13 @@ function stripBoxDrawing(s){
     .replace(/[│┃]/g,' | ');
 }
 
-function mdTableToHtml(block){
+function fmtInlineMd(raw){
+  return esc(String(raw||''))
+    .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+    .replace(/`([^`]+)`/g,'<code>$1</code>');
+}
+
+function mdTableToHtml(block, isIpa=false){
   const lines=block.trim().split('\n').map(l=>l.trim()).filter(Boolean);
   if(lines.length<2)return block;
   const splitRow=line=>line.replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim());
@@ -366,9 +373,10 @@ function mdTableToHtml(block){
   const headers=splitRow(lines[0]);
   const startIdx=isSep(lines[1])?2:1;
   const rows=lines.slice(startIdx).filter(l=>!isSep(l)).map(splitRow);
-  const thead=`<thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>`;
-  const tbody=`<tbody>${rows.map(r=>`<tr>${headers.map((_,i)=>`<td class="ipa">${esc(r[i]??'')}</td>`).join('')}</tr>`).join('')}</tbody>`;
-  return `<div class="tbl-wrap no-math"><table class="tbl">${thead}${tbody}</table></div>`;
+  const thead=`<thead><tr>${headers.map(h=>`<th>${fmtInlineMd(h)}</th>`).join('')}</tr></thead>`;
+  const cellCls=isIpa?'ipa no-math':'';
+  const tbody=`<tbody>${rows.map(r=>`<tr>${headers.map((_,i)=>`<td class="${cellCls}">${fmtInlineMd(r[i]??'')}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  return `<div class="tbl-wrap${isIpa?' no-math':''}"><table class="tbl">${thead}${tbody}</table></div>`;
 }
 
 function progressRingHtml(pct, label, id='liveRing'){
@@ -541,7 +549,10 @@ function fmtTutor(s){
   TABLES.length=0;
   const codes=[];
   const htmlBlocks=[];
-  let t=stripBoxDrawing(String(s||''));
+  let t=stripBoxDrawing(String(s||'')).replace(/\r\n?/g,'\n');
+
+  t=t.replace(/\\\([\s\S]*?\\\)/g,m=>m.replace(/\s*\n+\s*/g,' '));
+  t=t.replace(/\\\[[\s\S]*?\\\]/g,m=>m.replace(/\n+/g,' '));
 
   t=t.replace(/```(html)\n?([\s\S]*?)```/gi,(_,__,code)=>{
     const id=htmlBlocks.length;
@@ -553,7 +564,8 @@ function fmtTutor(s){
     const body=stripBoxDrawing(c).trim();
     if(/^\|.+\|\s*\n\|?[\s:-]+\|/m.test(body)){
       const tid=TABLES.length;
-      TABLES.push(mdTableToHtml(body));
+      const isIpa=/phonetic|phonolog|ipa|bilabial|alveolar|glottal|\/[ptkbdgfvszmnlrwj]?\//i.test(body);
+      TABLES.push(mdTableToHtml(body,isIpa));
       return `@@TBL${tid}@@`;
     }
     codes.push({l,c:body});
@@ -562,14 +574,18 @@ function fmtTutor(s){
 
   t=t.replace(/(?:^|\n)((?:\|[^\n]+\|\n?){2,})/g,(full,block)=>{
     const tid=TABLES.length;
-    TABLES.push(mdTableToHtml(block));
+    const isIpa=/phonetic|phonolog|ipa|bilabial|alveolar|glottal|\/[ptkbdgfvszmnlrwj]?\//i.test(block);
+    TABLES.push(mdTableToHtml(block,isIpa));
     return `\n@@TBL${tid}@@\n`;
   });
 
-  t=esc(t)
-    .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
-    .replace(/`([^`]+)`/g,'<code>$1</code>')
-    .replace(/\n/g,'<br>');
+  t=t.split('\n').map(line=>{
+    const tr=line.trim();
+    if(/^---+$/.test(tr))return '<hr style="border:0;border-top:1px solid var(--bdr);margin:10px 0">';
+    const h=tr.match(/^(#{1,4})\s+(.+)$/);
+    if(h)return `<h4 style="margin:10px 0 6px;font-family:'Plus Jakarta Sans',sans-serif">${fmtInlineMd(h[2])}</h4>`;
+    return fmtInlineMd(line);
+  }).join('<br>');
 
   t=t.replace(/@@CODE(\d+)@@/g,(_,i)=>`<pre class="tcode"><code>${esc(codes[i].c)}</code></pre>`);
   t=t.replace(/@@TBL(\d+)@@/g,(_,i)=>TABLES[Number(i)]||'');
@@ -850,8 +866,29 @@ function openTutor(pre){tab('tutor');if(pre){$('tIn').value=pre;sendTutor();}}
 function closeTutor(){tab('home');}
 function renderTutor(){
   const w=$('tWrap');
-  w.innerHTML=S.chat.map(m=>m.r==='u'?`<div class="tm u"><div class="tb ipa">${esc(m.t)}</div></div>`:`<div class="tm f"><div class="tb">${m.h}</div></div>`).join('')||'<div style="text-align:center;padding:24px"><h2>Mr Forge</h2><p class="xs mut">Ask questions, request real tables, or build an HTML page.</p></div>';
-  renderMath(w);
+  if(!S.chat.length){
+    lastRenderedChatLen=0;
+    w.innerHTML='<div style="text-align:center;padding:24px"><h2>Mr Forge</h2><p class="xs mut">Ask questions, request real tables, or build an HTML page.</p></div>';
+    return;
+  }
+  if(lastRenderedChatLen===0||lastRenderedChatLen>S.chat.length){
+    w.innerHTML=S.chat.map((m,i)=>m.r==='u'
+      ?`<div class="tm u" data-idx="${i}"><div class="tb ipa">${esc(m.t)}</div></div>`
+      :`<div class="tm f" data-idx="${i}"><div class="tb">${m.h}</div></div>`
+    ).join('');
+    w.querySelectorAll('.tm.f').forEach(el=>renderMath(el));
+  }else{
+    for(let i=lastRenderedChatLen;i<S.chat.length;i++){
+      const m=S.chat[i];
+      const div=document.createElement('div');
+      div.className=m.r==='u'?'tm u':'tm f';
+      div.dataset.idx=String(i);
+      div.innerHTML=m.r==='u'?`<div class="tb ipa">${esc(m.t)}</div>`:`<div class="tb">${m.h}</div>`;
+      w.appendChild(div);
+      if(m.r==='f')renderMath(div);
+    }
+  }
+  lastRenderedChatLen=S.chat.length;
   $('tMsgs').scrollTop=$('tMsgs').scrollHeight;
 }
 async function sendTutor(){
@@ -869,9 +906,12 @@ async function sendTutor(){
   }catch{}
   finally{prog.done('Ready');}
   S.chat[loaderIdx]={r:'f',h:html||'<p>Unable to answer right now.</p>'};
-  S.tutorBusy=false;save();renderTutor();
+  S.tutorBusy=false;save();
+  const node=$('tWrap')?.querySelector(`.tm.f[data-idx="${loaderIdx}"] .tb`);
+  if(node){node.innerHTML=S.chat[loaderIdx].h;renderMath(node);$('tMsgs').scrollTop=$('tMsgs').scrollHeight;}
+  else{lastRenderedChatLen=0;renderTutor();}
 }
-function clrTutor(){S.chat=[];save();renderTutor();}
+function clrTutor(){S.chat=[];lastRenderedChatLen=0;save();renderTutor();}
 function expTutor(){const b=new Blob([S.chat.map(m=>m.t||m.h.replace(/<[^>]+>/g,'')).join('\n\n')],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='forge-tutor.txt';a.click();}
 async function snapTutorPhoto(inp){const f=inp.files?.[0];if(!f)return;S.chat.push({r:'u',t:`[Photo: ${f.name}]`});S.chat.push({r:'f',h:'Photo received.'});save();renderTutor();inp.value='';}
 $('tIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendTutor();}});
