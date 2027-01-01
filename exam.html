@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
 <title>Forge Exam Hub</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Noto+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Serif+4:wght@500;700&display=swap" rel="stylesheet">
 <script>
@@ -109,7 +110,7 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .tb{max-width:100%;min-width:0;flex:1 1 auto;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
 .tm.u .tb{flex:0 1 auto;max-width:88%;background:var(--acc);color:#fff;border-bottom-right-radius:4px;white-space:pre-wrap}
 .tm.f .tb{background:var(--card);border:1px solid var(--bdr);border-bottom-left-radius:4px;box-shadow:var(--sh)}
-.tb mjx-container,.qp mjx-container,.qsol mjx-container{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.tb mjx-container,.qp mjx-container,.qsol mjx-container,#pkAI mjx-container{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:2px 0}
 .tcode{background:var(--soft);border:1px solid var(--bdr);border-radius:8px;padding:8px;overflow:auto;font:12px ui-monospace,monospace}
 .tbl-wrap{overflow-x:auto;margin:8px 0;border-radius:10px;border:1px solid var(--bdr)}
 .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -427,16 +428,32 @@ function stripBoxDrawing(s){
     .replace(/[│┃]/g,' | ');
 }
 
+function normalizeMathText(raw){
+  return String(raw||'')
+    .replace(/<br\s*\/?>/gi,' ')
+    .replace(/\\displaystyle\s*/g,'')
+    .replace(/\\operatorname\{([^}]+)\}/g,'\\mathrm{$1}');
+}
+
 function fmtInlineMd(raw){
-  return esc(String(raw||''))
+  const clean=normalizeMathText(raw);
+  const mathTokens=[];
+  const withPlaceholders=clean.replace(/(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\))/g,m=>{
+    const idx=mathTokens.length;
+    mathTokens.push(m);
+    return `@@MATH${idx}@@`;
+  });
+  let out=esc(withPlaceholders)
     .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
     .replace(/`([^`]+)`/g,'<code>$1</code>');
+  out=out.replace(/@@MATH(\d+)@@/g,(_,i)=>esc(mathTokens[Number(i)]||''));
+  return out;
 }
 
 function mdTableToHtml(block, isIpa=false){
   const lines=block.trim().split('\n').map(l=>l.trim()).filter(Boolean);
   if(lines.length<2)return block;
-  const splitRow=line=>line.replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim());
+  const splitRow=line=>line.replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>normalizeMathText(c).trim());
   const isSep=line=>/^\|?[\s:-]+(?:\|[\s:-]+)+\|?$/.test(line);
   const headers=splitRow(lines[0]);
   const startIdx=isSep(lines[1])?2:1;
@@ -494,6 +511,7 @@ function startLiveProgress(containerOrId, initialLabel, startPct=12){
 
 function cleanPdfText(s){
   return String(s||'')
+    .replace(/<br\s*\/?>/gi,'\n')
     .replace(/<[^>]+>/g,' ')
     .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'")
     .replace(/\r/g,'')
@@ -1367,14 +1385,16 @@ async function aiPackSearch(){
   const q=$('pkQ').value.trim();
   if(isInvalidQuery(q))return toast('Type a course or topic name first.');
   searchOcwPacks(q);
-  $('pkAI').innerHTML=`<div class="card no-math" id="packLoaderHost">${progressRingHtml(15,'Searching study packs…','packRing')}</div>`;
+  $('pkAI').innerHTML=`<div class="card" id="packLoaderHost">${progressRingHtml(15,'Searching study packs…','packRing')}</div>`;
   const prog=startLiveProgress('packLoaderHost','Searching study packs…',15);
   try{
     const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:`Summarize key concepts and formulas for: ${q}`,fileContexts:getFileContexts(),mode:'fast'})});
     const j=await r.json();
     prog.done('Ready');
     lastPackSummary={query:q,text:j.text||''};
-    $('pkAI').innerHTML=`<div class="card no-math"><div class="btw" style="margin-bottom:6px"><div class="ey" style="margin:0">Study Summary</div><button class="btn bs" onclick="downloadSummaryPdf()">${SVG_DL} Summary PDF</button></div><div>${fmtTutor(j.text||'')}</div></div>`;
+    const host=$('pkAI');
+    host.innerHTML=`<div class="card"><div class="btw" style="margin-bottom:6px"><div class="ey" style="margin:0">Study Summary</div><button class="btn bs" onclick="downloadSummaryPdf()">${SVG_DL} Summary PDF</button></div><div>${fmtTutor(j.text||'')}</div></div>`;
+    renderMath(host);
   }catch{prog.done('Failed');$('pkAI').innerHTML='';}
 }
 function togRev(t){const i=S.rev.indexOf(t);if(i>=0)S.rev.splice(i,1);else S.rev.push(t);save();renderPacks();renderHome();}
