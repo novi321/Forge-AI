@@ -10,7 +10,7 @@ const PORT = process.env.PORT || 3000;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
-app.use(express.json({ limit: '4mb' }));
+app.use(express.json({ limit: '16mb' }));
 app.use(express.static(__dirname));
 
 const KENYAN_EXAM_SYSTEM_PROMPT = `
@@ -29,10 +29,27 @@ Conventions:
 const KENYAN_MARKING_SYSTEM_PROMPT = `
 STRICT EXAM MARKING PROTOCOL (v4.0)
 - Mark ONLY what is written; never infer knowledge or award sympathy/rounding marks.
+- When image/OCR evidence is provided alongside typed text, transcribe and inspect both carefully before awarding marks.
 - Apply subject conventions: calculation stages (formula, substitution, arithmetic, final answer, units, s.f., carry-forward), language/literature bands (content, organisation, language, style, target-language rules), practical/performance criteria.
 - Flag every factual error, missing working, or wrong unit directly ("incorrect", "irrelevant", "not demonstrated", "no working shown", "units missing").
 - Always return per-question breakdown, itemised reasons for lost marks, full model answer, summary table, overall result (PASS/FAIL), and a blunt 3-5 sentence Examiner's Statement.
 `.trim();
+
+function parseDataUrl(dataUrl = '') {
+  const match = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) return null;
+  return { mimeType: match[1], data: match[2] };
+}
+
+function sanitizeFilename(name, ext = '.pdf') {
+  const cleanExt = /^\.[a-z0-9]{1,6}$/i.test(ext) ? ext.toLowerCase() : '.pdf';
+  const base = String(name || 'Study_Material')
+    .replace(/\.[a-z0-9]{1,6}$/i, '')
+    .replace(/[^a-zA-Z0-9 _-]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, '_');
+  return `${base || 'Study_Material'}${cleanExt}`;
+}
 
 function toGeminiContents(history = [], message = '') {
   const contents = [];
@@ -80,16 +97,118 @@ async function callGemini({ systemInstruction, contents, responseMimeType = 'tex
   return data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
 }
 
+app.post('/api/classify-file', async (req, res) => {
+  try {
+    const {
+      name = 'Study_Material.pdf',
+      mimeType = 'application/pdf',
+      topicHint = '',
+      textExcerpt = '',
+      pageImages = []
+    } = req.body || {};
+
+    const extMatch = String(name).match(/\.(pdf|docx?|pptx?|txt|md|csv|mp4|mov|webm|mkv|avi|png|jpe?g|webp)$/i);
+    const ext = (extMatch ? extMatch[0] : '.pdf').toLowerCase();
+
+    if (!GEMINI_API_KEY) {
+      const fallbackTopic = (topicHint || name).replace(/\.[a-z0-9]{1,6}$/i, '').replace(/[_-]+/g, ' ').trim() || 'Study Material';
+      return res.json({ topic: fallbackTopic, filename: sanitizeFilename(fallbackTopic, ext), summary: textExcerpt.slice(0, 400) });
+    }
+
+    const parts = [
+      {
+        text: [
+          'Inspect this uploaded university file and determine its real content-based title and document type.',
+          'Examples: "Advanced Calculus Exam", "Phonology Notes", "Organic Chemistry Past Paper", "Operating Systems Lecture Slides".',
+          `Original filename: ${name}`,
+          `MIME type: ${mimeType}`,
+          topicHint ? `User topic hint: ${topicHint}` : '',
+          textExcerpt ? `Extracted text excerpt:\n${String(textExcerpt).slice(0, 6000)}` : '',
+          'Return ONLY valid JSON: {"topic":"...","title":"...","summary":"..."}'
+        ].filter(Boolean).join('\n')
+      }
+    ];
+
+    for (const img of Array.isArray(pageImages) ? pageImages.slice(0, 3) : []) {
+      const parsed = parseDataUrl(img);
+      if (parsed) parts.push({ inline_data: parsed });
+    }
+
+    const raw = await callGemini({
+      systemInstruction: 'You are a precise academic file archivist. Name files strictly by their actual content, never generic placeholders.',
+      contents: [{ role: 'user', parts }],
+      responseMimeType: 'application/json'
+    });
+
+    const parsed = JSON.parse(raw);
+    const title = String(parsed.title || parsed.topic || topicHint || name).trim();
+    const topic = String(parsed.topic || title).trim();
+    res.json({
+      topic,
+      filename: sanitizeFilename(title, ext),
+      summary: String(parsed.summary || '').slice(0, 800)
+    });
+  } catch (err) {
+    const fallbackTopic = (req.body?.topicHint || req.body?.name || 'Study Material').replace(/\.[a-z0-9]{1,6}$/i, '').replace(/[_-]+/g, ' ').trim();
+    const extMatch = String(req.body?.name || '').match(/\.(pdf|docx?|pptx?|txt|md|csv|mp4|mov|webm|mkv|avi|png|jpe?g|webp)$/i);
+    res.json({
+      topic: fallbackTopic,
+      filename: sanitizeFilename(fallbackTopic, (extMatch ? extMatch[0] : '.pdf').toLowerCase()),
+      summary: String(req.body?.textExcerpt || '').slice(0, 400),
+      warning: err.message
+    });
+  }
+});
+
+app.post('/api/ocr-answer', async (req, res) => {
+  try {
+    const { imageDataUrl = '', questionId = '', questionPrompt = '' } = req.body || {};
+    const parsed = parseDataUrl(imageDataUrl);
+    if (!parsed) {
+      return res.status(400).json({ error: 'Valid imageDataUrl is required.' });
+    }
+
+    const raw = await callGemini({
+      systemInstruction: [
+        'You are an accurate academic OCR & handwriting transcriber.',
+        'Transcribe handwritten or printed student answers verbatim, preserving math expressions in LaTeX (\\(...\\) / $$...$$), IPA symbols, and units.',
+        'Do not solve or invent missing steps; return ONLY valid JSON: {"transcript":"...","analysis":"..."}'
+      ].join(' '),
+      contents: [{
+        role: 'user',
+        parts: [
+          { inline_data: parsed },
+          { text: `Question ${questionId}: ${String(questionPrompt || '').slice(0, 1000)}\nTranscribe the handwritten text in this image.` }
+        ]
+      }],
+      responseMimeType: 'application/json'
+    });
+
+    const data = JSON.parse(raw);
+    res.json({
+      transcript: String(data.transcript || '').trim(),
+      analysis: String(data.analysis || '').trim()
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'OCR transcription failed.' });
+  }
+});
+
 app.post('/api/ask', async (req, res) => {
   try {
-    const { message, history = [], summary = '', activeContext = '' } = req.body || {};
+    const { message, history = [], summary = '', activeContext = '', fileContexts = [] } = req.body || {};
     if (!message || !String(message).trim()) {
       return res.status(400).json({ error: 'Message is required.' });
     }
 
+    const fileNote = Array.isArray(fileContexts) && fileContexts.length
+      ? `Uploaded files:\n${fileContexts.slice(0, 5).map(f => `- ${f.name}: ${String(f.summary || '').slice(0, 400)}`).join('\n')}`
+      : '';
+
     const memoryNote = [
       activeContext ? `Active exam/unit: ${String(activeContext).slice(0, 200)}.` : '',
-      summary ? `Earlier conversation recap: ${String(summary).slice(0, 1600)}.` : ''
+      summary ? `Earlier conversation recap: ${String(summary).slice(0, 1600)}.` : '',
+      fileNote
     ].filter(Boolean).join(' ');
 
     const systemInstruction = [
@@ -132,7 +251,7 @@ app.post('/api/exam', async (req, res) => {
     } = req.body || {};
 
     const fileContext = Array.isArray(files) && files.length
-      ? `Uploaded references: ${files.slice(0, 6).map(f => f.name).join(', ')}.`
+      ? `Uploaded references & extracted content:\n${files.slice(0, 6).map(f => `- ${f.name}: ${String(f.summary || '').slice(0, 600)}`).join('\n')}`
       : '';
 
     const systemInstruction = [
@@ -200,29 +319,37 @@ app.post('/api/mark-exam', async (req, res) => {
       'Return ONLY valid JSON with keys: items (array of {id, awarded, reasons, modelAnswer}), examinerStatement (string).'
     ].filter(Boolean).join('\n');
 
-    const payload = JSON.stringify({
-      code,
-      topic,
-      yr,
-      type,
-      passMark,
-      subjectTemplate,
-      markingScheme: String(markingScheme || '').slice(0, 4000),
-      questions: questions.map(q => ({
-        id: q.id,
-        section: q.section,
-        t: q.t,
-        m: q.m,
-        p: q.p,
-        kw: q.kw || [],
-        s: q.s || '',
-        ans: q.ans || ''
-      }))
-    });
+    const parts = [
+      {
+        text: `Mark this candidate script strictly:\n${JSON.stringify({
+          code, topic, yr, type, passMark, subjectTemplate,
+          markingScheme: String(markingScheme || '').slice(0, 4000),
+          questions: questions.map(q => ({
+            id: q.id,
+            section: q.section,
+            t: q.t,
+            m: q.m,
+            p: q.p,
+            kw: q.kw || [],
+            s: q.s || '',
+            ans: q.ans || '',
+            ocrText: q.ocrText || ''
+          }))
+        })}`
+      }
+    ];
+
+    for (const q of questions) {
+      const parsedImg = parseDataUrl(q.photoDataUrl || '');
+      if (parsedImg) {
+        parts.push({ text: `Attached handwritten image for ${q.id}:` });
+        parts.push({ inline_data: parsedImg });
+      }
+    }
 
     const raw = await callGemini({
       systemInstruction,
-      contents: [{ role: 'user', parts: [{ text: `Mark this candidate script strictly:\n${payload}` }] }],
+      contents: [{ role: 'user', parts }],
       responseMimeType: 'application/json'
     });
 
@@ -246,12 +373,11 @@ app.post('/api/canonical-name', (req, res) => {
     .replace(/\s+/g, ' ')
     .trim()
     .split(' ')
-    .slice(0, 4)
+    .slice(0, 5)
     .map(w => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''))
     .join(' ') || 'General Studies';
 
-  const filename = `${baseTopic.replace(/[^a-zA-Z0-9 & -]/g, '').trim().replace(/\s+/g, '_')}${ext}`;
-  res.json({ topic: baseTopic, filename });
+  res.json({ topic: baseTopic, filename: sanitizeFilename(baseTopic, ext) });
 });
 
 app.get('/api/download', async (req, res) => {
