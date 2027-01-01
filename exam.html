@@ -273,8 +273,8 @@ main{max-width:860px;margin:0 auto;padding:14px}
   <section id="v-packs" hidden>
     <div class="btw" style="margin-bottom:10px"><h1 style="font-size:23px">Study Packs</h1><span class="bdg gr" id="pkBdg">0 Mastered</span></div>
     <div class="row" style="margin-bottom:10px">
-      <input id="pkQ" placeholder="Search syllabus topics or ask AI..." style="flex:1;min-width:200px" oninput="renderPacks()" onkeydown="if(event.key==='Enter'){aiPackSearch()}">
-      <button class="btn pri" onclick="aiPackSearch()">AI Search</button>
+      <input id="pkQ" placeholder="Search syllabus topics…" style="flex:1;min-width:200px" oninput="renderPacks()" onkeydown="if(event.key==='Enter'){aiPackSearch()}">
+      <button class="btn pri" onclick="aiPackSearch()">Search</button>
     </div>
     <div id="pkAI"></div>
     <div class="flts" id="pkFlts"></div>
@@ -319,6 +319,9 @@ const PACKS=[
   {id:'edu',f:'Education',c:'EDF 104',t:'Communication Skills',topics:['Academic Writing','Curriculum Design']},
   {id:'sci',f:'Pure Sciences',c:'PHY 208',t:'Physics & Statistics',topics:['Carnot Efficiency','Sample Variance & SD']}
 ];
+
+const SVG_DL = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+const SVG_PRINT = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`;
 
 const HTML_BLOCKS=[];
 const TABLES=[];
@@ -387,6 +390,20 @@ function startLiveProgress(containerOrId, initialLabel, startPct=12){
       paint();
     }
   };
+}
+
+function downloadCurrentPaper(title = 'forge-exam') {
+  const sheet = document.querySelector('#hp-paper .sheet');
+  if (!sheet) return toast('No exam paper open.');
+  const styles = Array.from(document.querySelectorAll('style')).map(s => s.outerHTML).join('\n');
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title>${styles}</head><body style="padding:20px;background:#fff">${sheet.outerHTML}</body></html>`;
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.html`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Exam downloaded');
 }
 
 function fmtTutor(s){
@@ -656,7 +673,7 @@ function renderPaper(){
   const secA=ex.qs.filter(q=>q.section==='A');
   const secB=ex.qs.filter(q=>q.section!=='A');
   const renderQ=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>[${q.m} marks]</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><textarea class="qa" placeholder="Click a line to write..." data-qid="${q.id}" oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea></div>`;
-  $('hp-paper').innerHTML=`<div class="exbar no-print"><div class="row"><span class="tmr" id="tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div><div class="row"><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="window.print()">Print</button><button class="btn bs pri" onclick="submitExam()">Submit</button></div></div><article class="sheet"><div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Marks:</strong> ${mx}</div></div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderQ).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderQ).join('')}`:''}<footer class="sftr"><span>— END OF PAPER —</span><span>Total: ${mx} Marks</span></footer></article>`;
+  $('hp-paper').innerHTML=`<div class="exbar no-print"><div class="row"><span class="tmr" id="tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div><div class="row"><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="downloadCurrentPaper('${esc(ex.code+'-'+ex.topic)}')">${SVG_DL} Download</button><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="window.print()">${SVG_PRINT} Print</button><button class="btn bs pri" onclick="submitExam()">Submit</button></div></div><article class="sheet"><div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Marks:</strong> ${mx}</div></div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderQ).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderQ).join('')}`:''}<footer class="sftr"><span>— END OF PAPER —</span><span>Total: ${mx} Marks</span></footer></article>`;
   renderMath($('hp-paper'));
 }
 function setAns(id,v){const q=S.act?.qs.find(x=>x.id===id);if(q)q.ans=v;}
@@ -690,7 +707,7 @@ function viewScript(id){
   tab('hall');hv('paper');
   const secA=r.qs.filter(q=>q.section==='A'),secB=r.qs.filter(q=>q.section!=='A');
   const renderMarked=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>${q.aw}/${q.m}</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><div class="qans"><strong>Your Answer:</strong>\n${esc(q.ans||'—')}</div><div class="qsol"><strong>Worked Solution:</strong>\n${fmtTutor(q.s)}</div></div>`;
-  $('hp-paper').innerHTML=`<div class="card btw no-print"><button class="btn bs" onclick="hv('res')">&larr; Results</button><button class="btn bs pri" onclick="window.print()">Print PDF</button></div><article class="sheet"><div class="shdr"><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(r.title)} — ${r.score}/${r.max} (${r.pct}%) · Grade ${r.gr}</div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderMarked).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderMarked).join('')}`:''}${r.markingScheme?`<div class="scheme-box"><strong>MARKING SCHEME</strong>\n${fmtTutor(r.markingScheme)}</div>`:''}</article>`;
+  $('hp-paper').innerHTML=`<div class="card btw no-print"><button class="btn bs" onclick="hv('res')">&larr; Results</button><div class="row"><button class="btn bs" onclick="downloadCurrentPaper('${esc(r.code+'-'+r.title)}')">${SVG_DL} Download</button><button class="btn bs pri" onclick="window.print()">${SVG_PRINT} Print PDF</button></div></div><article class="sheet"><div class="shdr"><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(r.title)} — ${r.score}/${r.max} (${r.pct}%) · Grade ${r.gr}</div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderMarked).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderMarked).join('')}`:''}${r.markingScheme?`<div class="scheme-box"><strong>MARKING SCHEME</strong>\n${fmtTutor(r.markingScheme)}</div>`:''}</article>`;
   renderMath($('hp-paper'));
 }
 
