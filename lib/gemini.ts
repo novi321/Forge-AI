@@ -12,7 +12,7 @@ export async function callGemini(payload: any) {
     for (let attempt = 0; attempt < KEYS.length; attempt++) {
       const key = KEYS[keyIndex++ % KEYS.length];
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${key}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -33,7 +33,10 @@ export async function callGemini(payload: any) {
   if (process.env.GROQ_API_KEY) {
     const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
     const text =
-      payload?.contents?.[0]?.parts?.map((p: any) => p.text || '').join(' ') || '';
+      payload?.contents?.[0]?.parts
+        ?.map((p: any) => p.text || '')
+        .filter(Boolean)
+        .join(' ') || '';
     const sys = payload?.systemInstruction?.parts?.[0]?.text || '';
 
     const chat = await groq.chat.completions.create({
