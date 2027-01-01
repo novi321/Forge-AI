@@ -658,7 +658,7 @@ async function uploadToCloudinary(file){
 
 const saveUser=async()=>{
   if(!S.prof)return;
-  const payload={prof:S.prof,theme:S.theme,rev:S.rev,bm:S.bm,res:S.res,chat:S.chat,gpa:S.gpa,files:S.files};
+  const payload={prof:S.prof,theme:S.theme,rev:S.rev,bm:S.bm,res:S.res,chat:S.chat.slice(-40),gpa:S.gpa,files:S.files};
   const a=allAccounts();a[S.prof.phone]=payload;saveAccounts(a);
   try{const f=getFB();if(f&&f.uid)await f.set(f.ref(f.db,'users/'+f.uid+'/examProfile'),payload);}catch{}
 };
@@ -679,6 +679,7 @@ function loginAccount(){const p=normPhone($('lPhone').value);if(!p)return toast(
 function loadUser(p){
   const a=allAccounts()[p];if(!a)return;
   S.prof=a.prof;S.rev=a.rev||[];S.bm=a.bm||[];S.res=a.res||[];S.chat=a.chat||[];S.gpa=a.gpa||[];S.files=a.files||[];
+  lastRenderedChatLen=0;
   if(a.theme){S.theme=a.theme;document.documentElement.dataset.theme=S.theme;}
   LS.s('fg3_last',p);
 }
@@ -893,27 +894,41 @@ function renderTutor(){
 }
 async function sendTutor(){
   const ta=$('tIn'),t=ta.value.trim();if(!t||S.tutorBusy)return;
-  S.tutorBusy=true;S.chat.push({r:'u',t});ta.value='';ta.style.height='auto';
+  S.tutorBusy=true;
+
+  const history=S.chat
+    .filter(m=>m.raw||m.t)
+    .slice(-10)
+    .map(m=>({
+      role:m.r==='u'?'user':'assistant',
+      content:m.r==='u'?m.t:String(m.raw||'').slice(0,1800)
+    }));
+
+  S.chat.push({r:'u',t});ta.value='';ta.style.height='auto';
   const loaderIdx=S.chat.length;
-  S.chat.push({r:'f',h:progressRingHtml(12,'Mr Forge is thinking…','tutorLiveRing')});
+  S.chat.push({r:'f',h:progressRingHtml(12,'Mr Forge is thinking…','tutorLiveRing'),raw:''});
   renderTutor();
   const prog=startLiveProgress('tutorLiveRing','Mr Forge is thinking…',12);
-  let html='';
+  let html='',raw='';
   try{
-    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:t,mode:'fast'})});
+    const r=await fetch('/api/ask',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message:t,history,mode:'fast'})
+    });
     const j=await r.json().catch(()=>({}));
-    if(r.ok&&j.text)html=fmtTutor(j.text);
+    if(r.ok&&j.text){raw=j.text;html=fmtTutor(j.text);}
   }catch{}
   finally{prog.done('Ready');}
-  S.chat[loaderIdx]={r:'f',h:html||'<p>Unable to answer right now.</p>'};
+  S.chat[loaderIdx]={r:'f',h:html||'<p>Unable to answer right now.</p>',raw};
   S.tutorBusy=false;save();
   const node=$('tWrap')?.querySelector(`.tm.f[data-idx="${loaderIdx}"] .tb`);
   if(node){node.innerHTML=S.chat[loaderIdx].h;renderMath(node);$('tMsgs').scrollTop=$('tMsgs').scrollHeight;}
   else{lastRenderedChatLen=0;renderTutor();}
 }
 function clrTutor(){S.chat=[];lastRenderedChatLen=0;save();renderTutor();}
-function expTutor(){const b=new Blob([S.chat.map(m=>m.t||m.h.replace(/<[^>]+>/g,'')).join('\n\n')],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='forge-tutor.txt';a.click();}
-async function snapTutorPhoto(inp){const f=inp.files?.[0];if(!f)return;S.chat.push({r:'u',t:`[Photo: ${f.name}]`});S.chat.push({r:'f',h:'Photo received.'});save();renderTutor();inp.value='';}
+function expTutor(){const b=new Blob([S.chat.map(m=>m.t||m.raw||m.h.replace(/<[^>]+>/g,'')).join('\n\n')],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='forge-tutor.txt';a.click();}
+async function snapTutorPhoto(inp){const f=inp.files?.[0];if(!f)return;S.chat.push({r:'u',t:`[Photo: ${f.name}]`});S.chat.push({r:'f',h:'Photo received.',raw:'Photo received.'});save();renderTutor();inp.value='';}
 $('tIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendTutor();}});
 
 function genCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:6},()=>c[Math.floor(Math.random()*c.length)]).join('');}
