@@ -48,6 +48,11 @@ const OCW_ALLOWED_HOSTS = new Set([
   'openlibrary.org'
 ]);
 
+const DOWNLOAD_ALLOWED_HOSTS = new Set([
+  ...OCW_ALLOWED_HOSTS,
+  'res.cloudinary.com'
+]);
+
 const OCW_CURATED_CATALOG = [
   {
     id: 'mit-18-06',
@@ -94,7 +99,7 @@ const OCW_CURATED_CATALOG = [
 const OCW_SEARCH_CACHE = new Map();
 const OCW_SEARCH_TTL_MS = 1000 * 60 * 15;
 
-const OCW_PDF_CACHE = new Map(); // url -> { buf, expiresAt }
+const OCW_PDF_CACHE = new Map(); // url -> { buf, expiresAt } (insertion order = LRU via delete/set on hit)
 const OCW_CACHE_TTL_MS = 1000 * 60 * 30;
 const OCW_MAX_CACHE_BYTES = 25 * 1024 * 1024;
 const OCW_MAX_CACHED_ITEM_BYTES = 8 * 1024 * 1024;
@@ -123,23 +128,23 @@ function getCachedOcwPdf(url) {
     OCW_PDF_CACHE.delete(url);
     return null;
   }
-  // Refresh LRU order
+  // Keep LRU order accurate; do not remove this delete/set pair as "dead code".
   OCW_PDF_CACHE.delete(url);
   OCW_PDF_CACHE.set(url, entry);
   return entry.buf;
 }
 
-function isAllowedOcwHost(hostname = '') {
+function isHostInSet(hostname = '', allowSet = OCW_ALLOWED_HOSTS) {
   const host = String(hostname || '').toLowerCase();
   if (!host) return false;
-  if (OCW_ALLOWED_HOSTS.has(host)) return true;
-  return Array.from(OCW_ALLOWED_HOSTS).some(h => host.endsWith(`.${h}`));
+  if (allowSet.has(host)) return true;
+  return Array.from(allowSet).some(h => host.endsWith(`.${h}`));
 }
 
 function isAllowedOcwUrl(rawUrl = '') {
   try {
     const u = new URL(String(rawUrl));
-    return u.protocol === 'https:' && isAllowedOcwHost(u.hostname);
+    return u.protocol === 'https:' && isHostInSet(u.hostname, OCW_ALLOWED_HOSTS);
   } catch {
     return false;
   }
@@ -168,7 +173,9 @@ function isPublicUnicast(rawIp = '') {
   return false;
 }
 
-async function assertSafePdfUrl(rawUrl, { requirePdfExtension = false } = {}) {
+// Intentionally keep requirePdfExtension=false so tokenized/CDN PDF URLs without
+// a trailing .pdf pathname are not falsely rejected; magic-byte checks catch HTML.
+async function assertSafeUrl(rawUrl, { requirePdfExtension = false, allowSet = OCW_ALLOWED_HOSTS } = {}) {
   let url;
   try {
     url = new URL(String(rawUrl));
@@ -176,7 +183,7 @@ async function assertSafePdfUrl(rawUrl, { requirePdfExtension = false } = {}) {
     throw new Error('Invalid URL');
   }
   if (url.protocol !== 'https:') throw new Error('Only HTTPS allowed');
-  if (!isAllowedOcwHost(url.hostname)) throw new Error('Host not in allowlist');
+  if (!isHostInSet(url.hostname, allowSet)) throw new Error('Host not in allowlist');
   if (requirePdfExtension && !url.pathname.toLowerCase().endsWith('.pdf')) {
     throw new Error('Path must end with .pdf');
   }
@@ -198,15 +205,19 @@ async function fetchWithTimeout(url, opts = {}, ms = 7000) {
   }
 }
 
-async function fetchSafePdfWithRedirects(rawUrl, maxHops = 3, { requirePdfExtension = false } = {}) {
-  let currentUrl = await assertSafePdfUrl(rawUrl, { requirePdfExtension });
+async function fetchSafeWithRedirects(
+  rawUrl,
+  maxHops = 3,
+  { requirePdfExtension = false, requirePdfMagic = true, allowSet = OCW_ALLOWED_HOSTS } = {}
+) {
+  let currentUrl = await assertSafeUrl(rawUrl, { requirePdfExtension, allowSet });
 
   for (let hop = 0; hop <= maxHops; hop++) {
     const upstream = await fetchWithTimeout(currentUrl, { redirect: 'manual' }, 15000);
     if (upstream.status >= 300 && upstream.status < 400) {
       const location = upstream.headers.get('location');
       if (!location) throw new Error('Redirect without Location');
-      currentUrl = await assertSafePdfUrl(new URL(location, currentUrl).href, { requirePdfExtension });
+      currentUrl = await assertSafeUrl(new URL(location, currentUrl).href, { requirePdfExtension, allowSet });
       continue;
     }
     if (!upstream.ok || !upstream.body) {
@@ -215,12 +226,13 @@ async function fetchSafePdfWithRedirects(rawUrl, maxHops = 3, { requirePdfExtens
 
     const reader = upstream.body.getReader();
     const { value, done } = await reader.read();
-    if (done || !value || value.byteLength < 5) {
+    if (done || !value || value.byteLength === 0) {
       throw new Error('Empty body');
     }
-    const head = Buffer.from(value.subarray(0, 5)).toString('latin1');
-    if (head !== '%PDF-') {
-      throw new Error('Upstream is not a PDF');
+    if (requirePdfMagic) {
+      if (value.byteLength < 5) throw new Error('Empty body');
+      const head = Buffer.from(value.subarray(0, 5)).toString('latin1');
+      if (head !== '%PDF-') throw new Error('Upstream is not a PDF');
     }
 
     const body = new ReadableStream({
@@ -241,10 +253,15 @@ async function fetchSafePdfWithRedirects(rawUrl, maxHops = 3, { requirePdfExtens
       }
     });
 
+    // finalUrl was already validated by assertSafeUrl() on the terminal hop.
     return { upstream, body, finalUrl: currentUrl };
   }
 
   throw new Error('Too many redirects');
+}
+
+async function fetchSafePdfWithRedirects(rawUrl, maxHops = 3, opts = {}) {
+  return fetchSafeWithRedirects(rawUrl, maxHops, { ...opts, requirePdfMagic: true });
 }
 
 async function verifyPdfCandidate(pdfUrl) {
@@ -301,7 +318,7 @@ async function callGemini({ systemInstruction, contents, responseMimeType = 'tex
   if (!GEMINI_API_KEY) {
     throw new Error('GEMINI_API_KEY is not configured on the server.');
   }
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
   const body = {
     systemInstruction: { parts: [{ text: systemInstruction }] },
     contents,
@@ -309,7 +326,10 @@ async function callGemini({ systemInstruction, contents, responseMimeType = 'tex
   };
   const resp = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': GEMINI_API_KEY
+    },
     body: JSON.stringify(body)
   });
   if (!resp.ok) {
@@ -660,10 +680,10 @@ app.post('/api/ocw-search', async (req, res) => {
   res.json({ results: finalResults });
 });
 
-async function streamOrServeOcwPdf(req, res, { disposition, filename = 'OCW_Study_Pack.pdf' }) {
+async function streamOrServeOcwPdf(req, res, { disposition }) {
   const rawUrl = String(req.query.url || '');
   try {
-    await assertSafePdfUrl(rawUrl);
+    await assertSafeUrl(rawUrl, { allowSet: OCW_ALLOWED_HOSTS });
   } catch (err) {
     return res.status(403).json({ error: err.message || 'URL host is not on the OCW allowlist.' });
   }
@@ -677,7 +697,7 @@ async function streamOrServeOcwPdf(req, res, { disposition, filename = 'OCW_Stud
   }
 
   try {
-    const { body } = await fetchSafePdfWithRedirects(rawUrl, 3);
+    const { body } = await fetchSafePdfWithRedirects(rawUrl, 3, { allowSet: OCW_ALLOWED_HOSTS });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', disposition);
     res.setHeader('X-OCW-Cache', 'MISS');
@@ -724,13 +744,13 @@ app.get('/api/ocw-stream', async (req, res) => {
 
 app.get('/api/ocw-pdf', async (req, res) => {
   const safeName = String(req.query.name || 'OCW_Study_Pack.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
-  return streamOrServeOcwPdf(req, res, { disposition: `attachment; filename="${safeName}"`, filename: safeName });
+  return streamOrServeOcwPdf(req, res, { disposition: `attachment; filename="${safeName}"` });
 });
 
 app.post('/api/ocw-ingest', async (req, res) => {
   try {
     const rawUrl = String(req.body?.url || '');
-    const safeUrl = await assertSafePdfUrl(rawUrl);
+    const safeUrl = await assertSafeUrl(rawUrl, { allowSet: OCW_ALLOWED_HOSTS });
     const r = await fetchWithTimeout(safeUrl, { redirect: 'follow' }, 8000);
     if (!r.ok || !isAllowedOcwUrl(r.url)) return res.status(502).json({ error: 'Failed to fetch OCW page.' });
     const html = await r.text();
@@ -749,22 +769,28 @@ app.post('/api/ocw-ingest', async (req, res) => {
 });
 
 app.get('/api/download', async (req, res) => {
+  const rawUrl = String(req.query.url || '');
+  const safeName = String(req.query.name || 'Study_Material.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+
   try {
-    const rawUrl = String(req.query.url || '');
-    const safeName = String(req.query.name || 'Study_Material.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
-    if (!/^https?:\/\//i.test(rawUrl)) {
-      return res.status(400).send('Invalid file URL.');
-    }
-    const upstream = await fetch(rawUrl);
-    if (!upstream.ok) {
-      return res.status(502).send('Failed to fetch remote file.');
-    }
-    const buf = Buffer.from(await upstream.arrayBuffer());
-    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/octet-stream');
+    const { upstream, body } = await fetchSafeWithRedirects(rawUrl, 3, {
+      requirePdfMagic: false,
+      allowSet: DOWNLOAD_ALLOWED_HOSTS
+    });
+    const contentType = upstream.headers.get('content-type') || 'application/octet-stream';
+    res.setHeader('Content-Type', contentType);
     res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
-    res.send(buf);
-  } catch {
-    res.status(500).send('Download error.');
+
+    const nodeStream = Readable.fromWeb(body);
+    nodeStream.on('error', () => {
+      if (!res.headersSent) res.status(502).json({ error: 'Upstream download stream interrupted.' });
+      else res.end();
+    });
+    nodeStream.pipe(res);
+  } catch (err) {
+    const msg = err?.message || 'Download error.';
+    const status = /Invalid URL|HTTPS|allowlist|private IP/i.test(msg) ? 403 : 502;
+    if (!res.headersSent) res.status(status).json({ error: msg });
   }
 });
 
