@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Forge Exam Hub — Study Packs &amp; OCW</title>
+  <title>Forge Exam Hub — Study Packs, Tutor &amp; Exams</title>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <style>
     :root {
@@ -23,25 +23,43 @@
       line-height: 1.5;
     }
     .wrap {
-      max-width: 920px;
-      margin: 32px auto;
-      padding: 0 16px 64px;
+      max-width: 960px;
+      margin: 28px auto;
+      padding: 0 16px 72px;
     }
-    .search-row {
+    header.top {
       display: flex;
-      gap: 10px;
-      margin-bottom: 12px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
     }
-    input[type="search"] {
-      flex: 1;
-      padding: 12px 14px;
+    header.top a { color: var(--accent); text-decoration: none; font-size: 0.92rem; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 9px 14px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--panel);
       color: var(--text);
-      font-size: 1rem;
+      cursor: pointer;
+      font-weight: 600;
     }
-    button {
+    .tab-btn.active { background: var(--accent); color: #07111a; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .search-row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    input, textarea, select {
+      padding: 11px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 0.98rem;
+    }
+    input[type="search"] { flex: 1; min-width: 220px; }
+    textarea { width: 100%; min-height: 110px; resize: vertical; }
+    button.action {
       padding: 10px 16px;
       border-radius: 8px;
       border: 1px solid var(--border);
@@ -51,31 +69,22 @@
       cursor: pointer;
     }
     button.secondary {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
       background: transparent;
       color: var(--text);
+      cursor: pointer;
     }
-    .status {
-      min-height: 22px;
-      color: var(--muted);
-      font-size: 0.92rem;
-      margin-bottom: 16px;
-    }
-    .ocw-grid {
-      display: grid;
-      gap: 12px;
-    }
-    .ocw-card {
+    .status { min-height: 22px; color: var(--muted); font-size: 0.92rem; margin-bottom: 14px; }
+    .ocw-grid { display: grid; gap: 12px; }
+    .ocw-card, .box {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 16px;
     }
-    .ocw-card-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-    }
+    .ocw-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
     .ocw-card h4 { margin: 0; font-size: 1.05rem; }
     .ocw-badge {
       font-size: 0.78rem;
@@ -87,12 +96,7 @@
     }
     .ocw-meta { color: var(--muted); font-size: 0.86rem; margin: 6px 0; }
     .ocw-summary { margin: 8px 0 12px; }
-    .ocw-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
+    .ocw-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .ocw-actions a {
       color: var(--accent);
       text-decoration: none;
@@ -108,8 +112,8 @@
       padding: 20px;
       text-align: center;
     }
-    .ai-output {
-      margin-top: 24px;
+    .output {
+      margin-top: 16px;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -117,35 +121,84 @@
       white-space: pre-wrap;
       font-size: 0.94rem;
     }
-    .ai-output:empty { display: none; }
+    .output:empty { display: none; }
+    .row-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 10px; }
   </style>
 </head>
 <body>
   <main class="wrap">
-    <h1>Forge Exam Hub — Study Packs</h1>
+    <header class="top">
+      <div>
+        <h1 style="margin:0;">Forge Exam Hub</h1>
+        <small style="color:var(--muted);">University of Astral</small>
+      </div>
+      <a href="/">← Home</a>
+    </header>
 
-    <form id="ocw-search-form" class="search-row">
-      <input
-        id="ocw-query-input"
-        type="search"
-        placeholder="Search OCW, textbooks, or topics (e.g., Linear Algebra, Geography of Africa)"
-        autocomplete="off"
-        required
-      />
-      <button type="submit">Search</button>
-      <button type="button" id="ocw-clear-btn" class="secondary">Clear</button>
-    </form>
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="packs">Study Packs</button>
+      <button type="button" class="tab-btn" data-tab="tutor">Mr Forge Tutor</button>
+      <button type="button" class="tab-btn" data-tab="exam">Exam Setter</button>
+    </nav>
 
-    <div id="ocw-status" class="status" role="status" aria-live="polite"></div>
-    <section id="ocw-results" class="ocw-grid" aria-label="OpenCourseWare results"></section>
-    <pre id="ocw-ai-output" class="ai-output" aria-live="polite"></pre>
+    <section id="tab-packs" class="panel active">
+      <form id="ocw-search-form" class="search-row">
+        <input
+          id="ocw-query-input"
+          type="search"
+          placeholder="Search OCW, textbooks, or topics (e.g., Linear Algebra, Geography of Africa)"
+          autocomplete="off"
+          required
+        />
+        <button type="submit" class="action">Search</button>
+        <button type="button" id="ocw-clear-btn" class="secondary">Clear</button>
+      </form>
+      <div id="ocw-status" class="status" role="status" aria-live="polite"></div>
+      <section id="ocw-results" class="ocw-grid" aria-label="OpenCourseWare results"></section>
+      <pre id="ocw-ai-output" class="output" aria-live="polite"></pre>
+    </section>
+
+    <section id="tab-tutor" class="panel">
+      <form id="tutor-form" class="box">
+        <div class="row-2">
+          <input id="tutor-context" type="text" placeholder="Active unit / exam context (optional)" />
+        </div>
+        <textarea id="tutor-input" placeholder="Ask Mr Forge a question or request a quiz..." required></textarea>
+        <div style="margin-top:10px; display:flex; gap:10px;">
+          <button type="submit" class="action">Ask Mr Forge</button>
+          <button type="button" id="tutor-reset" class="secondary">Reset History</button>
+        </div>
+      </form>
+      <div id="tutor-status" class="status"></div>
+      <pre id="tutor-output" class="output"></pre>
+    </section>
+
+    <section id="tab-exam" class="panel">
+      <form id="exam-form" class="box">
+        <div class="row-2">
+          <input id="exam-code" type="text" value="AST 201" placeholder="Unit Code" required />
+          <input id="exam-topic" type="text" placeholder="Topic (e.g., Linear Algebra)" required />
+          <input id="exam-marks" type="number" value="70" min="20" max="200" />
+        </div>
+        <button type="submit" class="action">Generate Exam Paper</button>
+      </form>
+      <div id="exam-status" class="status"></div>
+      <pre id="exam-output" class="output"></pre>
+    </section>
   </main>
 
   <script>
-    const OCW_CLIENT_STATE = {
-      results: [],
-      query: ''
-    };
+    const OCW_CLIENT_STATE = { results: [], query: '' };
+    const TUTOR_HISTORY = [];
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+      });
+    });
 
     function sanitizeSlug(value = 'study-pack') {
       return String(value)
@@ -266,31 +319,12 @@
       const win = window.open('', '_blank', 'noopener');
       if (!win) return;
       const topicLis = cleanTopics.map(t => `<li>${escapeHtml(t)}</li>`).join('');
-      win.document.write(`<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>${escapeHtml(cleanTitle)}</title>
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; line-height: 1.55; color: #161616; }
-    .meta { color: #555; font-size: 0.9rem; border-bottom: 1px solid #ddd; padding-bottom: 10px; margin-bottom: 18px; }
-    pre { white-space: pre-wrap; font-family: inherit; }
-  </style>
-</head>
-<body>
-  <h1>${escapeHtml(cleanTitle)}</h1>
-  <div class="meta">${escapeHtml(cleanMeta)}</div>
-  <h2>Extracted Study Content</h2>
-  <pre>${escapeHtml(cleanBody)}</pre>
-  ${topicLis ? `<h2>Core Topics &amp; Syllabus Outline</h2><ul>${topicLis}</ul>` : ''}
-</body>
-</html>`);
+      win.document.write(`<!doctype html><html><head><meta charset="utf-8" /><title>${escapeHtml(cleanTitle)}</title></head><body><h1>${escapeHtml(cleanTitle)}</h1><p>${escapeHtml(cleanMeta)}</p><pre style="white-space:pre-wrap;">${escapeHtml(cleanBody)}</pre>${topicLis ? `<ul>${topicLis}</ul>` : ''}</body></html>`);
       win.document.close();
     }
 
     async function fetchIngestedContent(courseUrl) {
-      const endpoint = `/api/ocw-ingest?url=${encodeURIComponent(courseUrl)}`;
-      const res = await fetch(endpoint);
+      const res = await fetch(`/api/ocw-ingest?url=${encodeURIComponent(courseUrl)}`);
       if (!res.ok) {
         const errPayload = await res.json().catch(() => ({}));
         throw new Error(errPayload.error || `Ingest failed (${res.status})`);
@@ -304,9 +338,7 @@
       if (!item) return;
 
       const slug = sanitizeSlug(item.title);
-      const setStatus = msg => {
-        if (statusEl) statusEl.textContent = msg;
-      };
+      const setStatus = msg => { if (statusEl) statusEl.textContent = msg; };
 
       if (item.verifiedPdf && item.pdfUrl) {
         const streamUrl = `/api/ocw-pdf?url=${encodeURIComponent(item.pdfUrl)}&name=${encodeURIComponent(`${slug}.pdf`)}`;
@@ -320,9 +352,7 @@
       if (item.courseUrl) {
         try {
           const ingested = await fetchIngestedContent(item.courseUrl);
-          if (ingested.length > bodyText.length) {
-            bodyText = ingested;
-          }
+          if (ingested.length > bodyText.length) bodyText = ingested;
         } catch (err) {
           setStatus(`Could not ingest full page (${err.message}). Using available summary.`);
         }
@@ -342,9 +372,7 @@
       const item = OCW_CLIENT_STATE.results[index];
       if (!item) return;
 
-      const setStatus = msg => {
-        if (statusEl) statusEl.textContent = msg;
-      };
+      const setStatus = msg => { if (statusEl) statusEl.textContent = msg; };
       setStatus(`Generating AI study pack for "${item.title}"…`);
 
       const prompt = [
@@ -357,21 +385,14 @@
       const res = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: prompt,
-          activeContext: `Study Pack: ${item.title}`
-        })
+        body: JSON.stringify({ message: prompt, activeContext: `Study Pack: ${item.title}` })
       });
-
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.text) {
         setStatus(data.error || 'AI study pack generation failed.');
         return;
       }
-
-      if (outputEl) {
-        outputEl.textContent = data.text;
-      }
+      if (outputEl) outputEl.textContent = data.text;
 
       buildStudyPackPdf({
         title: `${item.title} — AI Study Pack`,
@@ -391,7 +412,7 @@
         container.innerHTML = `
           <div class="ocw-empty">
             <p>No verified OCW matches yet. You can still generate a Study Pack PDF from AI search.</p>
-            <button type="button" data-ai-query="true">Generate AI Study Pack for "${escapeHtml(OCW_CLIENT_STATE.query || 'Topic')}"</button>
+            <button type="button" class="action" data-ai-query="true">Generate AI Study Pack for "${escapeHtml(OCW_CLIENT_STATE.query || 'Topic')}"</button>
           </div>
         `;
         return;
@@ -417,8 +438,8 @@
             <p class="ocw-summary">${escapeHtml(normalizeStudyText(item.summary || ''))}</p>
             <div class="ocw-actions">
               ${previewLink}
-              <button type="button" data-ocw-download="${idx}">${hasVerifiedPdf ? 'Download PDF' : 'Ingest & Download PDF'}</button>
-              <button type="button" data-ocw-ai="${idx}">AI Study Pack</button>
+              <button type="button" class="action" data-ocw-download="${idx}">${hasVerifiedPdf ? 'Download PDF' : 'Ingest & Download PDF'}</button>
+              <button type="button" class="secondary" data-ocw-ai="${idx}">AI Study Pack</button>
               ${sourceLink}
             </div>
           </article>
@@ -427,15 +448,9 @@
 
       container.onclick = async event => {
         const dlBtn = event.target.closest('[data-ocw-download]');
-        if (dlBtn) {
-          await handleOcwDownload(Number(dlBtn.dataset.ocwDownload), options);
-          return;
-        }
+        if (dlBtn) return handleOcwDownload(Number(dlBtn.dataset.ocwDownload), options);
         const aiBtn = event.target.closest('[data-ocw-ai]');
-        if (aiBtn) {
-          await generateAiStudyPack(Number(aiBtn.dataset.ocwAi), options);
-          return;
-        }
+        if (aiBtn) return generateAiStudyPack(Number(aiBtn.dataset.ocwAi), options);
         const aiQueryBtn = event.target.closest('[data-ai-query]');
         if (aiQueryBtn && OCW_CLIENT_STATE.query) {
           OCW_CLIENT_STATE.results = [{
@@ -451,49 +466,96 @@
       };
     }
 
-    async function runOcwSearch(query, { container, statusEl, outputEl, limit = 8 } = {}) {
+    async function runOcwSearch(query, options) {
       const trimmed = String(query || '').trim();
       OCW_CLIENT_STATE.query = trimmed;
-      if (statusEl) statusEl.textContent = trimmed ? `Searching for "${trimmed}"…` : '';
-
+      if (options.statusEl) options.statusEl.textContent = trimmed ? `Searching for "${trimmed}"…` : '';
       const res = await fetch('/api/ocw-search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: trimmed, limit })
+        body: JSON.stringify({ query: trimmed, limit: options.limit || 8 })
       });
       const data = await res.json().catch(() => ({ results: [] }));
-      renderOcwResults(container, data.results || [], { statusEl, outputEl });
-      if (statusEl) statusEl.textContent = '';
+      renderOcwResults(options.container, data.results || [], options);
+      if (options.statusEl) options.statusEl.textContent = '';
     }
 
-    const form = document.getElementById('ocw-search-form');
-    const input = document.getElementById('ocw-query-input');
-    const clearBtn = document.getElementById('ocw-clear-btn');
-    const container = document.getElementById('ocw-results');
-    const statusEl = document.getElementById('ocw-status');
-    const outputEl = document.getElementById('ocw-ai-output');
-    const options = { container, statusEl, outputEl, limit: 8 };
+    const packOptions = {
+      container: document.getElementById('ocw-results'),
+      statusEl: document.getElementById('ocw-status'),
+      outputEl: document.getElementById('ocw-ai-output'),
+      limit: 8
+    };
 
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      const query = input.value.trim();
-      if (!query) return;
-      outputEl.textContent = '';
-      await runOcwSearch(query, options);
+    document.getElementById('ocw-search-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const q = document.getElementById('ocw-query-input').value.trim();
+      if (!q) return;
+      packOptions.outputEl.textContent = '';
+      await runOcwSearch(q, packOptions);
     });
 
-    clearBtn.addEventListener('click', () => {
+    document.getElementById('ocw-clear-btn').addEventListener('click', () => {
+      document.getElementById('ocw-query-input').value = '';
+      packOptions.outputEl.textContent = '';
+      packOptions.statusEl.textContent = '';
+      renderOcwResults(packOptions.container, [], packOptions);
+    });
+
+    document.getElementById('tutor-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const input = document.getElementById('tutor-input');
+      const status = document.getElementById('tutor-status');
+      const output = document.getElementById('tutor-output');
+      const activeContext = document.getElementById('tutor-context').value.trim();
+      const message = input.value.trim();
+      if (!message) return;
+
+      status.textContent = 'Mr Forge is thinking…';
+      const res = await fetch('/api/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, history: TUTOR_HISTORY, activeContext })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        status.textContent = data.error || `Error ${res.status}`;
+        return;
+      }
+      TUTOR_HISTORY.push({ role: 'user', content: message }, { role: 'assistant', content: data.text || '' });
+      output.textContent = data.text || '';
       input.value = '';
-      outputEl.textContent = '';
-      statusEl.textContent = '';
-      renderOcwResults(container, [], options);
+      status.textContent = '';
     });
 
-    const initialQuery = new URLSearchParams(window.location.search).get('q');
-    if (initialQuery) {
-      input.value = initialQuery;
-      runOcwSearch(initialQuery, options);
-    }
+    document.getElementById('tutor-reset').addEventListener('click', () => {
+      TUTOR_HISTORY.length = 0;
+      document.getElementById('tutor-output').textContent = '';
+      document.getElementById('tutor-status').textContent = 'History cleared.';
+    });
+
+    document.getElementById('exam-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const status = document.getElementById('exam-status');
+      const output = document.getElementById('exam-output');
+      const code = document.getElementById('exam-code').value.trim();
+      const topic = document.getElementById('exam-topic').value.trim();
+      const totalMarks = Number(document.getElementById('exam-marks').value) || 70;
+
+      status.textContent = 'Generating examination paper…';
+      const res = await fetch('/api/exam', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, topic, totalMarks })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        status.textContent = data.error || `Error ${res.status}`;
+        return;
+      }
+      output.textContent = JSON.stringify(data, null, 2);
+      status.textContent = '';
+    });
   </script>
 </body>
 </html>
