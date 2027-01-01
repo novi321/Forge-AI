@@ -35,6 +35,97 @@ STRICT EXAM MARKING PROTOCOL (v4.0)
 - Always return per-question breakdown, itemised reasons for lost marks, full model answer, summary table, overall result (PASS/FAIL), and a blunt 3-5 sentence Examiner's Statement.
 `.trim();
 
+const OCW_ALLOWED_HOSTS = new Set([
+  'ocw.mit.edu',
+  'openstax.org',
+  'archive.org',
+  'ia800000.us.archive.org',
+  'oercommons.org'
+]);
+
+const OCW_CURATED_CATALOG = [
+  {
+    id: 'mit-18-06',
+    title: 'Linear Algebra (18.06SC)',
+    provider: 'MIT OpenCourseWare',
+    license: 'CC BY-NC-SA 4.0',
+    courseUrl: 'https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/',
+    pdfUrl: '',
+    summary: 'Matrix factorizations, eigenvalues, eigenvectors, orthogonality, SVD, and applications.',
+    topics: ['Row Reduction & Rank', 'Eigenvalues & Diagonalization', 'Singular Value Decomposition']
+  },
+  {
+    id: 'mit-18-01',
+    title: 'Single Variable Calculus (18.01SC)',
+    provider: 'MIT OpenCourseWare',
+    license: 'CC BY-NC-SA 4.0',
+    courseUrl: 'https://ocw.mit.edu/courses/18-01sc-single-variable-calculus-fall-2010/',
+    pdfUrl: '',
+    summary: 'Limits, derivatives, integration techniques, series, and differential equations.',
+    topics: ['Chain Rule & Implicit Differentiation', 'Integration by Parts', 'Taylor Series']
+  },
+  {
+    id: 'mit-24-900',
+    title: 'Introduction to Linguistics (24.900)',
+    provider: 'MIT OpenCourseWare',
+    license: 'CC BY-NC-SA 4.0',
+    courseUrl: 'https://ocw.mit.edu/courses/24-900-introduction-to-linguistics-fall-2012/',
+    pdfUrl: '',
+    summary: 'Phonetics, phonology, morphology, syntax, semantics, and language acquisition.',
+    topics: ['IPA & Articulatory Phonetics', 'Phonological Rules & Alternations', 'Phrase Structure']
+  },
+  {
+    id: 'openstax-calc-1',
+    title: 'Calculus Volume 1',
+    provider: 'OpenStax',
+    license: 'CC BY 4.0',
+    courseUrl: 'https://openstax.org/details/books/calculus-volume-1',
+    pdfUrl: '',
+    summary: 'Functions, limits, derivatives, applications of derivatives, and integration.',
+    topics: ['Limits & Continuity', 'Mean Value Theorem', 'Definite Integrals']
+  }
+];
+
+function isAllowedOcwUrl(rawUrl = '') {
+  try {
+    const u = new URL(String(rawUrl));
+    if (u.protocol !== 'https:') return false;
+    const host = u.hostname.toLowerCase();
+    if (OCW_ALLOWED_HOSTS.has(host)) return true;
+    return Array.from(OCW_ALLOWED_HOSTS).some(h => host.endsWith(`.${h}`));
+  } catch {
+    return false;
+  }
+}
+
+async function fetchWithTimeout(url, opts = {}, ms = 7000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { ...opts, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function verifyPdfCandidate(pdfUrl) {
+  if (!isAllowedOcwUrl(pdfUrl)) return false;
+  try {
+    const r = await fetchWithTimeout(pdfUrl, {
+      method: 'GET',
+      headers: { Range: 'bytes=0-1023' },
+      redirect: 'follow'
+    }, 5000);
+    if (!r.ok || !isAllowedOcwUrl(r.url)) return false;
+    const ct = (r.headers.get('content-type') || '').toLowerCase();
+    const buf = Buffer.from(await r.arrayBuffer());
+    const looksLikePdf = buf.subarray(0, 5).toString('utf8') === '%PDF-';
+    return ct.includes('application/pdf') || looksLikePdf;
+  } catch {
+    return false;
+  }
+}
+
 function parseDataUrl(dataUrl = '') {
   const match = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
   if (!match) return null;
@@ -48,7 +139,7 @@ function sanitizeFilename(name, ext = '.pdf') {
     .replace(/[^a-zA-Z0-9 _-]+/g, ' ')
     .trim()
     .replace(/\s+/g, '_');
-  return `${base || 'Study_Material'}${cleanExt}`;
+  return `${base \vert{}\vert{} 'Study_Material'}${cleanExt}`;
 }
 
 function toGeminiContents(history = [], message = '') {
@@ -91,7 +182,7 @@ async function callGemini({ systemInstruction, contents, responseMimeType = 'tex
   });
   if (!resp.ok) {
     const errText = await resp.text().catch(() => '');
-    throw new Error(`Gemini API error (${resp.status}): ${errText.slice(0, 300)}`);
+    throw new Error(`Gemini API error (${resp.status}):${errText.slice(0, 300)}`);
   }
   const data = await resp.json();
   return data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
@@ -178,7 +269,7 @@ app.post('/api/ocr-answer', async (req, res) => {
         role: 'user',
         parts: [
           { inline_data: parsed },
-          { text: `Question ${questionId}: ${String(questionPrompt || '').slice(0, 1000)}\nTranscribe the handwritten text in this image.` }
+          { text: `Question ${questionId}:${String(questionPrompt || '').slice(0, 1000)}\nTranscribe the handwritten text in this image.` }
         ]
       }],
       responseMimeType: 'application/json'
@@ -263,9 +354,8 @@ app.post('/api/exam', async (req, res) => {
     ].filter(Boolean).join('\n');
 
     const prompt = [
-      `Set a university examination paper for ${code} — ${topic}.`,
-      `Institution: ${institution}; Department: ${department || 'General'}; Programme: ${programme || 'BSc/BA'}.`,
-      `Type: ${type}; Year: ${yr}; Semester: ${sem}; Duration: ${duration}; Total Marks: ${totalMarks}.`,
+      `Set a university examination paper for ${code} —${topic}.`,
+      `Institution: ${institution}; Department:${department || 'General'}; Programme: ${programme \vert{}\vert{} 'BSc/BA'}.`, `Type: ${type}; Year: ${yr}; Semester:${sem}; Duration: ${duration}; Total Marks:${totalMarks}.`,
       `Subject Template: ${subjectTemplate}.`,
       compulsoryTopics ? `Compulsory topics: ${compulsoryTopics}.` : '',
       excludedTopics ? `Excluded topics: ${excludedTopics}.` : '',
@@ -380,20 +470,50 @@ app.post('/api/canonical-name', (req, res) => {
   res.json({ topic: baseTopic, filename: sanitizeFilename(baseTopic, ext) });
 });
 
-app.get('/api/download', async (req, res) => {
+app.post('/api/ocw-search', async (req, res) => {
+  const query = String(req.body?.query || '').trim();
+  const limit = Math.min(8, Math.max(1, Number(req.body?.limit) || 6));
+  if (!query) return res.json({ results: [] });
+
+  const qLow = query.toLowerCase();
+  const results = [];
+
+  for (const item of OCW_CURATED_CATALOG) {
+    const hay = `${item.title}${item.summary} ${item.topics.join(' ')}`.toLowerCase(); if (hay.includes(qLow) \vert{}\vert{} qLow.split(/\s+/).some(w => w.length > 2 && hay.includes(w))) { results.push({ ...item, verifiedPdf: false }); } }  try { const olUrl = `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=${limit}`; const r = await fetchWithTimeout(olUrl, {}, 6500); if (r.ok) { const data = await r.json(); for (const doc of (data.docs \vert{}\vert{} []).slice(0, limit)) { const iaId = Array.isArray(doc.ia) ? doc.ia[0] : ''; const candidatePdf = iaId ? `https://archive.org/download/${encodeURIComponent(iaId)}/${encodeURIComponent(iaId)}.pdf` : ''; const verifiedPdf = candidatePdf ? await verifyPdfCandidate(candidatePdf) : false; results.push({ id: `ol-${doc.key || iaId || results.length}`,
+          title: doc.title || query,
+          provider: 'Open Library / OER',
+          license: 'Public Domain / Open Catalog',
+          courseUrl: doc.key ? `https://openlibrary.org${doc.key}` : 'https://openlibrary.org', pdfUrl: verifiedPdf ? candidatePdf : '', verifiedPdf, summary: [ Array.isArray(doc.author_name) ? doc.author_name.slice(0, 2).join(', ') : '', doc.first_publish_year ? `Published ${doc.first_publish_year}` : '',
+            Array.isArray(doc.subject) ? doc.subject.slice(0, 4).join(', ') : ''
+          ].filter(Boolean).join(' · ') || 'Open catalog course reference.',
+          topics: Array.isArray(doc.subject) ? doc.subject.slice(0, 4) : [query]
+        });
+      }
+    }
+  } catch {
+    // Keep curated results if catalog request times out
+  }
+
+  res.json({ results: results.slice(0, limit) });
+});
+
+app.get('/api/ocw-pdf', async (req, res) => {
   try {
     const rawUrl = String(req.query.url || '');
-    const safeName = String(req.query.name || 'Study_Material.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
-    if (!/^https?:\/\//i.test(rawUrl)) {
-      return res.status(400).send('Invalid file URL.');
+    const safeName = String(req.query.name || 'OCW_Study_Pack.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (!isAllowedOcwUrl(rawUrl)) {
+      return res.status(403).json({ error: 'URL host is not on the OCW allowlist.' });
     }
-    const upstream = await fetch(rawUrl);
-    if (!upstream.ok) {
-      return res.status(502).send('Failed to fetch remote file.');
+    const upstream = await fetchWithTimeout(rawUrl, { redirect: 'follow' }, 15000);
+    if (!upstream.ok || !isAllowedOcwUrl(upstream.url)) {
+      return res.status(502).json({ error: 'Upstream PDF unavailable.' });
     }
     const buf = Buffer.from(await upstream.arrayBuffer());
-    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/octet-stream');
-    res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    if (buf.subarray(0, 5).toString('utf8') !== '%PDF-') {
+      return res.status(422).json({ error: 'Upstream response is not a valid PDF (likely HTML/redirect).' });
+    }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`); res.send(buf); } catch { res.status(500).json({ error: 'Failed to proxy OCW PDF.' }); } });  app.post('/api/ocw-ingest', async (req, res) => { try { const rawUrl = String(req.body?.url \vert{}\vert{} ''); if (!isAllowedOcwUrl(rawUrl)) { return res.status(403).json({ error: 'URL host is not on the OCW allowlist.' }); } const r = await fetchWithTimeout(rawUrl, { redirect: 'follow' }, 8000); if (!r.ok) return res.status(502).json({ error: 'Failed to fetch OCW page.' }); const html = await r.text(); const text = html .replace(/<script[\s\S]*?<\/script>/gi, ' ') .replace(/<style[\s\S]*?<\/style>/gi, ' ') .replace(/<[^>]+>/g, ' ') .replace(/\s+/g, ' ') .trim() .slice(0, 5000); res.json({ url: r.url, excerpt: text }); } catch { res.status(500).json({ error: 'OCW ingest failed.' }); } });  app.get('/api/download', async (req, res) => { try { const rawUrl = String(req.query.url \vert{}\vert{} ''); const safeName = String(req.query.name \vert{}\vert{} 'Study_Material.pdf').replace(/[^a-zA-Z0-9._-]/g, '_'); if (!/^https?:\/\//i.test(rawUrl)) { return res.status(400).send('Invalid file URL.'); } const upstream = await fetch(rawUrl); if (!upstream.ok) { return res.status(502).send('Failed to fetch remote file.'); } const buf = Buffer.from(await upstream.arrayBuffer()); res.setHeader('Content-Type', upstream.headers.get('content-type') \vert{}\vert{} 'application/octet-stream'); res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
     res.send(buf);
   } catch {
     res.status(500).send('Download error.');
