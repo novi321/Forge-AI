@@ -5,14 +5,28 @@ const KEYS = (process.env.GEMINI_KEYS || '')
   .map((k) => k.trim())
   .filter(Boolean);
 
+const MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+];
+
 let keyIndex = 0;
+let modelIndex = 0;
 
 export async function callGemini(payload: any) {
   if (KEYS.length > 0) {
-    for (let attempt = 0; attempt < KEYS.length; attempt++) {
-      const key = KEYS[keyIndex++ % KEYS.length];
+    const totalTries = KEYS.length * MODELS.length;
+
+    for (let attempt = 0; attempt < totalTries; attempt++) {
+      const model = MODELS[modelIndex % MODELS.length];
+      const key = KEYS[keyIndex % KEYS.length];
+
+      // Advance indices for next attempt
+      keyIndex++;
+      if (keyIndex % KEYS.length === 0) modelIndex++;
+
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${key}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -22,8 +36,10 @@ export async function callGemini(payload: any) {
 
       if (res.ok) return res.json();
 
-      // Rate limit or overloaded → try next Gemini key
-      if (res.status === 429 || res.status === 503) continue;
+      // Rate limit / overloaded / model unavailable → try next
+      if (res.status === 429 || res.status === 503 || res.status === 404) {
+        continue;
+      }
 
       throw new Error(`Gemini error (${res.status}): ${await res.text()}`);
     }
