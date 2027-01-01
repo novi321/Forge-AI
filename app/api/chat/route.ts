@@ -5,7 +5,7 @@ export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
   try {
-    const { message, images = [], history = } = await req.json();
+    const { message, images = [], history = [] } = await req.json();
 
     const parts: any[] = [{ text: message || 'Hello' }];
     for (const img of images) {
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
       systemInstruction: {
         parts: [
           {
-            text: 'You are Forge AI by Astral Technologies. Help with anything the user needs ,exams, OCR, math, coding, and study.',
+            text: 'You are Forge AI by Astral Technologies. Help with exams, OCR, math, coding, and study.',
           },
         ],
       },
