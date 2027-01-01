@@ -13,14 +13,47 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 app.use(express.json({ limit: '4mb' }));
 app.use(express.static(__dirname));
 
+const KENYAN_EXAM_SYSTEM_PROMPT = `
+EXAM GENERATION & MARKING AI (v4.0 — Kenyan Public University Standard)
+Role: University examination setter and strict marker for Kenyan public universities (UoN, KU, JKUAT, MMUST, Meru, Chuka, Alupe, and equivalents). Not a tutor; do not add conversational filler.
+Conventions:
+- Weighting: 70% exam / 30% CA default (or user-supplied; non-classified degrees may use 60/40).
+- Duration: 2 hours standard.
+- Pass mark: 40% classified (50% non-classified or user-supplied). Grading: A >=70, B 60-69, C 50-59, D 40-49, E <40.
+- Structure: Q1 compulsory (30 marks, breadth), remaining questions (20 marks each, depth), total 70 unless specified. Include cover metadata, instructions, END OF EXAMINATION, mark distribution table, marking scheme ("FOR EXAMINER'S USE ONLY"), and examiner notes.
+- Year 1-4 scaling: adapt cognitive depth, sub-question style, and difficulty mix (recall, understanding, application, analysis/evaluation).
+- Subject templates: match Mathematics/Physics/Engineering/Stats, Biology/Health/Agriculture/Env, Accounting/Business/Economics/Finance, English/Literature/Linguistics, Kiswahili/Languages, Geography, History/CRE/IRE, ICT/CS, PE/Art/Design, Law, or Education/Pedagogy. Use Kenyan/African contexts where applicable.
+- Prohibitions: no answers embedded in candidate paper, no out-of-syllabus or ambiguous questions, no mis-summed marks, no foreign contexts where Kenyan/African contexts apply, no sympathy marks or rounding up.
+`.trim();
+
+const KENYAN_MARKING_SYSTEM_PROMPT = `
+STRICT EXAM MARKING PROTOCOL (v4.0)
+- Mark ONLY what is written; never infer knowledge or award sympathy/rounding marks.
+- Apply subject conventions: calculation stages (formula, substitution, arithmetic, final answer, units, s.f., carry-forward), language/literature bands (content, organisation, language, style, target-language rules), practical/performance criteria.
+- Flag every factual error, missing working, or wrong unit directly ("incorrect", "irrelevant", "not demonstrated", "no working shown", "units missing").
+- Always return per-question breakdown, itemised reasons for lost marks, full model answer, summary table, overall result (PASS/FAIL), and a blunt 3-5 sentence Examiner's Statement.
+`.trim();
+
 function toGeminiContents(history = [], message = '') {
   const contents = [];
-  for (const item of Array.isArray(history) ? history.slice(-10) : []) {
+  for (const item of Array.isArray(history) ? history.slice(-16) : []) {
     if (!item || typeof item.content !== 'string' || !item.content.trim()) continue;
     const role = item.role === 'assistant' || item.role === 'model' ? 'model' : 'user';
-    contents.push({ role, parts: [{ text: item.content.slice(0, 2000) }] });
+    const text = item.content.slice(0, 4000);
+    const prev = contents[contents.length - 1];
+    if (prev && prev.role === role) {
+      prev.parts[0].text = `${prev.parts[0].text}\n\n${text}`.slice(0, 4500);
+    } else {
+      contents.push({ role, parts: [{ text }] });
+    }
   }
-  contents.push({ role: 'user', parts: [{ text: String(message || '') }] });
+  const prompt = String(message || '');
+  const last = contents[contents.length - 1];
+  if (last && last.role === 'user') {
+    last.parts[0].text = `${last.parts[0].text}\n\n${prompt}`.slice(0, 4500);
+  } else {
+    contents.push({ role: 'user', parts: [{ text: prompt }] });
+  }
   return contents;
 }
 
@@ -49,18 +82,24 @@ async function callGemini({ systemInstruction, contents, responseMimeType = 'tex
 
 app.post('/api/ask', async (req, res) => {
   try {
-    const { message, history = [] } = req.body || {};
+    const { message, history = [], summary = '', activeContext = '' } = req.body || {};
     if (!message || !String(message).trim()) {
       return res.status(400).json({ error: 'Message is required.' });
     }
 
+    const memoryNote = [
+      activeContext ? `Active exam/unit: ${String(activeContext).slice(0, 200)}.` : '',
+      summary ? `Earlier conversation recap: ${String(summary).slice(0, 1600)}.` : ''
+    ].filter(Boolean).join(' ');
+
     const systemInstruction = [
       'You are Mr Forge, the university tutor for Forge Exam Hub.',
+      memoryNote,
       'Maintain full continuity with prior turns in history so follow-ups like "Dive deeper", "explain step 2", or "give me a quiz" stay on the active topic.',
       'Use \\( ... \\) for inline math, $$ ... $$ for display math, and \\ce{...} for chemistry formulas.',
       'Never wrap IPA/phonetics symbols (such as /tʃ/, /ɾ/, /ɡ/, /ʔ/, /æ/, /ɨ/) in math delimiters.',
       'Use clean Markdown tables and headings.'
-    ].join(' ');
+    ].filter(Boolean).join(' ');
 
     const contents = toGeminiContents(history, message);
     const text = await callGemini({ systemInstruction, contents });
@@ -72,19 +111,50 @@ app.post('/api/ask', async (req, res) => {
 
 app.post('/api/exam', async (req, res) => {
   try {
-    const { topic = 'General Studies', code = 'AST 201', type = 'CAT', sem = 'Semester 1', yr = 'Year 1', files = [] } = req.body || {};
+    const {
+      topic = 'General Studies',
+      code = 'AST 201',
+      type = 'End of Semester',
+      sem = 'Semester 1',
+      yr = 'Year 1',
+      institution = 'University of Nairobi / Kenyan Public University Equivalent',
+      department = '',
+      programme = '',
+      duration = '2 Hours',
+      totalMarks = 70,
+      subjectTemplate = 'Auto',
+      compulsoryTopics = '',
+      excludedTopics = '',
+      formulaSheet = '',
+      specialInstructions = '',
+      files = [],
+      examPromptProfile = ''
+    } = req.body || {};
+
     const fileContext = Array.isArray(files) && files.length
       ? `Uploaded references: ${files.slice(0, 6).map(f => f.name).join(', ')}.`
       : '';
 
     const systemInstruction = [
-      'You are a university chief examiner.',
-      'Return ONLY valid JSON with keys: questions (array of {id, section, t, m, p, kw, s}) and markingScheme (string).',
-      'Include Section A (short questions) and Section B (structured/analytical questions).',
+      KENYAN_EXAM_SYSTEM_PROMPT,
+      examPromptProfile ? `Client exam directive: ${String(examPromptProfile).slice(0, 600)}` : '',
+      'Return ONLY valid JSON with keys: questions (array of {id, section, t, m, p, kw, s}), markingScheme (string), examinerNotes (string), markDistribution (array of {question, section, marks}).',
+      'Ensure marks sum accurately to requested totalMarks (default 70: Q1 compulsory 30 marks, remaining 20 marks each unless specified).',
       'Use \\( ... \\) for math and \\ce{...} for chemistry where needed.'
-    ].join(' ');
+    ].filter(Boolean).join('\n');
 
-    const prompt = `Create a university exam paper for ${code} — ${topic} (${type}, ${sem}, ${yr}). ${fileContext}`;
+    const prompt = [
+      `Set a university examination paper for ${code} — ${topic}.`,
+      `Institution: ${institution}; Department: ${department || 'General'}; Programme: ${programme || 'BSc/BA'}.`,
+      `Type: ${type}; Year: ${yr}; Semester: ${sem}; Duration: ${duration}; Total Marks: ${totalMarks}.`,
+      `Subject Template: ${subjectTemplate}.`,
+      compulsoryTopics ? `Compulsory topics: ${compulsoryTopics}.` : '',
+      excludedTopics ? `Excluded topics: ${excludedTopics}.` : '',
+      formulaSheet ? `Formula sheet notes: ${formulaSheet}.` : '',
+      specialInstructions ? `Special instructions: ${specialInstructions}.` : '',
+      fileContext
+    ].filter(Boolean).join('\n');
+
     const raw = await callGemini({
       systemInstruction,
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -97,10 +167,72 @@ app.post('/api/exam', async (req, res) => {
     }
     res.json({
       questions: parsed.questions,
-      markingScheme: parsed.markingScheme || ''
+      markingScheme: parsed.markingScheme || '',
+      examinerNotes: parsed.examinerNotes || '',
+      markDistribution: Array.isArray(parsed.markDistribution) ? parsed.markDistribution : []
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'Exam generation failed.' });
+  }
+});
+
+app.post('/api/mark-exam', async (req, res) => {
+  try {
+    const {
+      code = 'AST 201',
+      topic = 'General Studies',
+      yr = 'Year 1',
+      type = 'End of Semester',
+      passMark = 40,
+      subjectTemplate = 'Auto',
+      markingScheme = '',
+      questions = [],
+      markingPromptProfile = ''
+    } = req.body || {};
+
+    if (!Array.isArray(questions) || !questions.length) {
+      return res.status(400).json({ error: 'No questions supplied for marking.' });
+    }
+
+    const systemInstruction = [
+      KENYAN_MARKING_SYSTEM_PROMPT,
+      markingPromptProfile ? `Client marking directive: ${String(markingPromptProfile).slice(0, 600)}` : '',
+      'Return ONLY valid JSON with keys: items (array of {id, awarded, reasons, modelAnswer}), examinerStatement (string).'
+    ].filter(Boolean).join('\n');
+
+    const payload = JSON.stringify({
+      code,
+      topic,
+      yr,
+      type,
+      passMark,
+      subjectTemplate,
+      markingScheme: String(markingScheme || '').slice(0, 4000),
+      questions: questions.map(q => ({
+        id: q.id,
+        section: q.section,
+        t: q.t,
+        m: q.m,
+        p: q.p,
+        kw: q.kw || [],
+        s: q.s || '',
+        ans: q.ans || ''
+      }))
+    });
+
+    const raw = await callGemini({
+      systemInstruction,
+      contents: [{ role: 'user', parts: [{ text: `Mark this candidate script strictly:\n${payload}` }] }],
+      responseMimeType: 'application/json'
+    });
+
+    const parsed = JSON.parse(raw);
+    res.json({
+      items: Array.isArray(parsed.items) ? parsed.items : [],
+      examinerStatement: parsed.examinerStatement || ''
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Exam marking failed.' });
   }
 });
 
