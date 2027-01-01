@@ -4,12 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Forge Exam Hub</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Serif+4:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Noto+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Serif+4:wght@500;700&display=swap" rel="stylesheet">
 <script>
 window.MathJax = {
-  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]'], ['$$', '$$']] },
+  loader: { load: ['[tex]/mhchem'] },
+  tex: {
+    packages: { '[+]': ['mhchem'] },
+    inlineMath: [['\\(', '\\)']],
+    displayMath: [['\\[', '\\]'], ['$$', '$$']]
+  },
   svg: { fontCache: 'global' },
-  options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] }
+  options: {
+    skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+    ignoreHtmlClass: 'tex2jax_ignore|no-math'
+  }
 };
 </script>
 <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
@@ -21,7 +29,8 @@ window.MathJax = {
 [data-theme="forest"]{--bg:#F4F7F1;--bg2:#E8EFE3;--card:#FFF;--soft:#F6FAF4;--bdr:#D6E2CE;--bdr2:#BCCBAF;--txt:#1F2A1B;--mut:#5F6D57;--acc:#3D7A3A;--acc2:#2E5F2B;--accs:#E7F4E4;--accb:#B8DBB3;--chip:#EAF1E5;--gbg:#DDF0DC;--grn:#1C6D46;--rbg:#FBE9E7;--red:#A93226;--ibg:#E8EAF8;--ind:#4638A8;--bbg:#E3EFF8;--blu:#215DA4;--sh:0 4px 16px rgba(31,42,27,.07);--sh2:0 12px 32px rgba(31,42,27,.15);--r:15px;--hdr:56px;--nav:64px}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow-x:hidden}
-body{font:14px/1.55 "DM Sans",system-ui,sans-serif;background:var(--bg);color:var(--txt);overflow-y:auto;padding:0 0 calc(var(--nav) + 22px + env(safe-area-inset-bottom))}
+body{font:14px/1.55 "DM Sans","Noto Sans","DejaVu Sans",system-ui,sans-serif;background:var(--bg);color:var(--txt);overflow-y:auto;padding:0 0 calc(var(--nav) + 22px + env(safe-area-inset-bottom))}
+.ipa,.tbl td{font-family:"Charis SIL","Doulos SIL","Noto Sans","DejaVu Sans","DM Sans",sans-serif}
 h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;line-height:1.25}
 .ui{font-family:"Plus Jakarta Sans",sans-serif;letter-spacing:-.02em}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -337,7 +346,11 @@ const SVG_PRINT = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" s
 const HTML_BLOCKS=[];
 const TABLES=[];
 
-function renderMath(el){if(window.MathJax?.typesetPromise&&el)MathJax.typesetPromise([el]).catch(()=>{});}
+function renderMath(el){
+  if(!window.MathJax?.typesetPromise||!el)return;
+  if(el.closest?.('.no-math,.tbl-wrap'))return;
+  MathJax.typesetPromise([el]).catch(()=>{});
+}
 
 function stripBoxDrawing(s){
   return String(s||'')
@@ -354,8 +367,8 @@ function mdTableToHtml(block){
   const startIdx=isSep(lines[1])?2:1;
   const rows=lines.slice(startIdx).filter(l=>!isSep(l)).map(splitRow);
   const thead=`<thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>`;
-  const tbody=`<tbody>${rows.map(r=>`<tr>${headers.map((_,i)=>`<td>${esc(r[i]??'')}</td>`).join('')}</tr>`).join('')}</tbody>`;
-  return `<div class="tbl-wrap"><table class="tbl">${thead}${tbody}</table></div>`;
+  const tbody=`<tbody>${rows.map(r=>`<tr>${headers.map((_,i)=>`<td class="ipa">${esc(r[i]??'')}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  return `<div class="tbl-wrap no-math"><table class="tbl">${thead}${tbody}</table></div>`;
 }
 
 function progressRingHtml(pct, label, id='liveRing'){
@@ -791,7 +804,7 @@ function renderPaper(){
   const secA=ex.qs.filter(q=>q.section==='A');
   const secB=ex.qs.filter(q=>q.section!=='A');
   const renderQ=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>[${q.m} marks]</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><textarea class="qa" placeholder="Click a line to write..." data-qid="${q.id}" oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea></div>`;
-  $('hp-paper').innerHTML=`<div class="exbar no-print"><div class="row"><span class="tmr" id="tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div><div class="row"><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="downloadExamPdf('active')">${SVG_DL} Exam PDF</button><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="printTarget('exam')">${SVG_PRINT} Print Exam</button><button class="btn bs pri" onclick="submitExam()">Submit</button></div></div><article class="sheet"><div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Marks:</strong> ${mx}</div></div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderQ).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderQ).join('')}`:''}<div class="scheme-box"><div class="scheme-head"><strong>MARKING SCHEME</strong><div class="row no-print"><button class="btn bs" onclick="downloadMarkingSchemePdf()">${SVG_DL} Scheme PDF</button><button class="btn bs" onclick="printTarget('scheme')">${SVG_PRINT} Print Scheme</button></div></div><div>${fmtTutor(getMarkingSchemeText(ex))}</div></div><footer class="sftr"><span>— END OF PAPER —</span><span>Total: ${mx} Marks</span></footer></article>`;
+  $('hp-paper').innerHTML=`<div class="exbar no-print"><div class="row"><span class="tmr" id="tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div><div class="row"><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="downloadExamPdf('active')">${SVG_DL} Exam PDF</button><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="printTarget('exam')">${SVG_PRINT} Print Exam</button><button class="btn bs pri" onclick="submitExam()">Submit</button></div></div><article class="sheet"><div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Marks:</strong> ${mx}</div></div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderQ).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderQ).join('')}`:''}<div class="scheme-box no-math"><div class="scheme-head"><strong>MARKING SCHEME</strong><div class="row no-print"><button class="btn bs" onclick="downloadMarkingSchemePdf()">${SVG_DL} Scheme PDF</button><button class="btn bs" onclick="printTarget('scheme')">${SVG_PRINT} Print Scheme</button></div></div><div>${fmtTutor(getMarkingSchemeText(ex))}</div></div><footer class="sftr"><span>— END OF PAPER —</span><span>Total: ${mx} Marks</span></footer></article>`;
   renderMath($('hp-paper'));
 }
 function setAns(id,v){const q=S.act?.qs.find(x=>x.id===id);if(q)q.ans=v;}
@@ -824,8 +837,8 @@ function viewScript(id){
   const r=S.res.find(x=>x.id===id);if(!r)return;
   tab('hall');hv('paper');
   const secA=r.qs.filter(q=>q.section==='A'),secB=r.qs.filter(q=>q.section!=='A');
-  const renderMarked=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>${q.aw}/${q.m}</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><div class="qans"><strong>Your Answer:</strong>\n${esc(q.ans||'—')}</div><div class="qsol"><strong>Worked Solution:</strong>\n${fmtTutor(q.s)}</div></div>`;
-  $('hp-paper').innerHTML=`<div class="card btw no-print"><button class="btn bs" onclick="hv('res')">&larr; Results</button><div class="row"><button class="btn bs" onclick="downloadExamPdf('result')">${SVG_DL} Exam PDF</button><button class="btn bs pri" onclick="printTarget('exam')">${SVG_PRINT} Print Exam</button></div></div><article class="sheet"><div class="shdr"><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(r.title)} — ${r.score}/${r.max} (${r.pct}%) · Grade ${r.gr}</div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderMarked).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderMarked).join('')}`:''}<div class="scheme-box"><div class="scheme-head"><strong>MARKING SCHEME</strong><div class="row no-print"><button class="btn bs" onclick="downloadMarkingSchemePdf('${r.id}')">${SVG_DL} Scheme PDF</button><button class="btn bs" onclick="printTarget('scheme')">${SVG_PRINT} Print Scheme</button></div></div><div>${fmtTutor(getMarkingSchemeText(r))}</div></div></article>`;
+  const renderMarked=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>${q.aw}/${q.m}</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><div class="qans ipa"><strong>Your Answer:</strong>\n${esc(q.ans||'—')}</div><div class="qsol"><strong>Worked Solution:</strong>\n${fmtTutor(q.s)}</div></div>`;
+  $('hp-paper').innerHTML=`<div class="card btw no-print"><button class="btn bs" onclick="hv('res')">&larr; Results</button><div class="row"><button class="btn bs" onclick="downloadExamPdf('result')">${SVG_DL} Exam PDF</button><button class="btn bs pri" onclick="printTarget('exam')">${SVG_PRINT} Print Exam</button></div></div><article class="sheet"><div class="shdr"><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(r.title)} — ${r.score}/${r.max} (${r.pct}%) · Grade ${r.gr}</div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderMarked).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderMarked).join('')}`:''}<div class="scheme-box no-math"><div class="scheme-head"><strong>MARKING SCHEME</strong><div class="row no-print"><button class="btn bs" onclick="downloadMarkingSchemePdf('${r.id}')">${SVG_DL} Scheme PDF</button><button class="btn bs" onclick="printTarget('scheme')">${SVG_PRINT} Print Scheme</button></div></div><div>${fmtTutor(getMarkingSchemeText(r))}</div></div></article>`;
   renderMath($('hp-paper'));
 }
 
@@ -837,7 +850,7 @@ function openTutor(pre){tab('tutor');if(pre){$('tIn').value=pre;sendTutor();}}
 function closeTutor(){tab('home');}
 function renderTutor(){
   const w=$('tWrap');
-  w.innerHTML=S.chat.map(m=>m.r==='u'?`<div class="tm u"><div class="tb">${esc(m.t)}</div></div>`:`<div class="tm f"><div class="tb">${m.h}</div></div>`).join('')||'<div style="text-align:center;padding:24px"><h2>Mr Forge</h2><p class="xs mut">Ask questions, request real tables, or build an HTML page.</p></div>';
+  w.innerHTML=S.chat.map(m=>m.r==='u'?`<div class="tm u"><div class="tb ipa">${esc(m.t)}</div></div>`:`<div class="tm f"><div class="tb">${m.h}</div></div>`).join('')||'<div style="text-align:center;padding:24px"><h2>Mr Forge</h2><p class="xs mut">Ask questions, request real tables, or build an HTML page.</p></div>';
   renderMath(w);
   $('tMsgs').scrollTop=$('tMsgs').scrollHeight;
 }
@@ -897,18 +910,17 @@ function renderPacks(){
   $('pkFlts').innerHTML=facs.map(f=>`<button class="fp ${S.fac===f?'on':''}" onclick="S.fac='${esc(f)}';renderPacks()">${esc(f)}</button>`).join('');
   const q=($('pkQ')?.value||'').toLowerCase();
   $('pkList').innerHTML=PACKS.filter(p=>S.fac==='All'||p.f===p.fac).map(p=>`<div class="card"><h3>${esc(p.t)}</h3><div class="xs mut">${esc(p.f)} · ${esc(p.c)}</div><div class="chips">${p.topics.filter(t=>!q||t.toLowerCase().includes(q)).map(t=>{const d=S.rev.includes(t);return`<button class="pill ${d?'done':''}" onclick="togRev('${esc(t)}')">${d?'✓ ':''}${esc(t)}</button>`}).join('')}</div></div>`).join('');
-  $('bmList').innerHTML=S.bm.map(n=>`<div style="padding:6px 0;border-bottom:1px solid var(--bdr)"><strong>${esc(n.t)}</strong><div class="xs mut">${esc(n.b)}</div></div>`).join('')||'<p class="xs mut">No notes.</p>';
+  $('bmList').innerHTML=S.bm.map(n=>`<div style="padding:6px 0;border-bottom:1px solid var(--bdr)"><strong>${esc(n.t)}</strong><div class="xs mut ipa">${esc(n.b)}</div></div>`).join('')||'<p class="xs mut">No notes.</p>';
 }
 async function aiPackSearch(){
   const q=$('pkQ').value.trim();if(!q)return;
-  $('pkAI').innerHTML=`<div class="card" id="packLoaderHost">${progressRingHtml(15,'Searching study packs…','packRing')}</div>`;
+  $('pkAI').innerHTML=`<div class="card no-math" id="packLoaderHost">${progressRingHtml(15,'Searching study packs…','packRing')}</div>`;
   const prog=startLiveProgress('packLoaderHost','Searching study packs…',15);
   try{
     const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:`Summarize key concepts and formulas for: ${q}`,mode:'fast'})});
     const j=await r.json();
     prog.done('Ready');
-    $('pkAI').innerHTML=`<div class="card"><div class="ey">Study Summary</div><div>${fmtTutor(j.text||'')}</div></div>`;
-    renderMath($('pkAI'));
+    $('pkAI').innerHTML=`<div class="card no-math"><div class="ey">Study Summary</div><div>${fmtTutor(j.text||'')}</div></div>`;
   }catch{prog.done('Failed');$('pkAI').innerHTML='';}
 }
 function togRev(t){const i=S.rev.indexOf(t);if(i>=0)S.rev.splice(i,1);else S.rev.push(t);save();renderPacks();renderHome();}
