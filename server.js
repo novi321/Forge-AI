@@ -11,7 +11,7 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3000;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const OPEN_MIT_SEARCH_API = 'https://open.mit.edu/api/v0/search/';
 
 app.use(express.json({ limit: '16mb' }));
@@ -47,6 +47,11 @@ const OCW_ALLOWED_HOSTS = new Set([
   'ia800000.us.archive.org',
   'oercommons.org',
   'openlibrary.org'
+]);
+
+const INGEST_ALLOWED_HOSTS = new Set([
+  ...OCW_ALLOWED_HOSTS,
+  'en.wikipedia.org'
 ]);
 
 const DOWNLOAD_ALLOWED_HOSTS = new Set([
@@ -105,6 +110,18 @@ const OCW_CACHE_TTL_MS = 1000 * 60 * 30;
 const OCW_MAX_CACHE_BYTES = 25 * 1024 * 1024;
 const OCW_MAX_CACHED_ITEM_BYTES = 8 * 1024 * 1024;
 let ocwCacheBytes = 0;
+
+function decodeHtmlEntities(str = '') {
+  return String(str)
+    .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(Number(d)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#039;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+}
 
 function cacheOcwPdf(url, buf) {
   if (!Buffer.isBuffer(buf) || buf.length === 0 || buf.length > OCW_MAX_CACHED_ITEM_BYTES) return;
@@ -324,7 +341,7 @@ async function searchOpenMitOer(query, limit = 5) {
         summary: [
           src.coursenum ? `Course ${src.coursenum}` : '',
           src.resource_type || '',
-          String(src.description || '').slice(0, 160)
+          decodeHtmlEntities(String(src.description || '')).slice(0, 160)
         ].filter(Boolean).join(' · ') || 'MIT OpenCourseWare PDF resource.',
         topics: Array.isArray(src.topics) ? src.topics.slice(0, 4) : [query]
       };
@@ -345,14 +362,18 @@ async function searchWikipediaRefs(query, limit = 4) {
     url.searchParams.set('format', 'json');
     url.searchParams.set('origin', '*');
 
-    const r = await fetchWithTimeout(url.toString(), {}, 6000);
+    const r = await fetchWithTimeout(
+      url.toString(),
+      { headers: { 'User-Agent': 'ForgeExamHub/1.0 (contact@forge-astral.onrender.com)' } },
+      6000
+    );
     if (!r.ok) return [];
     const data = await r.json().catch(() => null);
     const items = Array.isArray(data?.query?.search) ? data.query.search : [];
 
     return items.slice(0, limit).map((item, idx) => {
       const title = item.title || query;
-      const cleanSnippet = String(item.snippet || '')
+      const cleanSnippet = decodeHtmlEntities(String(item.snippet || ''))
         .replace(/<[^>]+>/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
@@ -877,26 +898,48 @@ app.get('/api/ocw-pdf', async (req, res) => {
   return streamOrServeOcwPdf(req, res, { disposition: `attachment; filename="${safeName}"` });
 });
 
-app.post('/api/ocw-ingest', async (req, res) => {
+async function handleOcwIngest(rawUrl, res) {
   try {
-    const rawUrl = String(req.body?.url || '');
-    const safeUrl = await assertSafeUrl(rawUrl, { allowSet: OCW_ALLOWED_HOSTS });
-    const r = await fetchWithTimeout(safeUrl, { redirect: 'follow' }, 8000);
-    if (!r.ok || !isAllowedOcwUrl(r.url)) return res.status(502).json({ error: 'Failed to fetch OCW page.' });
+    const safeUrl = await assertSafeUrl(rawUrl, { allowSet: INGEST_ALLOWED_HOSTS });
+    const r = await fetchWithTimeout(
+      safeUrl,
+      {
+        redirect: 'follow',
+        headers: { 'User-Agent': 'ForgeExamHub/1.0 (contact@forge-astral.onrender.com)' }
+      },
+      9000
+    );
+    const finalHost = new URL(r.url).hostname;
+    if (!r.ok || !isHostInSet(finalHost, INGEST_ALLOWED_HOSTS)) {
+      return res.status(502).json({ error: 'Failed to fetch source page.' });
+    }
+
     const html = await r.text();
-    const text = html
-      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/\s+/g, ' ')
+    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const title = decodeHtmlEntities(titleMatch ? titleMatch[1] : '').replace(/\s+/g, ' ').trim();
+
+    const text = decodeHtmlEntities(
+      html
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<\/(p|div|h[1-6]|li|tr|section|article)>/gi, '\n')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<[^>]+>/g, ' ')
+    )
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n\s*\n+/g, '\n\n')
       .trim()
-      .slice(0, 5000);
-    res.json({ url: r.url, excerpt: text });
+      .slice(0, 20000);
+
+    res.json({ url: r.url, title, excerpt: text });
   } catch (err) {
     const isValidation = /Invalid URL|HTTPS|allowlist|private IP/i.test(err?.message || '');
     res.status(isValidation ? 403 : 500).json({ error: err?.message || 'OCW ingest failed.' });
   }
-});
+}
+
+app.get('/api/ocw-ingest', (req, res) => handleOcwIngest(String(req.query.url || ''), res));
+app.post('/api/ocw-ingest', (req, res) => handleOcwIngest(String(req.body?.url || ''), res));
 
 app.get('/api/download', async (req, res) => {
   const rawUrl = String(req.query.url || '');
