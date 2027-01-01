@@ -10,8 +10,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
 const OPEN_MIT_SEARCH_API = 'https://open.mit.edu/api/v0/search/';
 
 app.use(express.json({ limit: '16mb' }));
@@ -105,11 +104,49 @@ const OCW_CURATED_CATALOG = [
 const OCW_SEARCH_CACHE = new Map();
 const OCW_SEARCH_TTL_MS = 1000 * 60 * 15;
 
-const OCW_PDF_CACHE = new Map(); // url -> { buf, expiresAt } (insertion order = LRU via delete/set on hit)
+const OCW_PDF_CACHE = new Map();
 const OCW_CACHE_TTL_MS = 1000 * 60 * 30;
 const OCW_MAX_CACHE_BYTES = 25 * 1024 * 1024;
 const OCW_MAX_CACHED_ITEM_BYTES = 8 * 1024 * 1024;
 let ocwCacheBytes = 0;
+
+function loadGeminiKeys() {
+  const rawList = [
+    process.env.GEMINI_API_KEYS || '',
+    process.env.GEMINI_API_KEY || '',
+    ...Array.from({ length: 10 }, (_, i) => process.env[`GEMINI_API_KEY_${i + 1}`] || '')
+  ];
+
+  const keys = [];
+  const seen = new Set();
+  for (const chunk of rawList) {
+    for (const part of String(chunk).split(/[\s,;]+/)) {
+      const k = part.trim().replace(/^["']|["']$/g, '');
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      keys.push(k);
+    }
+  }
+  return keys;
+}
+
+const GEMINI_KEYS = loadGeminiKeys();
+let geminiKeyCursor = 0;
+const geminiCooldownUntil = new Map();
+
+function getOrderedGeminiKeys() {
+  if (!GEMINI_KEYS.length) return [];
+  const now = Date.now();
+  const start = geminiKeyCursor % GEMINI_KEYS.length;
+  geminiKeyCursor = (geminiKeyCursor + 1) % GEMINI_KEYS.length;
+
+  const rotated = [
+    ...GEMINI_KEYS.slice(start),
+    ...GEMINI_KEYS.slice(0, start)
+  ];
+  const healthy = rotated.filter(k => (geminiCooldownUntil.get(k) || 0) <= now);
+  return healthy.length ? healthy : rotated;
+}
 
 function decodeHtmlEntities(str = '') {
   return String(str)
@@ -146,7 +183,6 @@ function getCachedOcwPdf(url) {
     OCW_PDF_CACHE.delete(url);
     return null;
   }
-  // Keep LRU order accurate; do not remove this delete/set pair as "dead code".
   OCW_PDF_CACHE.delete(url);
   OCW_PDF_CACHE.set(url, entry);
   return entry.buf;
@@ -191,8 +227,6 @@ function isPublicUnicast(rawIp = '') {
   return false;
 }
 
-// Intentionally keep requirePdfExtension=false so tokenized/CDN PDF URLs without
-// a trailing .pdf pathname are not falsely rejected; magic-byte checks catch HTML.
 async function assertSafeUrl(rawUrl, { requirePdfExtension = false, allowSet = OCW_ALLOWED_HOSTS } = {}) {
   let url;
   try {
@@ -205,7 +239,6 @@ async function assertSafeUrl(rawUrl, { requirePdfExtension = false, allowSet = O
   if (requirePdfExtension && !url.pathname.toLowerCase().endsWith('.pdf')) {
     throw new Error('Path must end with .pdf');
   }
-
   const records = await dns.lookup(url.hostname, { all: true }).catch(() => []);
   if (!records.length || !records.every(r => isPublicUnicast(r.address))) {
     throw new Error('Resolves to private IP');
@@ -271,7 +304,6 @@ async function fetchSafeWithRedirects(
       }
     });
 
-    // finalUrl was already validated by assertSafeUrl() on the terminal hop.
     return { upstream, body, finalUrl: currentUrl };
   }
 
@@ -430,38 +462,73 @@ function toGeminiContents(history = [], message = '') {
   } else {
     contents.push({ role: 'user', parts: [{ text: prompt }] });
   }
+  while (contents.length && contents[contents.length - 1].role === 'model') {
+    contents.pop();
+  }
   return contents;
 }
 
 async function callGemini({ systemInstruction, contents, responseMimeType = 'text/plain' }) {
-  if (!GEMINI_API_KEY) {
-    throw new Error('GEMINI_API_KEY is not configured on the server.');
+  const keys = getOrderedGeminiKeys();
+  if (!keys.length) {
+    throw new Error('No Gemini API keys configured (set GEMINI_API_KEYS or GEMINI_API_KEY).');
   }
+
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
   const body = {
     systemInstruction: { parts: [{ text: systemInstruction }] },
     contents,
     generationConfig: { responseMimeType }
   };
-  const resp = await fetchWithTimeout(
-    url,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': GEMINI_API_KEY
-      },
-      body: JSON.stringify(body)
-    },
-    25000
-  );
-  if (!resp.ok) {
-    const errText = await resp.text().catch(() => '');
-    throw new Error(`Gemini API error (${resp.status}): ${errText.slice(0, 300)}`);
+
+  let lastError = null;
+
+  for (let i = 0; i < keys.length; i++) {
+    const apiKey = keys[i];
+    try {
+      const resp = await fetchWithTimeout(
+        url,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify(body)
+        },
+        25000
+      );
+
+      if (resp.ok) {
+        const data = await resp.json();
+        return data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+      }
+
+      const errText = await resp.text().catch(() => '');
+      lastError = new Error(`Gemini API error (${resp.status}) on key #${i + 1}: ${errText.slice(0, 300)}`);
+
+      if (resp.status === 429 || resp.status === 403 || resp.status >= 500) {
+        geminiCooldownUntil.set(apiKey, Date.now() + (resp.status === 429 ? 60_000 : 120_000));
+        continue;
+      }
+      throw lastError;
+    } catch (err) {
+      lastError = err;
+      geminiCooldownUntil.set(apiKey, Date.now() + 30_000);
+    }
   }
-  const data = await resp.json();
-  return data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+
+  throw lastError || new Error('All Gemini API keys failed.');
 }
+
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    model: GEMINI_MODEL,
+    geminiConfigured: GEMINI_KEYS.length > 0,
+    geminiKeyCount: GEMINI_KEYS.length
+  });
+});
 
 app.post('/api/classify-file', async (req, res) => {
   try {
@@ -476,7 +543,7 @@ app.post('/api/classify-file', async (req, res) => {
     const extMatch = String(name).match(/\.(pdf|docx?|pptx?|txt|md|csv|mp4|mov|webm|mkv|avi|png|jpe?g|webp)$/i);
     const ext = (extMatch ? extMatch[0] : '.pdf').toLowerCase();
 
-    if (!GEMINI_API_KEY) {
+    if (!GEMINI_KEYS.length) {
       const fallbackTopic = (topicHint || name).replace(/\.[a-z0-9]{1,6}$/i, '').replace(/[_-]+/g, ' ').trim() || 'Study Material';
       return res.json({ topic: fallbackTopic, filename: sanitizeFilename(fallbackTopic, ext), summary: textExcerpt.slice(0, 400) });
     }
@@ -773,11 +840,9 @@ app.post('/api/ocw-search', async (req, res) => {
     results.push(item);
   };
 
-  // 1. Live MIT Open / OCW search (best-effort, never blocks fallback)
   const mitHits = await searchOpenMitOer(query, limit);
   mitHits.forEach(pushUnique);
 
-  // 2. Curated OCW / OER catalog matches
   for (const item of OCW_CURATED_CATALOG) {
     const hay = `${item.title} ${item.summary} ${item.topics.join(' ')}`.toLowerCase();
     if (hay.includes(qLow) || qLow.split(/\s+/).some(w => w.length > 2 && hay.includes(w))) {
@@ -785,7 +850,6 @@ app.post('/api/ocw-search', async (req, res) => {
     }
   }
 
-  // 3. Open Library + Internet Archive PDF candidates (preserve candidatePdf, keep verifiedPdf honest)
   try {
     const olUrl = `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=${Math.min(20, limit * 3)}`;
     const r = await fetchWithTimeout(olUrl, {}, 6500);
@@ -820,7 +884,6 @@ app.post('/api/ocw-search', async (req, res) => {
     // Keep MIT + curated results if catalog request times out
   }
 
-  // 4. Wikipedia reference fallback for regional/humanities queries
   if (results.length < limit) {
     const wikiItems = await searchWikipediaRefs(query, limit - results.length);
     wikiItems.forEach(pushUnique);
@@ -967,10 +1030,10 @@ app.get('/api/download', async (req, res) => {
   }
 });
 
-app.get('*', (req, res) => {
+app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 app.listen(PORT, () => {
-  console.log(`Forge Exam Hub running on http://localhost:${PORT}`);
+  console.log(`Forge Exam Hub running on http://localhost:${PORT} (model: ${GEMINI_MODEL}, keys: ${GEMINI_KEYS.length})`);
 });
