@@ -22,6 +22,7 @@ window.MathJax = {
 </script>
 <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/legacy/build/pdf.min.mjs" type="module"></script>
 <style>
 :root{--bg:#FAF6EE;--bg2:#F1EADF;--card:#FFF;--soft:#FCF9F3;--bdr:#E6DCCB;--bdr2:#D4C5AE;--txt:#2C241B;--mut:#6F6253;--acc:#C87D28;--acc2:#A36116;--accs:#FCF1E2;--accb:#EBCDA6;--chip:#F3ECE0;--gbg:#E6F4EC;--grn:#1C6D46;--rbg:#FCEAE8;--red:#A93226;--ibg:#ECEAFE;--ind:#4638A8;--bbg:#E8F1FC;--blu:#215DA4;--sh:0 4px 16px rgba(44,36,27,.06);--sh2:0 12px 32px rgba(44,36,27,.13);--r:15px;--hdr:56px;--nav:64px}
 [data-theme="dark"]{--bg:#151412;--bg2:#1E1C19;--card:#23201C;--soft:#2B2722;--bdr:#3A342D;--bdr2:#4C443B;--txt:#F3ECE1;--mut:#B2A594;--acc:#DF9136;--acc2:#F0A349;--accs:#352718;--accb:#614222;--chip:#2E2923;--gbg:#193428;--grn:#76D1A2;--rbg:#3D2020;--red:#F0968C;--ibg:#272447;--ind:#AFA6F5;--bbg:#1D2E46;--blu:#8BB9F0;--sh:0 6px 22px rgba(0,0,0,.38)}
@@ -91,6 +92,10 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .qb{margin-bottom:18px;min-width:0}.qh{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px;flex-wrap:wrap}
 .qp{font-family:"Source Serif 4",Georgia,serif;font-size:13.5px;line-height:1.55;margin-bottom:8px;overflow-wrap:anywhere}
 .qa{width:100%;min-height:130px;border:1px solid #C8BFB0;border-radius:5px;padding:8px 11px;background:repeating-linear-gradient(#fff,#fff 25px,#EFEAE2 26px);font-size:13.5px;line-height:26px;color:#181410;cursor:text}
+.qcomp-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap}
+.src-cam-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:8px;background:#FCF1E2;border:1px solid #EBCDA6;color:#A36116;font-family:"Plus Jakarta Sans",sans-serif;font-size:11px;font-weight:800;cursor:pointer}
+.src-cam-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+.qsnap{margin-top:6px;max-width:240px;border-radius:8px;border:1px solid #D8CFC2;display:block}
 .qans{margin-top:6px;padding:8px 10px;border-radius:6px;background:#F9F8F6;border:1px dashed #CBC3B6;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere}
 .qsol{margin-top:7px;padding:9px 11px;border-radius:6px;background:#F1F8F4;border-left:3px solid #1C6D46;font-size:12.5px;color:#183326;white-space:pre-wrap;overflow-wrap:anywhere}
 .scheme-box{margin-top:16px;padding:14px;border-radius:8px;background:#FAF6EE;border:1px solid #D8CFC2;font-size:12.5px;overflow-wrap:anywhere}
@@ -224,13 +229,13 @@ main{max-width:860px;margin:0 auto;padding:14px}
       <div class="card" style="margin:0;padding:12px"><div class="xs mut">Active Users</div><div class="ui" style="font-size:20px;font-weight:800;color:var(--ind)" id="kUsr">1</div></div>
     </div>
     <div class="card">
-      <div class="btw" style="margin-bottom:8px"><h3>Upload Study Material</h3><span class="bdg sd">Docs & Videos</span></div>
-      <input id="uploadTopicHint" placeholder="Topic (e.g. Advanced Calculus, Psychology)" style="margin-bottom:8px">
+      <div class="btw" style="margin-bottom:8px"><h3>Upload Study Material</h3><span class="bdg sd">AI Content-Named</span></div>
+      <input id="uploadTopicHint" placeholder="Optional hint (e.g. Calculus, Phonology) — AI reads file content" style="margin-bottom:8px">
       <div class="dropzone" id="dropzone" onclick="$('fileInp').click()">
         <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-        <div class="sm" style="font-weight:700">Drag a document or video here</div>
-        <div class="xs mut">Auto-named by topic for all users</div>
-        <input type="file" id="fileInp" accept="video/*,.pdf,.doc,.docx,.ppt,.pptx" multiple hidden onchange="handleFiles(this.files)">
+        <div class="sm" style="font-weight:700">Drag a document, PDF, image, or video here</div>
+        <div class="xs mut">Auto-named from actual content (e.g. Advanced_Calculus_Exam.pdf, Phonology_Notes.pdf)</div>
+        <input type="file" id="fileInp" accept="video/*,image/*,.pdf,.doc,.docx,.ppt,.pptx,.txt,.md,.csv" multiple hidden onchange="handleFiles(this.files)">
       </div>
       <div id="fileProgress" style="margin-top:8px"></div>
       <div id="fileList" style="margin-top:8px"></div>
@@ -389,10 +394,12 @@ const EXAM_SYSTEM_PROMPTS = Object.freeze({
 
 const SVG_DL = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
 const SVG_PRINT = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`;
+const SVG_SRC_CAM = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
 
 const HTML_BLOCKS=[];
 const TABLES=[];
 let lastRenderedChatLen=0;
+let activeCamQid=null;
 
 function renderMath(el){
   if(!window.MathJax?.typesetPromise||!el)return;
@@ -670,30 +677,6 @@ const saveAccounts=a=>LS.s(ACC_KEY,a);
 let S={prof:null,theme:LS.g('fg2_th','parchment'),rev:[],bm:[],res:[],multi:[],chat:[],gpa:[],files:[],sharedFiles:[],act:null,actLob:null,exInt:null,lobInt:null,sharedUnsub:null,lobRootUnsub:null,tutorBusy:false,launched:new Set()};
 function getFB(){const f=window.ForgeFirebase;return (f&&f.db&&f.ref&&f.set&&f.get&&f.onValue&&f.update)?f:null;}
 
-const TOPIC_MAP=[
-  {re:/calcul|ode|diff\s*eq|integral|deriv|algebra|matrix|eigen|stat/i,label:'Advanced Calculus'},
-  {re:/psych|cognit|behav|neuro/i,label:'Psychology'},
-  {re:/therm|carnot|mech|fluid|phys/i,label:'Engineering Physics'},
-  {re:/algo|graph|databas|comput/i,label:'Computer Science'},
-  {re:/wacc|npv|econom|financ/i,label:'Economics & Finance'},
-  {re:/law|constitut/i,label:'Constitutional Law'},
-  {re:/anatom|physiol|bio/i,label:'Anatomy & Physiology'},
-  {re:/poet|lit|linguist/i,label:'Literature & Linguistics'},
-  {re:/sport|fitness|biomech|pe\b/i,label:'Physical Education'},
-  {re:/comm|ict|entrepr/i,label:'Communication Skills'}
-];
-function canonicalNameClient(rawName, topicHint=''){
-  const ext=(String(rawName||'').match(/\.(pdf|docx?|pptx?|mp4|mov|webm|mkv|avi)$/i)||['.pdf'])[0].toLowerCase();
-  const src=`${topicHint} ${rawName}`;
-  let topic='';
-  for(const m of TOPIC_MAP){if(m.re.test(src)){topic=m.label;break;}}
-  if(!topic){
-    const base=(topicHint||rawName||'Study Material').replace(/\.[a-z0-9]{1,6}$/i,'').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
-    topic=base.split(' ').slice(0,4).map(w=>w?w[0].toUpperCase()+w.slice(1).toLowerCase():'').join(' ')||'General Studies';
-  }
-  return {topic,filename:topic.replace(/[^a-zA-Z0-9 & -]/g,'').trim().replace(/\s+/g,'_')+ext};
-}
-
 async function uploadToCloudinary(file){
   const fd=new FormData();
   fd.append('file',file);
@@ -701,6 +684,52 @@ async function uploadToCloudinary(file){
   const r=await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY.cloudName}/auto/upload`,{method:'POST',body:fd});
   if(!r.ok)throw new Error('Upload failed');
   return r.json();
+}
+
+function readFileAsDataUrl(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result||''));
+    reader.onerror=reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function extractFileContentForAI(file){
+  const name=file.name||'Study_Material.pdf';
+  const isText=/\.(txt|md|csv|json|xml|html|tex)$/i.test(name)||file.type.startsWith('text/');
+  const isImage=file.type.startsWith('image/')||/\.(png|jpe?g|webp)$/i.test(name);
+  const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(name);
+
+  let textExcerpt='';
+  const pageImages=[];
+
+  if(isText){
+    textExcerpt=(await file.text().catch(()=>'')).slice(0,6000);
+  }else if(isImage&&file.size<=5*1024*1024){
+    pageImages.push(await readFileAsDataUrl(file).catch(()=>''));
+  }else if(isPdf&&window.pdfjsLib&&file.size<=12*1024*1024){
+    try{
+      const buf=await file.arrayBuffer();
+      const doc=await window.pdfjsLib.getDocument({data:buf}).promise;
+      const pages=Math.min(doc.numPages||1,3);
+      for(let p=1;p<=pages;p++){
+        const page=await doc.getPage(p);
+        const content=await page.getTextContent();
+        textExcerpt+='\n'+content.items.map(it=>it.str||'').join(' ');
+        if(p<=2){
+          const vp=page.getViewport({scale:1.1});
+          const canvas=document.createElement('canvas');
+          canvas.width=vp.width;canvas.height=vp.height;
+          await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+          pageImages.push(canvas.toDataURL('image/jpeg',0.72));
+        }
+      }
+      textExcerpt=textExcerpt.trim().slice(0,6000);
+    }catch{}
+  }
+
+  return {textExcerpt,pageImages};
 }
 
 const saveUser=async()=>{
@@ -775,21 +804,50 @@ async function handleFiles(fl){
   const prog=$('fileProgress');
   for(let i=0;i<fl.length;i++){
     const f=fl[i];
-    if(!f.type.startsWith('video/')&&!/\.(pdf|doc|docx|ppt|pptx)$/i.test(f.name)){toast('Only docs/videos allowed.');continue;}
-    const live=startLiveProgress(prog,`Naming & uploading ${f.name}…`,Math.round((i/fl.length)*100)+10);
-    let canon=canonicalNameClient(f.name,hint);
+    const allowed=f.type.startsWith('video/')||f.type.startsWith('image/')||/\.(pdf|doc|docx|ppt|pptx|txt|md|csv)$/i.test(f.name);
+    if(!allowed){toast('Unsupported file type.');continue;}
+    const live=startLiveProgress(prog,`Reading & naming ${f.name}…`,Math.round((i/fl.length)*100)+10);
+
+    const extracted=await extractFileContentForAI(f);
+    let canon={topic:hint||'Study Material',filename:f.name,summary:extracted.textExcerpt.slice(0,400)};
     try{
-      const cr=await fetch('/api/canonical-name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,topic:hint})});
-      if(cr.ok){const cj=await cr.json();if(cj.filename)canon=cj;}
+      const cr=await fetch('/api/classify-file',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          name:f.name,
+          mimeType:f.type||'application/octet-stream',
+          topicHint:hint,
+          textExcerpt:extracted.textExcerpt,
+          pageImages:extracted.pageImages
+        })
+      });
+      if(cr.ok){
+        const cj=await cr.json();
+        if(cj.filename)canon=cj;
+      }
     }catch{}
+
     let url='';
     try{const up=await uploadToCloudinary(f);url=up.secure_url||'';}catch{toast('Upload failed');}
-    const rec={n:canon.filename,topic:canon.topic,s:(f.size/1048576).toFixed(1),url};
+    const rec={
+      n:canon.filename,
+      origName:f.name,
+      topic:canon.topic,
+      summary:canon.summary||extracted.textExcerpt.slice(0,600),
+      s:(f.size/1048576).toFixed(1),
+      url
+    };
     S.files.unshift(rec);
     if(url){
-      try{const fb=getFB();if(fb)await fb.set(fb.ref(fb.db,'sharedFiles/'+canon.filename.replace(/[^a-zA-Z0-9]/g,'_')),{name:canon.filename,topic:canon.topic,url,at:Date.now()});}catch{}
+      try{
+        const fb=getFB();
+        if(fb)await fb.set(fb.ref(fb.db,'sharedFiles/'+canon.filename.replace(/[^a-zA-Z0-9]/g,'_')),{
+          name:canon.filename,topic:canon.topic,summary:rec.summary,url,at:Date.now()
+        });
+      }catch{}
     }
-    live.done(`Saved as ${canon.filename}`);
+    live.done(`Named: ${canon.filename}`);
   }
   setTimeout(()=>{prog.innerHTML='';},1200);
   $('fileInp').value='';renderFiles();save();
@@ -803,10 +861,10 @@ function downloadUrlFor(f){
 }
 function renderFiles(){
   const map=new Map();
-  S.sharedFiles.forEach(sf=>{const name=sf.name||sf.n||'';if(name)map.set(name,{n:name,topic:sf.topic||'',url:sf.url||'',s:sf.s||''});});
+  S.sharedFiles.forEach(sf=>{const name=sf.name||sf.n||'';if(name)map.set(name,{n:name,topic:sf.topic||'',summary:sf.summary||'',url:sf.url||'',s:sf.s||''});});
   S.files.forEach(f=>{if(f.n)map.set(f.n,f);});
   const all=Array.from(map.values());
-  $('fileList').innerHTML=all.slice(0,12).map(f=>`<div class="file-row"><div><div class="sm" style="font-weight:700">${esc(f.n)}</div><div class="xs mut">${esc(f.topic||'Topic')}${f.s?' · '+f.s+' MB':''}</div></div><div class="row">${f.url?`<a class="btn bs" href="${downloadUrlFor(f)}" download="${esc(f.n)}">Download</a>`:''}</div></div>`).join('')||'<p class="xs mut">No files yet.</p>';
+  $('fileList').innerHTML=all.slice(0,12).map(f=>`<div class="file-row"><div><div class="sm" style="font-weight:700">${esc(f.n)}</div><div class="xs mut">${esc(f.topic||'Content-Indexed')}${f.s?' · '+f.s+' MB':''}${f.summary?' · '+esc(f.summary.slice(0,85)):''}</div></div><div class="row">${f.url?`<a class="btn bs" href="${downloadUrlFor(f)}" download="${esc(f.n)}">Download</a>`:''}</div></div>`).join('')||'<p class="xs mut">No files yet.</p>';
 }
 $('dropzone').addEventListener('dragover',e=>{e.preventDefault();$('dropzone').classList.add('drag');});
 $('dropzone').addEventListener('dragleave',()=>$('dropzone').classList.remove('drag'));
@@ -826,8 +884,15 @@ function renderHome(){
   renderFiles();
 }
 
+function getFileContexts(){
+  const map=new Map();
+  S.sharedFiles.forEach(sf=>{const name=sf.name||sf.n;if(name)map.set(name,{name,summary:sf.summary||sf.topic||''});});
+  S.files.forEach(f=>{if(f.n)map.set(f.n,{name:f.n,summary:f.summary||f.topic||''});});
+  return Array.from(map.values()).slice(0,6);
+}
+
 async function generateQuestionsAI(payload){
-  const files=S.sharedFiles.map(sf=>({name:sf.name||sf.n,url:sf.url||''}));
+  const files=getFileContexts();
   const r=await fetch('/api/exam',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
@@ -870,7 +935,7 @@ async function fetchExam(){
     S.act={
       topic,code,type,sem,yr,dur:mins,rem:mins*60,totalMarks,subjectTemplate,
       department,programme,examinerNotes,markDistribution,markingScheme,
-      qs:questions.map((q,i)=>({...q,id:q.id||`Q${i+1}`,ans:''})),
+      qs:questions.map((q,i)=>({...q,id:q.id||`Q${i+1}`,ans:'',ocrText:'',photoDataUrl:''})),
       done:false
     };
     clearInterval(S.exInt);
@@ -888,17 +953,55 @@ async function fetchExam(){
   }
 }
 
+function triggerSrcCamera(qid){
+  activeCamQid=qid;
+  $('srcCamInp')?.click();
+}
+
+async function handleSrcCameraCapture(inp){
+  const file=inp.files?.[0];
+  const qid=activeCamQid;
+  inp.value='';
+  if(!file||!qid||!S.act)return;
+  const q=S.act.qs.find(x=>x.id===qid);
+  if(!q)return;
+
+  toast(`Transcribing handwritten answer for ${qid}…`);
+  const dataUrl=await readFileAsDataUrl(file).catch(()=>'');
+  if(!dataUrl)return toast('Could not read image.');
+  q.photoDataUrl=dataUrl;
+
+  try{
+    const r=await fetch('/api/ocr-answer',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({imageDataUrl:dataUrl,questionId:qid,questionPrompt:q.p||q.t||''})
+    });
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.transcript){
+      q.ocrText=j.transcript;
+      q.ans=q.ans?`${q.ans}\n${j.transcript}`:j.transcript;
+      toast(`Captured text for ${qid}`);
+    }else{
+      toast(j.error||'Photo attached (OCR unavailable)');
+    }
+  }catch{
+    toast('Photo attached (offline)');
+  }
+  renderPaper();
+}
+
 function renderPaper(){
   const ex=S.act;
   if(!ex){$('hp-paper').innerHTML=`<div class="card" style="text-align:center;padding:28px"><p class="mut sm">No active exam.</p></div>`;return;}
   const mx=ex.qs.reduce((a,q)=>a+q.m,0),mm=String(Math.floor(ex.rem/60)).padStart(2,'0'),ss=String(ex.rem%60).padStart(2,'0');
   const secA=ex.qs.filter(q=>q.section==='A');
   const secB=ex.qs.filter(q=>q.section!=='A');
-  const renderQ=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>[${q.m} marks]</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><textarea class="qa" placeholder="Click a line to write..." data-qid="${q.id}" oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea></div>`;
+  const renderQ=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>[${q.m} marks]</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><textarea class="qa" placeholder="Click a line to write..." data-qid="${q.id}" oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea><div class="qcomp-bar no-print"><span class="xs mut">${q.ocrText?'Transcribed from SRC photo':'Type or capture handwritten text'}</span><button type="button" class="src-cam-btn" data-src-cam="1" onclick="triggerSrcCamera('${esc(q.id)}')">${SVG_SRC_CAM}<span>SRC</span></button></div>${q.photoDataUrl?`<img class="qsnap" src="${q.photoDataUrl}" alt="Captured answer for ${esc(q.id)}">`:''}</div>`;
   const distRows=ex.markDistribution?.length
     ?ex.markDistribution.map(d=>`<tr><td>${esc(d.question||'')}</td><td>${esc(d.section||'')}</td><td>${esc(d.marks||'')}</td></tr>`).join('')
     :ex.qs.map(q=>`<tr><td>${esc(q.id)}</td><td>${esc(q.section||'B')}</td><td>${q.m}</td></tr>`).join('');
-  $('hp-paper').innerHTML=`<div class="exbar no-print"><div class="row"><span class="tmr" id="tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div><div class="row"><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="downloadExamPdf('active')">${SVG_DL} Exam PDF</button><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="printTarget('exam')">${SVG_PRINT} Print Exam</button><button class="btn bs pri" onclick="submitExam()">Submit</button></div></div><article class="sheet"><div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Marks:</strong> ${mx}</div></div><div class="xs mut" style="text-align:left"><strong>Instructions:</strong> Answer Question ONE (compulsory) and remaining questions as directed. Do not write answers on this header.</div></div>${secA.length?`<div class="sec-banner">Section A (Compulsory)</div>${secA.map(renderQ).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderQ).join('')}`:''}<div class="tbl-wrap no-math" style="margin-top:12px"><table class="tbl"><thead><tr><th>Question</th><th>Section</th><th>Marks</th></tr></thead><tbody>${distRows}</tbody></table></div><div class="scheme-box no-math"><div class="scheme-head"><strong>MARKING SCHEME — FOR EXAMINER'S USE ONLY</strong><div class="row no-print"><button class="btn bs" onclick="downloadMarkingSchemePdf()">${SVG_DL} Scheme PDF</button><button class="btn bs" onclick="printTarget('scheme')">${SVG_PRINT} Print Scheme</button></div></div><div>${fmtTutor(getMarkingSchemeText(ex))}</div>${ex.examinerNotes?`<div class="xs mut" style="margin-top:10px"><strong>Examiner's Notes:</strong> ${esc(ex.examinerNotes)}</div>`:''}</div><footer class="sftr"><span>— END OF EXAMINATION —</span><span>Total: ${mx} Marks</span></footer></article>`;
+  $('hp-paper').innerHTML=`<input type="file" id="srcCamInp" accept="image/*" capture="environment" hidden onchange="handleSrcCameraCapture(this)"><div class="exbar no-print"><div class="row"><span class="tmr" id="tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div><div class="row"><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="downloadExamPdf('active')">${SVG_DL} Exam PDF</button><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="printTarget('exam')">${SVG_PRINT} Print Exam</button><button class="btn bs pri" onclick="submitExam()">Submit</button></div></div><article class="sheet"><div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Marks:</strong> ${mx}</div></div><div class="xs mut" style="text-align:left"><strong>Instructions:</strong> Answer Question ONE (compulsory) and remaining questions as directed. Do not write answers on this header.</div></div>${secA.length?`<div class="sec-banner">Section A (Compulsory)</div>${secA.map(renderQ).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderQ).join('')}`:''}<div class="tbl-wrap no-math" style="margin-top:12px"><table class="tbl"><thead><tr><th>Question</th><th>Section</th><th>Marks</th></tr></thead><tbody>${distRows}</tbody></table></div><div class="scheme-box no-math"><div class="scheme-head"><strong>MARKING SCHEME — FOR EXAMINER'S USE ONLY</strong><div class="row no-print"><button class="btn bs" onclick="downloadMarkingSchemePdf()">${SVG_DL} Scheme PDF</button><button class="btn bs" onclick="printTarget('scheme')">${SVG_PRINT} Print Scheme</button></div></div><div>${fmtTutor(getMarkingSchemeText(ex))}</div>${ex.examinerNotes?`<div class="xs mut" style="margin-top:10px"><strong>Examiner's Notes:</strong> ${esc(ex.examinerNotes)}</div>`:''}</div><footer class="sftr"><span>— END OF EXAMINATION —</span><span>Total: ${mx} Marks</span></footer></article>`;
   renderMath($('hp-paper'));
 }
 function setAns(id,v){const q=S.act?.qs.find(x=>x.id===id);if(q)q.ans=v;}
@@ -932,7 +1035,7 @@ async function submitExam(){
   let sc=0,mx=0;
   const qs=ex.qs.map(q=>{
     mx+=q.m;
-    const t=(q.ans||'').trim();
+    const t=(q.ans||q.ocrText||'').trim();
     const ai=aiMap.get(q.id);
     let aw=0, reasons=[], modelAnswer=q.s||'';
     if(ai&&typeof ai.awarded==='number'){
@@ -975,7 +1078,7 @@ function viewScript(id){
     const reasonsHtml=Array.isArray(q.reasons)&&q.reasons.length
       ?`<div class="qans" style="background:var(--rbg);border-color:var(--red)"><strong>Why full marks were not awarded:</strong><br>${q.reasons.map(x=>'• '+esc(x)).join('<br>')}</div>`
       :'';
-    return `<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>${q.aw}/${q.m}</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><div class="qans ipa"><strong>Candidate Answer:</strong>\n${esc((q.ans||'').trim()||'BLANK')}</div>${reasonsHtml}<div class="qsol"><strong>Model Full-Mark Answer:</strong>\n${fmtTutor(q.modelAnswer||q.s||'')}</div></div>`;
+    return `<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>${q.aw}/${q.m}</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><div class="qans ipa"><strong>Candidate Answer:</strong>\n${esc((q.ans||q.ocrText||'').trim()||'BLANK')}</div>${q.photoDataUrl?`<img class="qsnap" src="${q.photoDataUrl}" alt="Captured script for ${esc(q.id)}">`:''}${reasonsHtml}<div class="qsol"><strong>Model Full-Mark Answer:</strong>\n${fmtTutor(q.modelAnswer||q.s||'')}</div></div>`;
   };
   const sumRows=r.qs.map(q=>`<tr><td>${esc(q.id)}</td><td>${esc(q.t)}</td><td>${q.m}</td><td>${q.aw}</td></tr>`).join('');
   $('hp-paper').innerHTML=`<div class="card btw no-print"><button class="btn bs" onclick="hv('res')">&larr; Results</button><div class="row"><button class="btn bs" onclick="downloadExamPdf('result')">${SVG_DL} Exam PDF</button><button class="btn bs pri" onclick="printTarget('exam')">${SVG_PRINT} Print Exam</button></div></div><article class="sheet"><div class="shdr"><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(r.title)} — ${r.score}/${r.max} (${r.pct}%) · Grade ${r.gr} · ${esc(r.status||(r.pct>=40?'PASS':'FAIL'))}</div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderMarked).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderMarked).join('')}`:''}<div class="tbl-wrap no-math" style="margin-top:12px"><table class="tbl"><thead><tr><th>Question</th><th>Topic</th><th>Max</th><th>Awarded</th></tr></thead><tbody>${sumRows}<tr><td colspan="2"><strong>TOTAL</strong></td><td><strong>${r.max}</strong></td><td><strong>${r.score}</strong></td></tr></tbody></table></div><div class="scheme-box no-math"><div class="scheme-head"><strong>EXAMINER'S STATEMENT &amp; MARKING SCHEME</strong><div class="row no-print"><button class="btn bs" onclick="downloadMarkingSchemePdf('${r.id}')">${SVG_DL} Scheme PDF</button><button class="btn bs" onclick="printTarget('scheme')">${SVG_PRINT} Print Scheme</button></div></div><p style="margin-bottom:10px"><strong>Examiner's Statement:</strong> ${esc(r.examinerStatement||'')}</p><div>${fmtTutor(getMarkingSchemeText(r))}</div></div></article>`;
@@ -1036,6 +1139,7 @@ async function sendTutor(){
   S.tutorBusy=true;
 
   const {history,summary,activeContext}=buildTutorMemory(S.chat);
+  const fileContexts=getFileContexts();
 
   S.chat.push({r:'u',t});ta.value='';ta.style.height='auto';
   const loaderIdx=S.chat.length;
@@ -1047,7 +1151,7 @@ async function sendTutor(){
     const r=await fetch('/api/ask',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({message:t,history,summary,activeContext,mode:'fast'})
+      body:JSON.stringify({message:t,history,summary,activeContext,fileContexts,mode:'fast'})
     });
     const j=await r.json().catch(()=>({}));
     if(r.ok&&j.text){
@@ -1114,7 +1218,7 @@ async function aiPackSearch(){
   $('pkAI').innerHTML=`<div class="card no-math" id="packLoaderHost">${progressRingHtml(15,'Searching study packs…','packRing')}</div>`;
   const prog=startLiveProgress('packLoaderHost','Searching study packs…',15);
   try{
-    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:`Summarize key concepts and formulas for: ${q}`,mode:'fast'})});
+    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:`Summarize key concepts and formulas for: ${q}`,fileContexts:getFileContexts(),mode:'fast'})});
     const j=await r.json();
     prog.done('Ready');
     $('pkAI').innerHTML=`<div class="card no-math"><div class="ey">Study Summary</div><div>${fmtTutor(j.text||'')}</div></div>`;
