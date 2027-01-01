@@ -114,13 +114,10 @@ nav button.mid-new .ic{stroke:#0f1014;stroke-width:2.2}
 .cam video{flex:1;width:100%;object-fit:cover;background:#000}
 .cam-bar{display:flex;justify-content:space-around;align-items:center;padding:16px 24px calc(16px + env(safe-area-inset-bottom));background:#0a0a0d}
 .shutter{width:64px;height:64px;border-radius:50%;background:#fff;border:4px solid #60a5fa}
-#examPanel{position:fixed;inset:0;z-index:110;background:#151412;display:none;flex-direction:column}
-#examPanel.open{display:flex}
-.exam-bar{height:52px;flex-shrink:0;background:#1b1916;border-bottom:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between;padding:0 12px;gap:8px}
-.exam-actions{display:flex;align-items:center;gap:8px}
-.exam-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;background:#26231f;color:#fff;font-size:12px;border:1px solid rgba(255,255,255,.14)}
-.exam-btn:hover{background:#34302a}
-#examPanel iframe{flex:1;width:100%;height:100%;border:0}
+#examPanel{position:fixed;inset:0;z-index:110;background:#151412;display:none}
+#examPanel.open{display:block}
+#examPanel iframe{width:100%;height:100%;border:0}
+#examClose{position:absolute;right:14px;top:12px;z-index:3;border:0;border-radius:999px;background:#222;color:#fff;padding:9px 13px;cursor:pointer;box-shadow:0 2px 12px #0008}
 </style>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -225,21 +222,8 @@ nav button.mid-new .ic{stroke:#0f1014;stroke-width:2.2}
 </div>
 <div class="toast" id="tt"></div>
 <div id="examPanel">
-  <div class="exam-bar">
-    <strong style="font-size:13px">Forge Exam Hub</strong>
-    <div class="exam-actions">
-      <button class="exam-btn" onclick="downloadExamSnapshot()" title="Download Exam">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Download
-      </button>
-      <button class="exam-btn" onclick="printExamFrame()" title="Print Exam">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-        Print
-      </button>
-      <button class="exam-btn" onclick="closeExam()">Close</button>
-    </div>
-  </div>
-  <iframe id="examFrame" title="Forge Exam Hub" src="exam.html"></iframe>
+  <button id="examClose" onclick="closeExam()">Close Exam Hub</button>
+  <iframe title="Forge Exam Hub" src="exam.html"></iframe>
 </div>
 <script>
 const LK='fm_c', QK='fm_q';
@@ -486,35 +470,6 @@ async function ask(payload,sig){
 }
 function openExam(){ $('examPanel').classList.add('open'); }
 function closeExam(){ $('examPanel').classList.remove('open'); }
-function printExamFrame(){
-  const f=$('examFrame');
-  try{
-    f.contentWindow?.focus();
-    f.contentWindow?.print();
-  }catch{
-    window.print();
-  }
-}
-function downloadExamSnapshot(){
-  const f=$('examFrame');
-  let html='';
-  try{ html=f.contentDocument?.documentElement?.outerHTML||''; }catch{}
-  if(!html){
-    const c=cs.find(x=>x.id===ac);
-    html=JSON.stringify({exportedAt:new Date().toISOString(),chat:c||null},null,2);
-    const blob=new Blob([html],{type:'application/json'});
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement('a');a.href=url;a.download='forge-exam-snapshot.json';a.click();
-    setTimeout(()=>URL.revokeObjectURL(url),4000);
-    tt('Snapshot downloaded');
-    return;
-  }
-  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');a.href=url;a.download='forge-exam-hub.html';a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),4000);
-  tt('Exam downloaded');
-}
 
 function tokenTankSVG(tokens){
   const pct=Math.max(8,Math.min(100,Math.round(tokens/40)));
