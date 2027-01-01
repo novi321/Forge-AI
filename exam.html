@@ -332,10 +332,17 @@ main{max-width:860px;margin:0 auto;padding:14px}
   <section id="v-packs" hidden>
     <div class="btw" style="margin-bottom:10px"><h1 style="font-size:23px">Study Packs</h1><span class="bdg gr" id="pkBdg">0 Mastered</span></div>
     <div class="row" style="margin-bottom:10px">
-      <input id="pkQ" placeholder="Search syllabus topics…" style="flex:1;min-width:200px" oninput="renderPacks()" onkeydown="if(event.key==='Enter'){aiPackSearch()}">
+      <input id="pkQ" placeholder="Search syllabus topics or OCW courses…" style="flex:1;min-width:200px" oninput="renderPacks()" onkeydown="if(event.key==='Enter'){aiPackSearch()}">
       <button class="btn pri" onclick="aiPackSearch()">Search</button>
     </div>
     <div id="pkAI"></div>
+    <div class="card" id="ocwCard">
+      <div class="btw" style="margin-bottom:6px">
+        <h3>OpenCourseWare &amp; OER Matches</h3>
+        <span class="bdg am" id="ocwStatus">Type a course name</span>
+      </div>
+      <div id="ocwResults"><p class="xs mut">Start typing a course (e.g., Linear Algebra, Phonology, Calculus) to auto-search.</p></div>
+    </div>
     <div class="flts" id="pkFlts"></div>
     <div id="pkList"></div>
     <div class="card"><div class="btw" style="margin-bottom:6px"><h3>Saved Notes</h3><button class="btn bs pri" onclick="addBookmark()">+ Add</button></div><div id="bmList"></div></div>
@@ -379,7 +386,6 @@ const PACKS=[
   {id:'sci',f:'Pure Sciences',c:'PHY 208',t:'Physics & Statistics',topics:['Carnot Efficiency','Sample Variance & SD']}
 ];
 
-/* Internal exam.html-only system prompts — never rendered in the DOM */
 const EXAM_SYSTEM_PROMPTS = Object.freeze({
   generation: [
     'P1-ROLE: Kenyan public university exam setter & strict marker (UoN, KU, JKUAT, MMUST, Meru, Chuka, Alupe). No tutor prose.',
@@ -400,6 +406,8 @@ const HTML_BLOCKS=[];
 const TABLES=[];
 let lastRenderedChatLen=0;
 let activeCamQid=null;
+let ocwTimer=null;
+let lastOcwResults=[];
 
 function renderMath(el){
   if(!window.MathJax?.typesetPromise||!el)return;
@@ -601,16 +609,16 @@ function printTarget(mode='exam'){
 
 function fmtTutor(s){
   TABLES.length=0;
+  HTML_BLOCKS.length=0;
   const codes=[];
-  const htmlBlocks=[];
   let t=stripBoxDrawing(String(s||'')).replace(/\r\n?/g,'\n');
 
   t=t.replace(/\\\([\s\S]*?\\\)/g,m=>m.replace(/\s*\n+\s*/g,' '));
   t=t.replace(/\\\[[\s\S]*?\\\]/g,m=>m.replace(/\n+/g,' '));
 
   t=t.replace(/```(html)\n?([\s\S]*?)```/gi,(_,__,code)=>{
-    const id=htmlBlocks.length;
-    htmlBlocks.push(code.trim());
+    const id=HTML_BLOCKS.length;
+    HTML_BLOCKS.push(code.trim());
     return `@@HTML${id}@@`;
   });
 
@@ -645,7 +653,7 @@ function fmtTutor(s){
   t=t.replace(/@@TBL(\d+)@@/g,(_,i)=>TABLES[Number(i)]||'');
   t=t.replace(/@@HTML(\d+)@@/g,(_,i)=>{
     const idx=Number(i);
-    return `<div class="html-preview-wrap"><div class="html-toolbar"><span class="xs" style="font-weight:700">HTML Preview</span><div class="row" style="gap:6px"><button class="btn bs" onclick="copyHtmlBlock(${idx})" title="Copy Source">Copy</button><button class="btn bs" onclick="openHtmlBlock(${idx})" title="Open in New Tab">Preview</button><button class="btn bs pri" onclick="publishHtmlBlock(${idx})" title="Publish to deed.page">Publish</button></div></div><iframe class="html-frame" sandbox="allow-scripts" srcdoc="${esc(htmlBlocks[idx])}"></iframe></div>`;
+    return `<div class="html-preview-wrap"><div class="html-toolbar"><span class="xs" style="font-weight:700">HTML Preview</span><div class="row" style="gap:6px"><button class="btn bs" onclick="copyHtmlBlock(${idx})" title="Copy Source">Copy</button><button class="btn bs" onclick="openHtmlBlock(${idx})" title="Open in New Tab">Preview</button><button class="btn bs pri" onclick="publishHtmlBlock(${idx})" title="Publish to deed.page">Publish</button></div></div><iframe class="html-frame" sandbox="allow-scripts" srcdoc="${esc(HTML_BLOCKS[idx])}"></iframe></div>`;
   });
   return t;
 }
@@ -674,7 +682,7 @@ function publishHtmlBlock(idx){
 const ACC_KEY='fg3_acc';
 const allAccounts=()=>LS.g(ACC_KEY,{});
 const saveAccounts=a=>LS.s(ACC_KEY,a);
-let S={prof:null,theme:LS.g('fg2_th','parchment'),rev:[],bm:[],res:[],multi:[],chat:[],gpa:[],files:[],sharedFiles:[],act:null,actLob:null,exInt:null,lobInt:null,sharedUnsub:null,lobRootUnsub:null,tutorBusy:false,launched:new Set()};
+let S={prof:null,theme:LS.g('fg2_th','parchment'),rev:[],bm:[],res:[],multi:[],chat:[],gpa:[],files:[],sharedFiles:[],act:null,actLob:null,exInt:null,lobInt:null,sharedUnsub:null,lobRootUnsub:null,tutorBusy:false,launched:new Set(),fac:'All'};
 function getFB(){const f=window.ForgeFirebase;return (f&&f.db&&f.ref&&f.set&&f.get&&f.onValue&&f.update)?f:null;}
 
 async function uploadToCloudinary(file){
@@ -1213,8 +1221,125 @@ function renderPacks(){
   $('pkList').innerHTML=PACKS.filter(p=>S.fac==='All'||p.f===p.fac).map(p=>`<div class="card"><h3>${esc(p.t)}</h3><div class="xs mut">${esc(p.f)} · ${esc(p.c)}</div><div class="chips">${p.topics.filter(t=>!q||t.toLowerCase().includes(q)).map(t=>{const d=S.rev.includes(t);return`<button class="pill ${d?'done':''}" onclick="togRev('${esc(t)}')">${d?'✓ ':''}${esc(t)}</button>`}).join('')}</div></div>`).join('');
   $('bmList').innerHTML=S.bm.map(n=>`<div style="padding:6px 0;border-bottom:1px solid var(--bdr)"><strong>${esc(n.t)}</strong><div class="xs mut ipa">${esc(n.b)}</div></div>`).join('')||'<p class="xs mut">No notes.</p>';
 }
+
+$('pkQ')?.addEventListener('input',()=>{
+  clearTimeout(ocwTimer);
+  const q=$('pkQ').value.trim();
+  if(q.length<2){
+    $('ocwStatus').textContent='Type a course name';
+    $('ocwResults').innerHTML='<p class="xs mut">Start typing a course (e.g., Linear Algebra, Phonology, Calculus) to auto-search.</p>';
+    return;
+  }
+  ocwTimer=setTimeout(()=>searchOcwPacks(q),350);
+});
+
+async function searchOcwPacks(query){
+  $('ocwStatus').textContent='Searching…';
+  try{
+    const r=await fetch('/api/ocw-search',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({query,limit:5})
+    });
+    const j=await r.json().catch(()=>({}));
+    lastOcwResults=Array.isArray(j.results)?j.results:[];
+    $('ocwStatus').textContent=`${lastOcwResults.length} matched`;
+    renderOcwResults();
+  }catch{
+    $('ocwStatus').textContent='Offline / fallback';
+    renderOcwResults();
+  }
+}
+
+function renderOcwResults(){
+  const el=$('ocwResults');
+  if(!el)return;
+  if(!lastOcwResults.length){
+    el.innerHTML='<p class="xs mut">No verified OCW matches yet. You can still generate a Study Pack PDF from AI search.</p>';
+    return;
+  }
+  el.innerHTML=lastOcwResults.map((item,idx)=>`
+    <div class="file-row">
+      <div>
+        <div class="sm" style="font-weight:700">${esc(item.title)}</div>
+        <div class="xs mut">${esc(item.provider)} · ${esc(item.license)}</div>
+        <div class="xs mut">${esc((item.summary||'').slice(0,140))}</div>
+      </div>
+      <div class="row">
+        ${item.verifiedPdf&&item.pdfUrl?`<button class="btn bs pri" onclick="downloadOcwPdfDirect(${idx})">Download PDF</button>`:''}
+        <button class="btn bs" onclick="generateOcwPackPdf(${idx})">Pack PDF</button>
+        <button class="btn bs dk" onclick="attachOcwToContext(${idx})">Use in AI</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function downloadOcwPdfDirect(idx){
+  const item=lastOcwResults[idx];
+  if(!item?.pdfUrl)return toast('No verified direct PDF; using Pack PDF.');
+  const safeName=`${item.title.replace(/[^a-zA-Z0-9]+/g,'_')}.pdf`;
+  toast(`Downloading ${safeName}…`);
+  try{
+    const r=await fetch(`/api/ocw-pdf?url=${encodeURIComponent(item.pdfUrl)}&name=${encodeURIComponent(safeName)}`);
+    if(!r.ok)return generateOcwPackPdf(idx);
+    const blob=await r.blob();
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=safeName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }catch{
+    generateOcwPackPdf(idx);
+  }
+}
+
+function generateOcwPackPdf(idx){
+  const item=lastOcwResults[idx];
+  if(!item)return;
+  writePdfDocument(
+    item.title,
+    `${item.provider} | License: ${item.license} | Source: ${item.courseUrl}`,
+    [
+      {heading:'Course Overview',body:item.summary||'OpenCourseWare study pack.'},
+      {heading:'Core Topics & Syllabus Outline',body:(item.topics||[]).map(t=>`• ${t}`).join('\n')||'See course syllabus.'}
+    ],
+    `${item.title}-study-pack`
+  );
+  toast('Study Pack PDF downloaded');
+}
+
+async function attachOcwToContext(idx){
+  const item=lastOcwResults[idx];
+  if(!item)return;
+  let excerpt=item.summary||'';
+  try{
+    const r=await fetch('/api/ocw-ingest',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({url:item.courseUrl})
+    });
+    if(r.ok){
+      const j=await r.json();
+      if(j.excerpt)excerpt=j.excerpt.slice(0,1200);
+    }
+  }catch{}
+  S.files.unshift({
+    n:`${item.title.replace(/[^a-zA-Z0-9]+/g,'_')}_OCW.pdf`,
+    topic:item.title,
+    summary:excerpt,
+    s:'',
+    url:''
+  });
+  save();
+  toast(`Attached ${item.title} to AI context`);
+}
+
 async function aiPackSearch(){
   const q=$('pkQ').value.trim();if(!q)return;
+  searchOcwPacks(q);
   $('pkAI').innerHTML=`<div class="card no-math" id="packLoaderHost">${progressRingHtml(15,'Searching study packs…','packRing')}</div>`;
   const prog=startLiveProgress('packLoaderHost','Searching study packs…',15);
   try{
