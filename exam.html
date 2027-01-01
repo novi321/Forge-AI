@@ -13,6 +13,7 @@ window.MathJax = {
 };
 </script>
 <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <style>
 :root{--bg:#FAF6EE;--bg2:#F1EADF;--card:#FFF;--soft:#FCF9F3;--bdr:#E6DCCB;--bdr2:#D4C5AE;--txt:#2C241B;--mut:#6F6253;--acc:#C87D28;--acc2:#A36116;--accs:#FCF1E2;--accb:#EBCDA6;--chip:#F3ECE0;--gbg:#E6F4EC;--grn:#1C6D46;--rbg:#FCEAE8;--red:#A93226;--ibg:#ECEAFE;--ind:#4638A8;--bbg:#E8F1FC;--blu:#215DA4;--sh:0 4px 16px rgba(44,36,27,.06);--sh2:0 12px 32px rgba(44,36,27,.13);--r:15px;--hdr:56px;--nav:64px}
 [data-theme="dark"]{--bg:#151412;--bg2:#1E1C19;--card:#23201C;--soft:#2B2722;--bdr:#3A342D;--bdr2:#4C443B;--txt:#F3ECE1;--mut:#B2A594;--acc:#DF9136;--acc2:#F0A349;--accs:#352718;--accb:#614222;--chip:#2E2923;--gbg:#193428;--grn:#76D1A2;--rbg:#3D2020;--red:#F0968C;--ibg:#272447;--ind:#AFA6F5;--bbg:#1D2E46;--blu:#8BB9F0;--sh:0 6px 22px rgba(0,0,0,.38)}
@@ -84,6 +85,7 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .qans{margin-top:6px;padding:8px 10px;border-radius:6px;background:#F9F8F6;border:1px dashed #CBC3B6;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere}
 .qsol{margin-top:7px;padding:9px 11px;border-radius:6px;background:#F1F8F4;border-left:3px solid #1C6D46;font-size:12.5px;color:#183326;white-space:pre-wrap;overflow-wrap:anywhere}
 .scheme-box{margin-top:16px;padding:14px;border-radius:8px;background:#FAF6EE;border:1px solid #D8CFC2;font-size:12.5px;overflow-wrap:anywhere}
+.scheme-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid #D8CFC2}
 .sftr{position:absolute;left:20px;right:20px;bottom:14px;border-top:1px solid #D6CCC0;padding-top:7px;display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:#625648}
 #tutorScreen{position:fixed;inset:0;width:100vw;height:100dvh;z-index:100;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
 .thdr{height:54px;background:var(--card);border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;padding:0 12px;flex-shrink:0}
@@ -121,7 +123,16 @@ main{max-width:860px;margin:0 auto;padding:14px}
 .progress-ring span{position:absolute;inset:0;display:grid;place-items:center;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
 .auth{position:fixed;inset:0;z-index:200;background:var(--bg);display:grid;place-items:center;padding:18px;overflow-y:auto}
 .auth-card{background:var(--card);border:1px solid var(--bdr);border-radius:20px;padding:24px;width:min(420px,100%);box-shadow:var(--sh2)}
-@media print{@page{margin:12mm}body{padding:0!important;background:#fff!important}.hdr,.bnav,.exbar,.no-print,.toast,.mbg,#tutorScreen,.auth{display:none!important}main{max-width:none;padding:0}.sheet{max-width:none;min-height:262mm;box-shadow:none;border:0;padding:10mm 8mm 18mm;page-break-after:always}}
+@media print{
+  @page{margin:12mm}
+  body{padding:0!important;background:#fff!important}
+  .hdr,.bnav,.exbar,.no-print,.toast,.mbg,#tutorScreen,.auth{display:none!important}
+  main{max-width:none;padding:0}
+  .sheet{max-width:none;min-height:auto;box-shadow:none;border:0;padding:10mm 8mm 18mm}
+  body.print-only-scheme .sheet > :not(.scheme-box){display:none!important}
+  body.print-only-scheme .scheme-box{margin-top:0;border:0;background:#fff;padding:0}
+  body.print-only-exam .scheme-box{display:none!important}
+}
 </style>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -288,7 +299,7 @@ main{max-width:860px;margin:0 auto;padding:14px}
     <div id="tp-prof"><div class="card"><div class="g2" style="margin-bottom:8px"><input id="pN" placeholder="Full Name"><input id="pR" placeholder="Reg No"></div><div class="g2" style="margin-bottom:8px"><input id="pCourse" placeholder="Course"><input id="pPhone" placeholder="Phone"></div><input id="pU" placeholder="University" style="margin-bottom:10px"><button class="btn pri full" onclick="saveProf()">Save Profile</button></div><div class="card"><button class="btn full" style="color:var(--red);border-color:var(--red)" onclick="logout()">Log Out</button></div></div>
     <div id="tp-acad" hidden><div class="card"><div class="btw" style="margin-bottom:8px"><h3>Academic Record</h3><span class="bdg gr" id="gpaVal">CGPA: 0.00</span></div><div class="g3" style="margin-bottom:8px"><input id="gC" placeholder="Unit"><input id="gCr" type="number" value="3"><select id="gG"><option value="4.0">A</option><option value="3.5">B+</option><option value="3.0">B</option><option value="2.0">C</option><option value="1.0">D</option><option value="0.0">F</option></select></div><button class="btn pri full" onclick="addGpa()">Add Course</button><table class="tbl" id="gpaTbl" style="margin-top:10px"></table></div></div>
     <div id="tp-theme" hidden><div class="card"><div class="chips" id="themeList"></div></div></div>
-    <div id="tp-data" hidden><div class="card btw"><button class="btn bs" onclick="window.print()">Print</button><button class="btn bs" onclick="exportBackup()">Export JSON</button><button class="btn bs" style="color:var(--red)" onclick="resetAll()">Reset</button></div></div>
+    <div id="tp-data" hidden><div class="card btw"><button class="btn bs" onclick="printTarget('exam')">Print</button><button class="btn bs" onclick="exportBackup()">Export JSON</button><button class="btn bs" style="color:var(--red)" onclick="resetAll()">Reset</button></div></div>
   </section>
 </main>
 
@@ -392,18 +403,125 @@ function startLiveProgress(containerOrId, initialLabel, startPct=12){
   };
 }
 
-function downloadCurrentPaper(title = 'forge-exam') {
-  const sheet = document.querySelector('#hp-paper .sheet');
-  if (!sheet) return toast('No exam paper open.');
-  const styles = Array.from(document.querySelectorAll('style')).map(s => s.outerHTML).join('\n');
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title>${styles}</head><body style="padding:20px;background:#fff">${sheet.outerHTML}</body></html>`;
-  const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.html`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-  toast('Exam downloaded');
+function cleanPdfText(s){
+  return String(s||'')
+    .replace(/<[^>]+>/g,' ')
+    .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'")
+    .replace(/\r/g,'')
+    .replace(/[ \t]+/g,' ')
+    .trim();
+}
+
+function writePdfDocument(title, subtitle, sections, filename){
+  const jsPDF=window.jspdf?.jsPDF;
+  if(!jsPDF){
+    toast('PDF library loading — opening Print to PDF.');
+    window.print();
+    return;
+  }
+  const doc=new jsPDF({unit:'pt',format:'a4'});
+  const pageW=doc.internal.pageSize.getWidth();
+  const pageH=doc.internal.pageSize.getHeight();
+  const margin=44;
+  const maxW=pageW-margin*2;
+  let y=margin;
+
+  const ensureSpace=need=>{
+    if(y+need>pageH-margin){
+      doc.addPage();
+      y=margin;
+    }
+  };
+
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(15);
+  doc.text(cleanPdfText(title||'FORGE EXAM HUB'),margin,y);
+  y+=20;
+
+  if(subtitle){
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(10);
+    doc.setTextColor(95,88,78);
+    const subLines=doc.splitTextToSize(cleanPdfText(subtitle),maxW);
+    doc.text(subLines,margin,y);
+    y+=subLines.length*14+8;
+    doc.setTextColor(25,25,25);
+  }
+
+  doc.setDrawColor(190,180,165);
+  doc.line(margin,y,pageW-margin,y);
+  y+=14;
+
+  for(const sec of sections){
+    ensureSpace(34);
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(11.5);
+    doc.text(cleanPdfText(sec.heading||''),margin,y);
+    y+=16;
+
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(10);
+    const paragraphs=String(sec.body||'').split('\n');
+    for(const p of paragraphs){
+      const clean=cleanPdfText(p);
+      if(!clean){y+=6;continue;}
+      const lines=doc.splitTextToSize(clean,maxW);
+      for(const line of lines){
+        ensureSpace(15);
+        doc.text(line,margin,y);
+        y+=14;
+      }
+    }
+    y+=8;
+  }
+
+  doc.save(`${(filename||'forge-document').toLowerCase().replace(/[^a-z0-9-_]+/g,'-')}.pdf`);
+}
+
+function getMarkingSchemeText(recordOrExam){
+  if(recordOrExam?.markingScheme&&String(recordOrExam.markingScheme).trim())return String(recordOrExam.markingScheme).trim();
+  const qs=recordOrExam?.qs||[];
+  if(!qs.length)return 'No marking scheme available.';
+  return qs.map(q=>`${q.id} (${q.m} marks) — ${q.t}\nKey points: ${(q.kw||[]).join(', ')||'Core principles'}\nWorked solution: ${q.s||'See lecture notes.'}`).join('\n\n');
+}
+
+function downloadExamPdf(mode='active'){
+  const src=mode==='result'?S.res[0]:S.act;
+  if(!src)return toast('No exam paper available.');
+  const title=src.title||src.topic||'Exam Paper';
+  const code=src.code||'AST 201';
+  const subtitle=`${S.prof?.uni||'University of Astral'} | ${code} | ${src.type||''} | ${src.sem||''} | ${src.yr||''}`;
+  const sections=(src.qs||[]).map(q=>({
+    heading:`${q.id} — ${q.t} [${q.m} marks]`,
+    body:`Question:\n${q.p||''}${mode==='result'?`\n\nCandidate Answer:\n${q.ans||'—'}`:''}`
+  }));
+  writePdfDocument(`${code} — ${title}`,subtitle,sections,`${code}-${title}-exam`);
+  toast('Exam PDF downloaded');
+}
+
+function downloadMarkingSchemePdf(id){
+  const rec=(id?S.res.find(x=>x.id===id):null)||S.res[0]||S.act;
+  if(!rec)return toast('No marking scheme available.');
+  const title=rec.title||rec.topic||'Marking Scheme';
+  const code=rec.code||'AST 201';
+  const subtitle=`${S.prof?.uni||'University of Astral'} | ${code} | Official Marking Scheme`;
+  const sections=[{heading:'Marking Scheme & Worked Solutions',body:getMarkingSchemeText(rec)}];
+  if(Array.isArray(rec.qs)&&rec.qs.length){
+    sections.push(...rec.qs.map(q=>({
+      heading:`${q.id} (${q.m} marks)${typeof q.aw==='number'?` — Awarded: ${q.aw}/${q.m}`:''}`,
+      body:`Keywords: ${(q.kw||[]).join(', ')||'—'}\nSolution: ${q.s||'—'}`
+    })));
+  }
+  writePdfDocument(`${code} — ${title} (Marking Scheme)`,subtitle,sections,`${code}-${title}-marking-scheme`);
+  toast('Marking Scheme PDF downloaded');
+}
+
+function printTarget(mode='exam'){
+  document.body.classList.remove('print-only-exam','print-only-scheme');
+  if(mode==='scheme')document.body.classList.add('print-only-scheme');
+  if(mode==='exam')document.body.classList.add('print-only-exam');
+  window.print();
+  setTimeout(()=>document.body.classList.remove('print-only-exam','print-only-scheme'),400);
 }
 
 function fmtTutor(s){
@@ -673,7 +791,7 @@ function renderPaper(){
   const secA=ex.qs.filter(q=>q.section==='A');
   const secB=ex.qs.filter(q=>q.section!=='A');
   const renderQ=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>[${q.m} marks]</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><textarea class="qa" placeholder="Click a line to write..." data-qid="${q.id}" oninput="setAns('${q.id}',this.value)">${esc(q.ans)}</textarea></div>`;
-  $('hp-paper').innerHTML=`<div class="exbar no-print"><div class="row"><span class="tmr" id="tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div><div class="row"><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="downloadCurrentPaper('${esc(ex.code+'-'+ex.topic)}')">${SVG_DL} Download</button><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="window.print()">${SVG_PRINT} Print</button><button class="btn bs pri" onclick="submitExam()">Submit</button></div></div><article class="sheet"><div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Marks:</strong> ${mx}</div></div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderQ).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderQ).join('')}`:''}<footer class="sftr"><span>— END OF PAPER —</span><span>Total: ${mx} Marks</span></footer></article>`;
+  $('hp-paper').innerHTML=`<div class="exbar no-print"><div class="row"><span class="tmr" id="tPill">${mm}:${ss}</span><span class="xs">${ex.dur} min</span></div><div class="row"><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="downloadExamPdf('active')">${SVG_DL} Exam PDF</button><button class="btn bs" style="background:rgba(255,255,255,.15);color:#fff" onclick="printTarget('exam')">${SVG_PRINT} Print Exam</button><button class="btn bs pri" onclick="submitExam()">Submit</button></div></div><article class="sheet"><div class="shdr"><div class="xs mut" style="letter-spacing:.12em;font-weight:700">UNIVERSITY EXAMINATION PAPER</div><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(ex.code)} — ${esc(ex.topic)}</div><div class="smeta"><div><strong>Candidate:</strong> ${esc(S.prof.name)}</div><div><strong>Reg No:</strong> ${esc(S.prof.reg)}</div><div><strong>Type:</strong> ${esc(ex.type)}</div><div><strong>Semester:</strong> ${esc(ex.sem)}</div><div><strong>Year:</strong> ${esc(ex.yr)}</div><div><strong>Marks:</strong> ${mx}</div></div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderQ).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderQ).join('')}`:''}<div class="scheme-box"><div class="scheme-head"><strong>MARKING SCHEME</strong><div class="row no-print"><button class="btn bs" onclick="downloadMarkingSchemePdf()">${SVG_DL} Scheme PDF</button><button class="btn bs" onclick="printTarget('scheme')">${SVG_PRINT} Print Scheme</button></div></div><div>${fmtTutor(getMarkingSchemeText(ex))}</div></div><footer class="sftr"><span>— END OF PAPER —</span><span>Total: ${mx} Marks</span></footer></article>`;
   renderMath($('hp-paper'));
 }
 function setAns(id,v){const q=S.act?.qs.find(x=>x.id===id);if(q)q.ans=v;}
@@ -707,12 +825,12 @@ function viewScript(id){
   tab('hall');hv('paper');
   const secA=r.qs.filter(q=>q.section==='A'),secB=r.qs.filter(q=>q.section!=='A');
   const renderMarked=q=>`<div class="qb"><div class="qh"><h3>${esc(q.id)} — ${esc(q.t)}</h3><span class="xs"><strong>${q.aw}/${q.m}</strong></span></div><div class="qp">${fmtTutor(q.p)}</div><div class="qans"><strong>Your Answer:</strong>\n${esc(q.ans||'—')}</div><div class="qsol"><strong>Worked Solution:</strong>\n${fmtTutor(q.s)}</div></div>`;
-  $('hp-paper').innerHTML=`<div class="card btw no-print"><button class="btn bs" onclick="hv('res')">&larr; Results</button><div class="row"><button class="btn bs" onclick="downloadCurrentPaper('${esc(r.code+'-'+r.title)}')">${SVG_DL} Download</button><button class="btn bs pri" onclick="window.print()">${SVG_PRINT} Print PDF</button></div></div><article class="sheet"><div class="shdr"><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(r.title)} — ${r.score}/${r.max} (${r.pct}%) · Grade ${r.gr}</div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderMarked).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderMarked).join('')}`:''}${r.markingScheme?`<div class="scheme-box"><strong>MARKING SCHEME</strong>\n${fmtTutor(r.markingScheme)}</div>`:''}</article>`;
+  $('hp-paper').innerHTML=`<div class="card btw no-print"><button class="btn bs" onclick="hv('res')">&larr; Results</button><div class="row"><button class="btn bs" onclick="downloadExamPdf('result')">${SVG_DL} Exam PDF</button><button class="btn bs pri" onclick="printTarget('exam')">${SVG_PRINT} Print Exam</button></div></div><article class="sheet"><div class="shdr"><h2>${esc(S.prof.uni)}</h2><div style="font-weight:800">${esc(r.title)} — ${r.score}/${r.max} (${r.pct}%) · Grade ${r.gr}</div></div>${secA.length?`<div class="sec-banner">Section A</div>${secA.map(renderMarked).join('')}`:''}${secB.length?`<div class="sec-banner">Section B</div>${secB.map(renderMarked).join('')}`:''}<div class="scheme-box"><div class="scheme-head"><strong>MARKING SCHEME</strong><div class="row no-print"><button class="btn bs" onclick="downloadMarkingSchemePdf('${r.id}')">${SVG_DL} Scheme PDF</button><button class="btn bs" onclick="printTarget('scheme')">${SVG_PRINT} Print Scheme</button></div></div><div>${fmtTutor(getMarkingSchemeText(r))}</div></div></article>`;
   renderMath($('hp-paper'));
 }
 
 function renderRes(el){
-  el.innerHTML=S.res.map(r=>`<div class="card"><div class="btw"><div><span class="bdg sd">${esc(r.code)}</span><h3 style="margin-top:3px">${esc(r.title)}</h3><div class="xs mut">${r.score}/${r.max} · Grade ${r.gr}</div></div><button class="btn bs dk" onclick="viewScript('${r.id}')">View Script</button></div></div>`).join('')||'<div class="card"><p class="xs mut">No results yet.</p></div>';
+  el.innerHTML=S.res.map(r=>`<div class="card"><div class="btw"><div><span class="bdg sd">${esc(r.code)}</span><h3 style="margin-top:3px">${esc(r.title)}</h3><div class="xs mut">${r.score}/${r.max} · Grade ${r.gr}</div></div><div class="row"><button class="btn bs" onclick="downloadMarkingSchemePdf('${r.id}')">${SVG_DL} Scheme PDF</button><button class="btn bs dk" onclick="viewScript('${r.id}')">View Script</button></div></div></div>`).join('')||'<div class="card"><p class="xs mut">No results yet.</p></div>';
 }
 
 function openTutor(pre){tab('tutor');if(pre){$('tIn').value=pre;sendTutor();}}
@@ -778,7 +896,7 @@ function renderPacks(){
   const facs=['All',...new Set(PACKS.map(p=>p.f))];
   $('pkFlts').innerHTML=facs.map(f=>`<button class="fp ${S.fac===f?'on':''}" onclick="S.fac='${esc(f)}';renderPacks()">${esc(f)}</button>`).join('');
   const q=($('pkQ')?.value||'').toLowerCase();
-  $('pkList').innerHTML=PACKS.filter(p=>S.fac==='All'||p.f===S.fac).map(p=>`<div class="card"><h3>${esc(p.t)}</h3><div class="xs mut">${esc(p.f)} · ${esc(p.c)}</div><div class="chips">${p.topics.filter(t=>!q||t.toLowerCase().includes(q)).map(t=>{const d=S.rev.includes(t);return`<button class="pill ${d?'done':''}" onclick="togRev('${esc(t)}')">${d?'✓ ':''}${esc(t)}</button>`}).join('')}</div></div>`).join('');
+  $('pkList').innerHTML=PACKS.filter(p=>S.fac==='All'||p.f===p.fac).map(p=>`<div class="card"><h3>${esc(p.t)}</h3><div class="xs mut">${esc(p.f)} · ${esc(p.c)}</div><div class="chips">${p.topics.filter(t=>!q||t.toLowerCase().includes(q)).map(t=>{const d=S.rev.includes(t);return`<button class="pill ${d?'done':''}" onclick="togRev('${esc(t)}')">${d?'✓ ':''}${esc(t)}</button>`}).join('')}</div></div>`).join('');
   $('bmList').innerHTML=S.bm.map(n=>`<div style="padding:6px 0;border-bottom:1px solid var(--bdr)"><strong>${esc(n.t)}</strong><div class="xs mut">${esc(n.b)}</div></div>`).join('')||'<p class="xs mut">No notes.</p>';
 }
 async function aiPackSearch(){
