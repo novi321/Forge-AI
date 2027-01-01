@@ -331,6 +331,7 @@ app.post('/api/ask', async (req, res) => {
       memoryNote,
       'Maintain full continuity with prior turns in history so follow-ups like "Dive deeper", "explain step 2", or "give me a quiz" stay on the active topic.',
       'Use \\( ... \\) for inline math, $$ ... $$ for display math, and \\ce{...} for chemistry formulas.',
+      'Never put <br> or HTML tags inside Markdown tables or math expressions.',
       'Never wrap IPA/phonetics symbols (such as /tʃ/, /ɾ/, /ɡ/, /ʔ/, /æ/, /ɨ/) in math delimiters.',
       'Use clean Markdown tables and headings.'
     ].filter(Boolean).join(' ');
