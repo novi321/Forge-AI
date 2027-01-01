@@ -76,16 +76,6 @@ const OCW_CURATED_CATALOG = [
     topics: ['IPA & Articulatory Phonetics', 'Phonological Rules & Alternations', 'Phrase Structure']
   },
   {
-    id: 'mit-6-006',
-    title: 'Introduction to Algorithms (6.006)',
-    provider: 'MIT OpenCourseWare',
-    license: 'CC BY-NC-SA 4.0',
-    courseUrl: 'https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/',
-    pdfUrl: '',
-    summary: 'Asymptotic complexity, recursion, trees, heaps, shortest paths, and dynamic programming.',
-    topics: ['Recurrence Relations', 'Graph Traversals', 'Dynamic Programming']
-  },
-  {
     id: 'openstax-calc-1',
     title: 'Calculus Volume 1',
     provider: 'OpenStax',
@@ -97,6 +87,9 @@ const OCW_CURATED_CATALOG = [
   }
 ];
 
+const OCW_SEARCH_CACHE = new Map();
+const OCW_SEARCH_TTL_MS = 1000 * 60 * 15;
+
 const OCW_PDF_CACHE = new Map();
 const OCW_CACHE_TTL_MS = 1000 * 60 * 30;
 const OCW_MAX_CACHE_BYTES = 25 * 1024 * 1024;
@@ -104,6 +97,10 @@ let ocwCacheBytes = 0;
 
 function cacheOcwPdf(url, buf) {
   if (buf.length > 8 * 1024 * 1024) return;
+  if (OCW_PDF_CACHE.has(url)) {
+    ocwCacheBytes -= OCW_PDF_CACHE.get(url).buf.length;
+    OCW_PDF_CACHE.delete(url);
+  }
   while (ocwCacheBytes + buf.length > OCW_MAX_CACHE_BYTES && OCW_PDF_CACHE.size) {
     const [oldestKey, oldestVal] = OCW_PDF_CACHE.entries().next().value;
     OCW_PDF_CACHE.delete(oldestKey);
@@ -166,7 +163,7 @@ function sanitizeFilename(name, ext = '.pdf') {
     .replace(/[^a-zA-Z0-9 _-]+/g, ' ')
     .trim()
     .replace(/\s+/g, '_');
-  return `${base \vert{}\vert{} 'Study_Material'}${cleanExt}`;
+  return `${base || 'Study_Material'}${cleanExt}`;
 }
 
 function toGeminiContents(history = [], message = '') {
@@ -209,7 +206,7 @@ async function callGemini({ systemInstruction, contents, responseMimeType = 'tex
   });
   if (!resp.ok) {
     const errText = await resp.text().catch(() => '');
-    throw new Error(`Gemini API error (${resp.status}):${errText.slice(0, 300)}`);
+    throw new Error(`Gemini API error (${resp.status}): ${errText.slice(0, 300)}`);
   }
   const data = await resp.json();
   return data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
@@ -296,4 +293,363 @@ app.post('/api/ocr-answer', async (req, res) => {
         role: 'user',
         parts: [
           { inline_data: parsed },
-          { text: `Question ${questionId}:${String(questionPrompt || '').slice(0, 1000)}\
+          { text: `Question ${questionId}: ${String(questionPrompt || '').slice(0, 1000)}\nTranscribe the handwritten text in this image.` }
+        ]
+      }],
+      responseMimeType: 'application/json'
+    });
+
+    const data = JSON.parse(raw);
+    res.json({
+      transcript: String(data.transcript || '').trim(),
+      analysis: String(data.analysis || '').trim()
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'OCR transcription failed.' });
+  }
+});
+
+app.post('/api/ask', async (req, res) => {
+  try {
+    const { message, history = [], summary = '', activeContext = '', fileContexts = [] } = req.body || {};
+    if (!message || !String(message).trim()) {
+      return res.status(400).json({ error: 'Message is required.' });
+    }
+
+    const fileNote = Array.isArray(fileContexts) && fileContexts.length
+      ? `Uploaded files:\n${fileContexts.slice(0, 5).map(f => `- ${f.name}: ${String(f.summary || '').slice(0, 400)}`).join('\n')}`
+      : '';
+
+    const memoryNote = [
+      activeContext ? `Active exam/unit: ${String(activeContext).slice(0, 200)}.` : '',
+      summary ? `Earlier conversation recap: ${String(summary).slice(0, 1600)}.` : '',
+      fileNote
+    ].filter(Boolean).join(' ');
+
+    const systemInstruction = [
+      'You are Mr Forge, the university tutor for Forge Exam Hub.',
+      memoryNote,
+      'Maintain full continuity with prior turns in history so follow-ups like "Dive deeper", "explain step 2", or "give me a quiz" stay on the active topic.',
+      'Use \\( ... \\) for inline math, $$ ... $$ for display math, and \\ce{...} for chemistry formulas.',
+      'Never wrap IPA/phonetics symbols (such as /tʃ/, /ɾ/, /ɡ/, /ʔ/, /æ/, /ɨ/) in math delimiters.',
+      'Use clean Markdown tables and headings.'
+    ].filter(Boolean).join(' ');
+
+    const contents = toGeminiContents(history, message);
+    const text = await callGemini({ systemInstruction, contents });
+    res.json({ text });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Tutor request failed.' });
+  }
+});
+
+app.post('/api/exam', async (req, res) => {
+  try {
+    const {
+      topic = 'General Studies',
+      code = 'AST 201',
+      type = 'End of Semester',
+      sem = 'Semester 1',
+      yr = 'Year 1',
+      institution = 'University of Nairobi / Kenyan Public University Equivalent',
+      department = '',
+      programme = '',
+      duration = '2 Hours',
+      totalMarks = 70,
+      subjectTemplate = 'Auto',
+      compulsoryTopics = '',
+      excludedTopics = '',
+      formulaSheet = '',
+      specialInstructions = '',
+      files = [],
+      examPromptProfile = ''
+    } = req.body || {};
+
+    const fileContext = Array.isArray(files) && files.length
+      ? `Uploaded references & extracted content:\n${files.slice(0, 6).map(f => `- ${f.name}: ${String(f.summary || '').slice(0, 600)}`).join('\n')}`
+      : '';
+
+    const systemInstruction = [
+      KENYAN_EXAM_SYSTEM_PROMPT,
+      examPromptProfile ? `Client exam directive: ${String(examPromptProfile).slice(0, 600)}` : '',
+      'Return ONLY valid JSON with keys: questions (array of {id, section, t, m, p, kw, s}), markingScheme (string), examinerNotes (string), markDistribution (array of {question, section, marks}).',
+      'Ensure marks sum accurately to requested totalMarks (default 70: Q1 compulsory 30 marks, remaining 20 marks each unless specified).',
+      'Use \\( ... \\) for math and \\ce{...} for chemistry where needed.'
+    ].filter(Boolean).join('\n');
+
+    const prompt = [
+      `Set a university examination paper for ${code} — ${topic}.`,
+      `Institution: ${institution}; Department: ${department || 'General'}; Programme: ${programme || 'BSc/BA'}.`,
+      `Type: ${type}; Year: ${yr}; Semester: ${sem}; Duration: ${duration}; Total Marks: ${totalMarks}.`,
+      `Subject Template: ${subjectTemplate}.`,
+      compulsoryTopics ? `Compulsory topics: ${compulsoryTopics}.` : '',
+      excludedTopics ? `Excluded topics: ${excludedTopics}.` : '',
+      formulaSheet ? `Formula sheet notes: ${formulaSheet}.` : '',
+      specialInstructions ? `Special instructions: ${specialInstructions}.` : '',
+      fileContext
+    ].filter(Boolean).join('\n');
+
+    const raw = await callGemini({
+      systemInstruction,
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      responseMimeType: 'application/json'
+    });
+
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed.questions) || !parsed.questions.length) {
+      throw new Error('Model returned no exam questions.');
+    }
+    res.json({
+      questions: parsed.questions,
+      markingScheme: parsed.markingScheme || '',
+      examinerNotes: parsed.examinerNotes || '',
+      markDistribution: Array.isArray(parsed.markDistribution) ? parsed.markDistribution : []
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Exam generation failed.' });
+  }
+});
+
+app.post('/api/mark-exam', async (req, res) => {
+  try {
+    const {
+      code = 'AST 201',
+      topic = 'General Studies',
+      yr = 'Year 1',
+      type = 'End of Semester',
+      passMark = 40,
+      subjectTemplate = 'Auto',
+      markingScheme = '',
+      questions = [],
+      markingPromptProfile = ''
+    } = req.body || {};
+
+    if (!Array.isArray(questions) || !questions.length) {
+      return res.status(400).json({ error: 'No questions supplied for marking.' });
+    }
+
+    const systemInstruction = [
+      KENYAN_MARKING_SYSTEM_PROMPT,
+      markingPromptProfile ? `Client marking directive: ${String(markingPromptProfile).slice(0, 600)}` : '',
+      'Return ONLY valid JSON with keys: items (array of {id, awarded, reasons, modelAnswer}), examinerStatement (string).'
+    ].filter(Boolean).join('\n');
+
+    const parts = [
+      {
+        text: `Mark this candidate script strictly:\n${JSON.stringify({
+          code, topic, yr, type, passMark, subjectTemplate,
+          markingScheme: String(markingScheme || '').slice(0, 4000),
+          questions: questions.map(q => ({
+            id: q.id,
+            section: q.section,
+            t: q.t,
+            m: q.m,
+            p: q.p,
+            kw: q.kw || [],
+            s: q.s || '',
+            ans: q.ans || '',
+            ocrText: q.ocrText || ''
+          }))
+        })}`
+      }
+    ];
+
+    for (const q of questions) {
+      const parsedImg = parseDataUrl(q.photoDataUrl || '');
+      if (parsedImg) {
+        parts.push({ text: `Attached handwritten image for ${q.id}:` });
+        parts.push({ inline_data: parsedImg });
+      }
+    }
+
+    const raw = await callGemini({
+      systemInstruction,
+      contents: [{ role: 'user', parts }],
+      responseMimeType: 'application/json'
+    });
+
+    const parsed = JSON.parse(raw);
+    res.json({
+      items: Array.isArray(parsed.items) ? parsed.items : [],
+      examinerStatement: parsed.examinerStatement || ''
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Exam marking failed.' });
+  }
+});
+
+app.post('/api/canonical-name', (req, res) => {
+  const { name = 'Study_Material.pdf', topic = '' } = req.body || {};
+  const extMatch = String(name).match(/\.(pdf|docx?|pptx?|mp4|mov|webm|mkv|avi)$/i);
+  const ext = (extMatch ? extMatch[0] : '.pdf').toLowerCase();
+  const baseTopic = (topic || name)
+    .replace(/\.[a-z0-9]{1,6}$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .slice(0, 5)
+    .map(w => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''))
+    .join(' ') || 'General Studies';
+
+  res.json({ topic: baseTopic, filename: sanitizeFilename(baseTopic, ext) });
+});
+
+app.post('/api/ocw-search', async (req, res) => {
+  const query = String(req.body?.query || '').trim();
+  const limit = Math.min(8, Math.max(1, Number(req.body?.limit) || 6));
+  if (!query) return res.json({ results: [] });
+
+  const cacheKey = `${query.toLowerCase()}::${limit}`;
+  const cachedSearch = OCW_SEARCH_CACHE.get(cacheKey);
+  if (cachedSearch && cachedSearch.expiresAt > Date.now()) {
+    return res.json({ results: cachedSearch.results, cached: true });
+  }
+
+  const qLow = query.toLowerCase();
+  const results = [];
+
+  for (const item of OCW_CURATED_CATALOG) {
+    const hay = `${item.title} ${item.summary} ${item.topics.join(' ')}`.toLowerCase();
+    if (hay.includes(qLow) || qLow.split(/\s+/).some(w => w.length > 2 && hay.includes(w))) {
+      results.push({ ...item, verifiedPdf: false });
+    }
+  }
+
+  try {
+    const olUrl = `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=${limit}`;
+    const r = await fetchWithTimeout(olUrl, {}, 6500);
+    if (r.ok) {
+      const data = await r.json();
+      for (const doc of (data.docs || []).slice(0, limit)) {
+        const iaId = Array.isArray(doc.ia) ? doc.ia[0] : '';
+        const candidatePdf = iaId ? `https://archive.org/download/${encodeURIComponent(iaId)}/${encodeURIComponent(iaId)}.pdf` : '';
+        const verifiedPdf = candidatePdf ? await verifyPdfCandidate(candidatePdf) : false;
+        results.push({
+          id: `ol-${doc.key || iaId || results.length}`,
+          title: doc.title || query,
+          provider: 'Open Library / OER',
+          license: 'Public Domain / Open Catalog',
+          courseUrl: doc.key ? `https://openlibrary.org${doc.key}` : 'https://openlibrary.org',
+          pdfUrl: verifiedPdf ? candidatePdf : '',
+          verifiedPdf,
+          summary: [
+            Array.isArray(doc.author_name) ? doc.author_name.slice(0, 2).join(', ') : '',
+            doc.first_publish_year ? `Published ${doc.first_publish_year}` : '',
+            Array.isArray(doc.subject) ? doc.subject.slice(0, 4).join(', ') : ''
+          ].filter(Boolean).join(' · ') || 'Open catalog course reference.',
+          topics: Array.isArray(doc.subject) ? doc.subject.slice(0, 4) : [query]
+        });
+      }
+    }
+  } catch {
+    // Keep curated results if catalog request times out
+  }
+
+  const finalResults = results.slice(0, limit);
+  OCW_SEARCH_CACHE.set(cacheKey, { results: finalResults, expiresAt: Date.now() + OCW_SEARCH_TTL_MS });
+  res.json({ results: finalResults });
+});
+
+async function fetchVerifiedOcwPdf(rawUrl) {
+  if (!isAllowedOcwUrl(rawUrl)) {
+    return { status: 403, error: 'URL host is not on the OCW allowlist.' };
+  }
+  const cached = OCW_PDF_CACHE.get(rawUrl);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { status: 200, buf: cached.buf, cached: true };
+  }
+  const upstream = await fetchWithTimeout(rawUrl, { redirect: 'follow' }, 15000);
+  if (!upstream.ok || !isAllowedOcwUrl(upstream.url)) {
+    return { status: 502, error: 'Upstream PDF unavailable.' };
+  }
+  const buf = Buffer.from(await upstream.arrayBuffer());
+  if (buf.subarray(0, 5).toString('utf8') !== '%PDF-') {
+    return { status: 422, error: 'Upstream response is not a valid PDF (likely HTML/redirect).' };
+  }
+  cacheOcwPdf(rawUrl, buf);
+  return { status: 200, buf, cached: false };
+}
+
+app.get('/api/ocw-stream', async (req, res) => {
+  try {
+    const rawUrl = String(req.query.url || '');
+    const result = await fetchVerifiedOcwPdf(rawUrl);
+    if (result.status !== 200) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('X-OCW-Cache', result.cached ? 'HIT' : 'MISS');
+    res.send(result.buf);
+  } catch {
+    res.status(500).json({ error: 'Failed to stream OCW PDF.' });
+  }
+});
+
+app.get('/api/ocw-pdf', async (req, res) => {
+  try {
+    const rawUrl = String(req.query.url || '');
+    const safeName = String(req.query.name || 'OCW_Study_Pack.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const result = await fetchVerifiedOcwPdf(rawUrl);
+    if (result.status !== 200) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    res.setHeader('X-OCW-Cache', result.cached ? 'HIT' : 'MISS');
+    res.send(result.buf);
+  } catch {
+    res.status(500).json({ error: 'Failed to proxy OCW PDF.' });
+  }
+});
+
+app.post('/api/ocw-ingest', async (req, res) => {
+  try {
+    const rawUrl = String(req.body?.url || '');
+    if (!isAllowedOcwUrl(rawUrl)) {
+      return res.status(403).json({ error: 'URL host is not on the OCW allowlist.' });
+    }
+    const r = await fetchWithTimeout(rawUrl, { redirect: 'follow' }, 8000);
+    if (!r.ok) return res.status(502).json({ error: 'Failed to fetch OCW page.' });
+    const html = await r.text();
+    const text = html
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 5000);
+    res.json({ url: r.url, excerpt: text });
+  } catch {
+    res.status(500).json({ error: 'OCW ingest failed.' });
+  }
+});
+
+app.get('/api/download', async (req, res) => {
+  try {
+    const rawUrl = String(req.query.url || '');
+    const safeName = String(req.query.name || 'Study_Material.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (!/^https?:\/\//i.test(rawUrl)) {
+      return res.status(400).send('Invalid file URL.');
+    }
+    const upstream = await fetch(rawUrl);
+    if (!upstream.ok) {
+      return res.status(502).send('Failed to fetch remote file.');
+    }
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    res.send(buf);
+  } catch {
+    res.status(500).send('Download error.');
+  }
+});
+
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.listen(PORT, () => {
+  console.log(`Forge Exam Hub running on http://localhost:${PORT}`);
+});
