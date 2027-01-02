@@ -1,21 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 
 export default function ExamHubPage() {
-  const router = useRouter();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
 
-    // Prevent body scroll conflicts from main chat page
     document.body.classList.remove('empty');
     const origOverflow = document.body.style.overflow;
     document.body.style.overflow = 'auto';
 
-    // ---- ALL ORIGINAL EXAM HUB LOGIC ----
     const $ = (id: string) => document.getElementById(id);
     const esc = (s: any) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
     const CHK_SVG = '<svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
@@ -49,15 +45,18 @@ export default function ExamHubPage() {
       requestAnimationFrame(() => { ta.focus(); ta.setSelectionRange(pos, pos); });
     }
     function bindNavigable(ta: HTMLTextAreaElement) { ta.addEventListener('click', e => jumpToTap(ta, e)); }
+
+    // FIXED: capture visualViewport in local variable
     const syncFsKb = () => {
       const fs = $('fsTa') as HTMLTextAreaElement | null;
-      if (!fs || !window.visualViewport) return;
-      const inset = Math.max(0, window.innerHeight - visualViewport.height - visualViewport.offsetTop);
+      const vv = window.visualViewport;
+      if (!fs || !vv) return;
+      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
       fs.style.paddingBottom = `calc(24px + env(safe-area-inset-bottom) + ${inset}px)`;
     };
     if (window.visualViewport) {
-      visualViewport.addEventListener('resize', syncFsKb);
-      visualViewport.addEventListener('scroll', syncFsKb);
+      window.visualViewport.addEventListener('resize', syncFsKb);
+      window.visualViewport.addEventListener('scroll', syncFsKb);
     }
 
     function buildQs(topic: string, n: number) {
@@ -187,7 +186,6 @@ export default function ExamHubPage() {
       renderFiles();
     }
 
-    // 🔥 Connected to /api/exam/generate with fallback
     async function fetchExam() {
       const topic = ($('exTopic') as HTMLInputElement)?.value.trim() || 'Calculus';
       const code = ($('exCode') as HTMLInputElement)?.value.trim() || 'AST 201';
@@ -217,9 +215,7 @@ export default function ExamHubPage() {
           body: JSON.stringify({ topic, code, count: 3 }),
         });
         const data = await res.json();
-        if (data.questions?.length) {
-          S.aiQuestions = data.questions;
-        }
+        if (data.questions?.length) S.aiQuestions = data.questions;
       } catch {}
     }
 
@@ -271,15 +267,13 @@ export default function ExamHubPage() {
     }
     const closeFs = () => { $('fsTa')?.remove(); document.querySelector('.exit-fs')?.remove(); document.body.style.overflow = ''; };
 
-    // 🔥 Camera snap now uses /api/ocr (Gemini Vision) to extract text!
     async function snapAns(id: string, inp: HTMLInputElement) {
       const f = inp.files?.[0], q = S.act?.qs.find((x: any) => x.id === id);
       if (!f || !q) return;
       const r = new FileReader();
       r.onload = async e => {
         const dataUrl = String(e.target?.result || '');
-        q.img = dataUrl;
-        renderPaper();
+        q.img = dataUrl; renderPaper();
         try {
           const b64 = dataUrl.split(',')[1];
           const res = await fetch('/api/ocr', {
@@ -290,8 +284,7 @@ export default function ExamHubPage() {
           const data = await res.json();
           if (data.text) {
             q.ans = (q.ans ? q.ans + '\n' : '') + data.text;
-            renderPaper();
-            toast('OCR extracted text!');
+            renderPaper(); toast('OCR extracted text!');
           }
         } catch {}
       };
@@ -335,13 +328,11 @@ export default function ExamHubPage() {
       const tm = $('tMsgs'); if (tm) tm.scrollTop = 1e9;
     }
 
-    // 🔥 Connected to /api/chat
     async function sendTutor() {
       const ti = $('tIn') as HTMLTextAreaElement | null; if (!ti) return;
       const t = ti.value.trim(); if (!t) return;
       ti.value = '';
-      S.chat.push({ r: 'u', t });
-      renderTutor();
+      S.chat.push({ r: 'u', t }); renderTutor();
       try {
         const res = await fetch('/api/chat', {
           method: 'POST',
@@ -367,7 +358,6 @@ export default function ExamHubPage() {
       save(); renderTutor(); inp.value = '';
     }
 
-    // 🔥 Multi-player via /api/lobby (Firebase RT)
     async function publishMulti() {
       const t = ($('muTopic') as HTMLInputElement)?.value.trim(), d = ($('muDate') as HTMLInputElement)?.value, tm = ($('muTime') as HTMLInputElement)?.value;
       if (!t || !d || !tm) return toast('Fill fields.');
@@ -469,7 +459,6 @@ export default function ExamHubPage() {
     const exportBackup = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(allAccounts()[S.prof.phone], null, 2)], { type: 'application/json' })); a.download = 'forge.json'; a.click(); };
     const resetAll = () => { if (confirm('Reset?')) { const a = allAccounts(); delete a[S.prof.phone]; saveAccounts(a); LS.d('fg3_last'); location.reload(); } };
 
-    // Expose all handlers globally for inline JSX onClicks
     Object.assign(window as any, {
       __ex_authMode: authMode, __ex_createAccount: createAccount, __ex_loginAccount: loginAccount,
       __ex_logout: logout, __ex_tab: tab, __ex_hv: hv, __ex_mv: mv, __ex_tv: tv, __ex_cycleTheme: cycleTheme,
@@ -491,8 +480,8 @@ export default function ExamHubPage() {
 
     return () => {
       if (window.visualViewport) {
-        visualViewport.removeEventListener('resize', syncFsKb);
-        visualViewport.removeEventListener('scroll', syncFsKb);
+        window.visualViewport.removeEventListener('resize', syncFsKb);
+        window.visualViewport.removeEventListener('scroll', syncFsKb);
       }
       document.body.style.overflow = origOverflow;
     };
