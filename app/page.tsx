@@ -4,7 +4,6 @@ import { useEffect } from 'react';
 
 export default function ForgeMain() {
   useEffect(() => {
-    // Load MathJax dynamically
     (window as any).MathJax = {
       tex: { inlineMath: [['\\(', '\\)'], ['$', '$']], displayMath: [['\\[', '\\]'], ['$$', '$$']] },
       svg: { fontCache: 'global' },
@@ -14,7 +13,6 @@ export default function ForgeMain() {
     script.async = true;
     document.head.appendChild(script);
 
-    // --- Your original logic ---
     const LK = 'fm_c', QK = 'fm_q', PG = '<svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4v3M7 11l9-4 9 4M10 11v4h12v-4M6 19l10-4 10 4M9 19v8h14v-8M14 27v-4h4v4"/></svg>';
     let _sr = 0;
     const scB = () => { if (_sr) return; _sr = requestAnimationFrame(() => { const m = document.getElementById('sc'); if (m) m.scrollTop = m.scrollHeight; _sr = 0; }); };
@@ -45,8 +43,6 @@ export default function ForgeMain() {
       ag = a; rt(); $('in')?.focus();
     };
     const rt = () => { const t = $('tr'); if (!t) return; const p: string[] = []; if (ag) p.push(`<span class="chip">${esc(ag)} <button onclick="window.__forge_clearAg()">×</button></span>`); fs.forEach((f, i) => p.push(`<span class="chip">${esc(f.n)} <button onclick="window.__forge_remFile(${i})">×</button></span>`)); t.innerHTML = p.join(''); t.classList.toggle('hidden', !p.length); };
-    (window as any).__forge_clearAg = () => { ag = ''; rt(); };
-    (window as any).__forge_remFile = (i: number) => { fs.splice(i, 1); rt(); };
 
     const pf = async (ls: FileList | null) => {
       for (const f of Array.from(ls || [])) {
@@ -59,7 +55,6 @@ export default function ForgeMain() {
       }
       rt();
     };
-    (window as any).__forge_pf = pf;
 
     const gc = () => { let c = cs.find((x: any) => x.id === ac); if (!c) { c = { id: 'c' + Date.now().toString(36), t: 'New chat', m: [] }; cs.unshift(c); ac = c.id; wr(LK, cs); } return c; };
     const tab = (t: string) => {
@@ -70,10 +65,8 @@ export default function ForgeMain() {
       $('hero')?.classList.toggle('hidden', t !== 'home' || !document.body.classList.contains('empty'));
       if (t === 'chats') { exitDel(); rc(); }
     };
-    (window as any).__forge_tab = tab;
 
     const fresh = () => { ac = null; const f = $('feed'); if (f) f.innerHTML = ''; document.body.classList.add('empty'); tab('home'); };
-    (window as any).__forge_fresh = fresh;
 
     const oc = (id: string) => {
       if (multi) { togSel(id); return; }
@@ -86,7 +79,6 @@ export default function ForgeMain() {
       });
       ts($('feed')); scB();
     };
-    (window as any).__forge_oc = oc;
 
     const openDel = (id: string) => { holdId = id; sel = new Set([id]); $('delBar')?.classList.remove('hidden'); $('dOne')?.classList.remove('hidden'); $('dMulti')?.classList.remove('hidden'); $('dSel')?.classList.add('hidden'); rc(); };
     const enterMulti = () => { multi = 1; $('dOne')?.classList.add('hidden'); $('dMulti')?.classList.add('hidden'); $('dSel')?.classList.remove('hidden'); updSel(); rc(); };
@@ -95,7 +87,6 @@ export default function ForgeMain() {
     const delOne = () => { if (!holdId) return; cs = cs.filter((x: any) => x.id !== holdId); if (ac === holdId) ac = null; wr(LK, cs); tt('Deleted'); exitDel(); rc(); };
     const delSel = () => { if (!sel.size) return; cs = cs.filter((x: any) => !sel.has(x.id)); if (ac && sel.has(ac)) ac = null; wr(LK, cs); tt(`Deleted ${sel.size}`); exitDel(); rc(); };
     const exitDel = () => { holdId = null; multi = 0; sel.clear(); $('delBar')?.classList.add('hidden'); rc(); };
-    (window as any).__forge_delOne = delOne; (window as any).__forge_enterMulti = enterMulti; (window as any).__forge_delSel = delSel; (window as any).__forge_exitDel = exitDel;
 
     const rc = () => {
       const cl = $('cl'); if (!cl) return;
@@ -122,17 +113,11 @@ export default function ForgeMain() {
     const net = (e: any) => !navigator.onLine || /failed to fetch|networkerror|load failed/i.test(String(e?.message || e || ''));
     const sB = (o: any) => { busy = o ? 1 : 0; const b = $('sb'); if (!b) return; b.classList.toggle('stop', !!o); b.innerHTML = o ? '<svg class="ic" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>' : '<svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>'; };
 
-    // 🔥 CONNECTED TO RENDER BACKEND (/api/chat)
     async function ask(p: any, cb: (s: string) => void, sig?: AbortSignal) {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: p.message,
-          history: p.history,
-          images: p.images,
-          mode: p.mode,
-        }),
+        body: JSON.stringify({ message: p.message, history: p.history, images: p.images, mode: p.mode }),
         signal: sig,
       });
       const data = await res.json();
@@ -177,7 +162,6 @@ export default function ForgeMain() {
         else r.innerHTML = `<span style="color:var(--er)">${esc(e?.message || 'Failed, try again.')}</span>`;
       } finally { ab = null; sB(0); scB(); }
     }
-    (window as any).__forge_go = go;
 
     const fq = async () => { if (!navigator.onLine || busy) return; const q = rd(QK, []); if (!q.length) return; const x = q.shift(); wr(QK, q); await go(x); if (rd(QK, []).length && navigator.onLine) setTimeout(fq, 800); };
     window.addEventListener('online', () => setTimeout(fq, 500)); setTimeout(fq, 1800);
@@ -224,7 +208,6 @@ export default function ForgeMain() {
     document.addEventListener('contextmenu', onCM);
     document.addEventListener('click', onClick);
 
-    // Typewriter
     const s = 'I am Forge AI built by Novin', el = $('twt');
     let i = 0, d = 0, alive = true;
     const tk = () => {
@@ -236,7 +219,6 @@ export default function ForgeMain() {
     };
     tk();
 
-    // Camera
     let _cs: MediaStream | null = null, _cf = 'environment';
     const openCam = async () => {
       if (!navigator.mediaDevices?.getUserMedia) { ($('cp') as HTMLInputElement)?.click(); return; }
@@ -257,11 +239,15 @@ export default function ForgeMain() {
       tab('home'); fs.push({ n: 'photo-' + Date.now().toString(36) + '.jpg', mt: 'image/jpeg', img: b64 }); rt(); closeCam(); tt('Photo captured');
     };
 
-    (window as any).__forge_openCam = openCam;
-    (window as any).__forge_closeCam = closeCam;
-    (window as any).__forge_flipCam = flipCam;
-    (window as any).__forge_snapCam = snapCam;
-    (window as any).__forge_tt = tt;
+    // Expose functions to window/JSX
+    Object.assign(window as any, {
+      __forge_sm: sm, __forge_sa: sa, __forge_tab: tab, __forge_fresh: fresh, __forge_go: go,
+      __forge_openCam: openCam, __forge_closeCam: closeCam, __forge_flipCam: flipCam, __forge_snapCam: snapCam,
+      __forge_pf: pf, __forge_tt: tt, __forge_delOne: delOne, __forge_enterMulti: enterMulti, __forge_delSel: delSel,
+      __forge_exitDel: exitDel, __forge_clearAg: () => { ag = ''; rt(); },
+      __forge_remFile: (i: number) => { fs.splice(i, 1); rt(); },
+      __forge_oc: oc,
+    });
 
     return () => {
       alive = false;
@@ -380,11 +366,11 @@ export default function ForgeMain() {
           <h1>What can I help with?</h1>
           <span style={{ fontSize: 12, color: 'var(--f3)' }}>Forge · Astral Technologies</span>
           <div className="ag">
-            <button className="at" onClick={() => sa('AI Sheets')}><svg className="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>AI Sheets</button>
-            <button className="at" onClick={() => sa('Slides')}><svg className="ic" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Slides</button>
-            <button className="at" onClick={() => sa('Docs')}><svg className="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Docs</button>
-            <button className="at" onClick={() => sa('Research')}><svg className="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Research</button>
-            <button className="at" onClick={() => sa('Forge Exam Hub')}><svg className="ic" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>Forge Exam Hub</button>
+            <button className="at" onClick={() => (window as any).__forge_sa('AI Sheets')}><svg className="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>AI Sheets</button>
+            <button className="at" onClick={() => (window as any).__forge_sa('Slides')}><svg className="ic" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Slides</button>
+            <button className="at" onClick={() => (window as any).__forge_sa('Docs')}><svg className="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Docs</button>
+            <button className="at" onClick={() => (window as any).__forge_sa('Research')}><svg className="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Research</button>
+            <button className="at" onClick={() => (window as any).__forge_sa('Forge Exam Hub')}><svg className="ic" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>Forge Exam Hub</button>
           </div>
         </section>
 
@@ -407,10 +393,10 @@ export default function ForgeMain() {
 
       <div className="dock" id="dock">
         <div className="menu hidden" id="mn">
-          <button onClick={() => sm('Auto')}>Auto<span id="cA" style={{ color: 'var(--ok)' }}>✓</span></button>
-          <button onClick={() => sm('Fast')}>Fast<span id="cF" className="hidden" style={{ color: 'var(--ok)' }}>✓</span></button>
-          <button onClick={() => sm('Standard')}>Standard<span id="cS" className="hidden" style={{ color: 'var(--ok)' }}>✓</span></button>
-          <button onClick={() => sm('Enhanced')}>Enhanced<span id="cE" className="hidden" style={{ color: 'var(--ok)' }}>✓</span></button>
+          <button onClick={() => (window as any).__forge_sm('Auto')}>Auto<span id="cA" style={{ color: 'var(--ok)' }}>✓</span></button>
+          <button onClick={() => (window as any).__forge_sm('Fast')}>Fast<span id="cF" className="hidden" style={{ color: 'var(--ok)' }}>✓</span></button>
+          <button onClick={() => (window as any).__forge_sm('Standard')}>Standard<span id="cS" className="hidden" style={{ color: 'var(--ok)' }}>✓</span></button>
+          <button onClick={() => (window as any).__forge_sm('Enhanced')}>Enhanced<span id="cE" className="hidden" style={{ color: 'var(--ok)' }}>✓</span></button>
         </div>
         <div className="cbox">
           <div className="row hidden" id="tr" style={{ flexWrap: 'wrap' }}></div>
@@ -424,9 +410,9 @@ export default function ForgeMain() {
         </div>
       </div>
 
-      <input type="file" id="fp" multiple className="hidden" onChange={e => { tab('home'); (window as any).__forge_pf(e.target.files); e.target.value = ''; }} />
-      <input type="file" id="gp" accept="image/*" multiple className="hidden" onChange={e => { tab('home'); (window as any).__forge_pf(e.target.files); e.target.value = ''; }} />
-      <input type="file" id="cp" accept="image/*" capture="environment" className="hidden" onChange={e => { tab('home'); (window as any).__forge_pf(e.target.files); e.target.value = ''; }} />
+      <input type="file" id="fp" multiple className="hidden" onChange={e => { (window as any).__forge_tab('home'); (window as any).__forge_pf(e.target.files); e.target.value = ''; }} />
+      <input type="file" id="gp" accept="image/*" multiple className="hidden" onChange={e => { (window as any).__forge_tab('home'); (window as any).__forge_pf(e.target.files); e.target.value = ''; }} />
+      <input type="file" id="cp" accept="image/*" capture="environment" className="hidden" onChange={e => { (window as any).__forge_tab('home'); (window as any).__forge_pf(e.target.files); e.target.value = ''; }} />
 
       <div className="gmenu hidden" id="gm">
         <button onClick={() => { document.getElementById('gm')?.classList.add('hidden'); (window as any).__forge_openCam(); }}><svg className="ic" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Camera</button>
@@ -434,9 +420,9 @@ export default function ForgeMain() {
       </div>
 
       <nav>
-        <button className="on" data-t="home" onClick={() => tab('home')}><svg className="ic" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>Home</button>
-        <button data-t="chats" onClick={() => tab('chats')}><svg className="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chats</button>
-        <button className="mid-new" onClick={() => fresh()} title="New Chat"><svg className="ic" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+        <button className="on" data-t="home" onClick={() => (window as any).__forge_tab('home')}><svg className="ic" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>Home</button>
+        <button data-t="chats" onClick={() => (window as any).__forge_tab('chats')}><svg className="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chats</button>
+        <button className="mid-new" onClick={() => (window as any).__forge_fresh()} title="New Chat"><svg className="ic" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
         <button onClick={() => document.getElementById('fp')?.click()}><svg className="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Files</button>
         <button onClick={e => { e.stopPropagation(); document.getElementById('gm')?.classList.toggle('hidden'); }}><svg className="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Gallery</button>
       </nav>
